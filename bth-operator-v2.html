@@ -950,6 +950,8 @@ function parseQuickAdd(text,now){
   take(/(^|\s)(?:on\s+|by\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)\b/i,function(m){var d=ymd(today.getFullYear(),today.getMonth(),+m[2]);if(!d||d<today)d=ymd(today.getFullYear(),today.getMonth()+1,+m[2]);if(d)day(d);});
   // Parts of the day.
   take(/(^|\s)(?:this|in the|tomorrow)?\s*(morning|afternoon|evening|night)\b/i,function(m){if(!out.blockHint&&!out.time)out.blockHint=m[2].toLowerCase()==='night'?'evening':m[2].toLowerCase();});
+  // The add box's own short form, "Tue BTH: email the leads": a leading "BTH:" means any BTH block.
+  take(/^\s*bth\s*[:\-–]\s*/i,function(){});
   // What is left is the task. Drop the asking words around it.
   var t=s.replace(/\s+/g,' ').trim(),prev;
   do{prev=t;t=t.replace(/^[\s:;,.\-–—]+/,'').replace(/^(?:hey claude,?\s*)?(?:please\s+)?(?:can you\s+)?(?:(?:add|put)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:new\s+)?(?:task|reminder|to-?do)?|(?:create|make|set(?: up)?|schedule)\s+(?:me\s+)?(?:a|an)\s+(?:new\s+)?(?:task|reminder|to-?do))\s*(?:for me\s+)?(?:to\s+)?(?::\s*)?/i,'')

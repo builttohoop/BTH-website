@@ -144,6 +144,9 @@ test('C8 dayAgenda groups tasks into their blocks, keeps loose ones, lists other
 const NOW='2026-11-18T10:00:00-05:00';// a Wednesday
 const phrases=[
   ['Tue BTH block: email the leads',{title:'Email the leads',date:'2026-11-24',importance:'money'}],
+  // The add box's placeholder form (round-1 demo rehearsal found "BTH:" left in the title).
+  ['Tue BTH: email the leads',{title:'Email the leads',date:'2026-11-24',importance:'money'}],
+  ['today BTH: film the drill',{title:'Film the drill',date:'2026-11-18'}],
   ['add a task for me to film 3 clips tomorrow during my BTH block',{title:'Film 3 clips',date:'2026-11-19'}],
   ['Remind me to call Mike on Friday at 3pm',{title:'Call Mike',date:'2026-11-20',time:'15:00'}],
   ['money: send the Stay Ready invoice today',{title:'Send the Stay Ready invoice',date:'2026-11-18',importance:'money'}],
