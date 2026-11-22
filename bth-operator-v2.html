@@ -219,6 +219,71 @@
     .tw-hmain{flex:1;min-width:0;}
     .task-item .tw-count{min-width:76px;text-align:right;}
     .tw-hbox{flex:none;width:72px;display:flex;justify-content:center;}
+    /* Cockpit: the BTH work screen on Today. Tokens only; every control is 44px or more. */
+    .ck-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+    .ck-head .card-title{margin-bottom:0;}
+    .ck-seg{display:flex;border:1px solid var(--gray);border-radius:2px;overflow:hidden;}
+    .ck-seg button{min-width:64px;min-height:44px;border:none;background:var(--mid);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;letter-spacing:.8px;cursor:pointer;}
+    .ck-seg button[aria-pressed="true"]{background:var(--gold);color:var(--on-gold);}
+    .ck-nav{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+    .ck-nav-label{flex:1;text-align:center;font-size:15px;font-weight:700;color:var(--ink);}
+    .ck-arrow{width:44px;height:44px;flex:none;border:1px solid var(--gray);background:var(--dark);color:var(--ink);border-radius:2px;font-size:22px;line-height:1;cursor:pointer;}
+    .ck-cal-status{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin:4px 0 10px;}
+    .ck-inline{min-height:44px;padding:0 8px;background:none;border:none;color:var(--gold-text);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;letter-spacing:.6px;text-decoration:underline;cursor:pointer;}
+    .ck-block,.ck-chip,.ck-week-row,.ck-rank-main{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;text-align:left;background:var(--mid);border:1px solid var(--gray);border-radius:2px;color:var(--ink);font-family:'DM Sans',sans-serif;cursor:pointer;}
+    .ck-block{padding:12px;margin-top:8px;border-left:4px solid var(--gold);}
+    .ck-block.live{background:var(--gold-bg);}
+    .ck-block-title{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;}
+    .ck-now{font-size:10px;font-weight:800;letter-spacing:1px;padding:2px 6px;border-radius:2px;background:var(--gold);color:var(--on-gold);}
+    .ck-time{font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;}
+    .ck-block-body{padding:4px 0 4px 12px;border-left:4px solid var(--gold-dim);}
+    .ck-chip{padding:10px 12px;margin-top:6px;background:var(--dark);}
+    .ck-chip.done .ck-chip-title{color:var(--muted);text-decoration:line-through;}
+    .ck-chip-title,.ck-rank-title{font-size:14px;font-weight:600;line-height:1.35;}
+    .ck-tags{display:flex;flex-wrap:wrap;gap:4px;}
+    .ck-tag{font-size:10px;font-weight:800;letter-spacing:.8px;padding:2px 6px;border-radius:2px;background:var(--gold-bg);color:var(--gold-text);}
+    .ck-sub{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:14px 0 2px;}
+    .ck-ev{display:flex;gap:10px;align-items:baseline;padding:8px 0;font-size:13px;color:var(--muted);border-bottom:1px solid var(--gray);}
+    .ck-ev:last-child{border-bottom:none;}
+    .ck-empty{margin:8px 0;}
+    .ck-pad{padding:8px 0;}
+    .ck-week-row{padding:10px 12px;margin-top:6px;}
+    .ck-week-row.today{border-left:4px solid var(--gold);}
+    .ck-week-day{font-size:14px;font-weight:700;}
+    .ck-detail{padding:10px 12px 12px;margin:0 0 4px;background:var(--dark);border:1px solid var(--gray);border-top:none;border-radius:0 0 2px 2px;}
+    .ck-detail .btn-primary,.ck-detail .btn-secondary{margin-top:8px;}
+    .ck-when{margin-bottom:6px;}
+    .ck-why{margin:6px 0;line-height:1.5;}
+    .ck-link{display:block;text-align:center;text-decoration:none;margin-top:8px;}
+    .ck-place{margin-top:10px;}
+    .ck-row{display:flex;gap:8px;align-items:center;}
+    .ck-row .btn-secondary{flex:none;width:auto;margin-top:0;padding-left:16px;padding-right:16px;}
+    .ck-qa-row{display:flex;gap:8px;align-items:center;}
+    .ck-mic{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--gray);background:var(--dark);color:var(--ink);border-radius:2px;cursor:pointer;}
+    .ck-mic.on{background:var(--gold);border-color:var(--gold);color:var(--on-gold);}
+    .ck-qa-preview{min-height:20px;margin:6px 0 8px;}
+    .ck-sheet{border:2px solid var(--gold);}
+    .ck-sheet .btn-primary,.ck-sheet .btn-secondary{margin-top:10px;}
+    .ck-list-note{margin:-4px 0 8px;}
+    .ck-rank-row{display:flex;gap:6px;align-items:stretch;margin-top:6px;}
+    .ck-rank-row.dragging{position:relative;z-index:2;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.35);}
+    .ck-handle{width:44px;min-height:44px;flex:none;border:1px solid var(--gray);background:var(--dark);color:var(--muted);border-radius:2px;font-size:20px;cursor:grab;touch-action:none;}
+    .ck-rank-main{flex:1;min-width:0;padding:10px 12px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;}
+    .ck-rank-n{font-size:12px;font-weight:800;color:var(--gold-text);min-width:16px;font-variant-numeric:tabular-nums;}
+    .ck-rank-title{flex:1;min-width:0;}
+    .ck-list-tools{margin-top:10px;}
+    .ck-list-tools .btn-secondary{flex:1;width:auto;}
+    .ck-habit-row{display:flex;gap:6px;}
+    .ck-habit{flex:1;min-width:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid var(--gray);background:var(--mid);color:var(--ink);border-radius:2px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
+    .ck-habit.on{background:var(--gold);border-color:var(--gold);color:var(--on-gold);}
+    .ck-habit-check{font-size:16px;}
+    .ck-goal{padding:10px 0;border-bottom:1px solid var(--gray);}
+    .ck-goal:last-of-type{border-bottom:none;}
+    .ck-goal-head{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:6px;}
+    .ck-goal-ctl{display:flex;gap:6px;align-items:center;margin-top:6px;}
+    .ck-goal-ctl .tw-link{flex:1;width:auto;}
+    .ck-form{padding:10px 0;display:flex;flex-direction:column;gap:8px;}
+    .ck-section{margin-top:24px;}
   </style>
   <link rel="stylesheet" href="./bth-operator-amber.css">
 </head>
@@ -247,6 +312,10 @@ var BTH_ITEMS=[
   {key:'planned',icon:'L',label:'Planned'},
   {key:'recovery',icon:'R',label:'Recovery'},
 ];
+// The cockpit's three daily habits. Training mirrors log.gym and Content mirrors log.posted, so the gym
+// streak, the Ty Week bridge and old history keep reading the same fields. A day scored on habits is
+// marked habitsV:2; every older day keeps the six-box rule, so its grade never changes.
+var HABITS=[{key:'bthBlock',label:'BTH block'},{key:'training',label:'Training',field:'gym'},{key:'content',label:'Content',field:'posted'}];
 var DEFAULT_SCHEDULE=[
   {id:'wake',label:'Wake up',time:'05:30'},
   {id:'gym',label:'Gym',time:'06:00'},
@@ -444,7 +513,8 @@ function proteinTracked(d){return !!d&&d.protein!==undefined&&d.protein!==null&&
 // gym 20 (ISS-0546). Protein is null when the day has no protein entry and leaves the denominator (ISS-0547).
 function scoreParts(d,when){
   var goals=getGoals(),sl=parseFloat(d.sleep)||0,en=parseInt(d.energy)||0,bth=0;
-  BTH_ITEMS.forEach(function(it){if(d[it.key])bth+=5;});
+  if(d.habitsV===2)bth=HABITS.filter(function(h){return habitOn(d,h);}).length/HABITS.length*30;
+  else BTH_ITEMS.forEach(function(it){if(d[it.key])bth+=5;});
   return{sleep:Math.min(20,(sl/8)*20),energy:Math.min(10,(en/7)*10),bth:bth,gym:d.gym||!logIsGymDay(d,when)?20:(!d.working?10:0),protein:proteinTracked(d)?Math.min(1,(parseFloat(d.protein)||0)/goals.protein)*15:null,water:Math.min(1,(parseFloat(d.water)||0)/goals.water)*5};
 }
 function scoreDay(d,when){
@@ -468,7 +538,11 @@ function walkOperatorDays(visit){
   }
 }
 function calcStreak(fn){var n=0;walkOperatorDays(function(lg,inProgress){if(lg.off)return;var ok=hasLogData(lg)&&fn(lg);if(ok){n++;return;}if(inProgress)return;return false;});return n;}
-function bthStreak(){return calcStreak(function(l){return BTH_ITEMS.every(function(it){return l[it.key];});});}
+function bthStreak(){return calcStreak(function(l){return l.habitsV===2?HABITS.every(function(h){return habitOn(l,h);}):BTH_ITEMS.every(function(it){return l[it.key];});});}
+function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[h.key]);}
+// Whether Today talks in habits (x/3) or the old six boxes: a day already scored on habits, or, once the
+// cockpit is on, a day with none of the six boxes ticked.
+function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&&!BTH_ITEMS.some(function(it){return log[it.key];});}
 // Gym counts only on scheduled gym days. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
 function gymStreak(){var items=getSchedule().filter(isGymItem),n=0;walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}if(inProgress)return;return false;});return n;}
 function readStreak(){return calcStreak(function(l){return!!l.reading;});}
@@ -524,9 +598,11 @@ function renderToday(){
   var lateId=notActive?null:lateLogDayId(),endsLine='';
   if(!notActive)endsLine=lateId?'<div class="input-sub opday-ends" id="opday-ends">Tomorrow · opens '+cutoffTime()+'</div><button class="btn-secondary" id="log-closed" style="margin-top:8px;" onclick="logToClosedDay()">LOG TO '+esc(formatDate(operatorDate(lateId)).toUpperCase())+'</button>':'<div class="input-sub opday-ends" id="opday-ends">Operator day · ends '+cutoffTime()+'</div>';
   var html='<div class="page-head"><div class="page-title">BTH OPERATOR</div><div class="page-sub">'+formatDate(dateD)+'</div>'+endsLine+'<div id="today-micro"></div></div>';
-  if(operatorAmber)html=amberHead('OWN YOUR DAY.',formatDate(dateD))+endsLine+'<div id="today-micro"></div>'+amberTodayHero()+amberMetrics(log,goals);
+  if(operatorAmber)html=amberHead('OWN YOUR DAY.',formatDate(dateD))+endsLine+'<div id="today-micro"></div>'+(notActive?amberTodayHero()+amberMetrics(log,goals):'');
   if(late){html+='<div class="yesterday-banner" id="late-banner"><div class="yesterday-text">Logging to '+esc(formatDate(dateD))+'</div><div class="yesterday-back" role="button" tabindex="0" onclick="returnToToday()">← Active Day</div></div>';}
   if(isYest){html+='<div class="yesterday-banner"><div class="yesterday-text">Viewing another operator day</div><div class="yesterday-back" role="button" tabindex="0" onclick="returnToToday()">← Active Day</div></div>';}
+  // The open day leads with the BTH cockpit; health, the log and Ty Week sit below it (BTH first, rest behind).
+  if(!notActive)html+=renderCockpitHtml(log)+'<div class="section-label ck-section" id="health-log">HEALTH + LOG</div>'+(operatorAmber?amberTodayHero()+amberMetrics(log,goals):'');
   html+=twTodayCardHtml();
   // Off stays usable on a viewed past day (data-keep), so a missed sick or rest day can be marked after the fact (ISS-0436).
   html+='<div class="card"><label><input type="checkbox" data-keep '+(log.off?'checked ':'')+'onchange="toggleOffDay()"> Off (sick / vacation / rest)</label>'+(notActive?'':offRangeHtml())+'</div>';
@@ -542,21 +618,24 @@ function renderToday(){
   // starter Gym plus a new "Lift" still gets the gym row (ISS-0548, ISS-0462). Deleting every
   // matching item still hides the row; its old logs stay saved (OD14).
   var sched=getSchedule(),named=function(ids,re){return sched.some(function(item){return ids.indexOf(item.id)!==-1||re.test(item.label||'');});};
-  [{key:'gym',label:gymToday?'Gym session':'Gym (optional)',on:sched.some(isGymItem)},{key:'reading',label:'Reading',on:named(['read','reading'],/\bread(ing)?\b/i)},{key:'working',label:'Working today',on:named(['work','working'],/\bwork\b/i)}].forEach(function(row){
+  // With the habits row on this screen, its Training button is the gym tick (no second control).
+  [{key:'gym',label:gymToday?'Gym session':'Gym (optional)',on:sched.some(isGymItem)&&!habitsV2(log)},{key:'reading',label:'Reading',on:named(['read','reading'],/\bread(ing)?\b/i)},{key:'working',label:'Working today',on:named(['work','working'],/\bwork\b/i)}].forEach(function(row){
     if(!row.on)return;
     html+='<div class="input-row"><div class="input-label">'+row.label+'</div><div role="button" tabindex="0" aria-pressed="'+!!log[row.key]+'" onclick="toggleField(\''+row.key+'\')" style="cursor:pointer;font-size:22px;">'+(log[row.key]?'✓':'○')+'</div></div>';
   });
   html+='</div>';
-  var allBTH=BTH_ITEMS.every(function(it){return log[it.key];});
-  html+='<div class="card"><div class="card-title">BTH CHECKLIST</div><div id="btch-all-done" class="btch-all-done" style="display:'+(allBTH?'block':'none')+'">FULL BTH DAY — LOCKED IN</div><div class="btch-grid">';
-  BTH_ITEMS.forEach(function(it){html+='<div class="btch-item '+(log[it.key]?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!log[it.key]+'" onclick="toggleBTH(\''+it.key+'\')">'+it.icon+' <span class="btch-label">'+it.label+'</span><span class="btch-check">'+(log[it.key]?'✓':'')+'</span></div>';});
-  html+='</div></div>';
-  if(!notActive)html+=renderHubHtml();
-  html+=renderTasksHtml();
+  // Another day on screen shows its own habits or six boxes. The open day has them in the cockpit, and
+  // once the cockpit is on, its running list replaces the plain task card (the old arrays stay as history).
+  if(notActive)html+=habitsHtml(log);
+  if(notActive||!load(COCKPIT_FLAG))html+=renderTasksHtml();
   html+=renderScheduleHtml();
   if(!notActive){var ahead=submitIsAhead();html+='<div class="card" style="border-left-color:var(--gold);"><div class="card-title">CLOSE THE OPERATOR DAY</div><div class="input-sub" style="line-height:1.6;margin-bottom:12px;">Submit when you are ready to close this operator day and open the next date. An unfinished day closes automatically at '+cutoffTime()+'.</div>'+(ahead?'<div class="input-sub" id="submit-ahead" style="margin-bottom:12px;">This day is already ahead of the clock. Submit opens again after '+cutoffTime()+'.</div>':'<button class="btn-primary" onclick="submitOperatorDay()">SUBMIT THE DAY</button>')+(canUndoSubmit()?'<button class="btn-secondary" style="margin-top:10px;" onclick="undoSubmit()">UNDO SUBMIT</button>':'')+'</div><div style="text-align:center;padding:8px 0 4px;"><span onclick="switchToYesterday()" style="font-family:\'DM Sans\',sans-serif;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;text-transform:uppercase;letter-spacing:.8px;text-decoration:underline;">View Yesterday</span></div>';}
   if(isYest)html=html.replace(/\s(?:oninput|onchange|onclick)="[^"]*"/g,function(a){return a.indexOf('returnToToday()')!==-1||a.indexOf('toggleOffDay()')!==-1?a:'';}).replace(/<(input|button|select|textarea)\b(?![^>]*data-keep)/g,'<$1 disabled');
+  // A sync can re-render while Ty is typing: keep the focused field and its caret.
+  var ae=document.activeElement,aeId=ae&&ae.id,selA=null,selB=null;
+  try{if(aeId&&typeof ae.selectionStart==='number'){selA=ae.selectionStart;selB=ae.selectionEnd;}}catch(e){}
   document.getElementById('tab-today').innerHTML=html;
+  if(aeId){var back=document.getElementById(aeId);if(back&&back!==ae&&back.focus)try{back.focus({preventScroll:true});if(selA!==null&&back.setSelectionRange)back.setSelectionRange(selA,selB);}catch(e){}}
   renderMicroSummary();
 }
 function renderTasksHtml(){
@@ -582,7 +661,7 @@ function renderTasksHtml(){
 var HUB_KEY='bth_hub_tasks_v1',HUB_MAX=8192,hubOpenId=null;
 // Task v2 rides on the v1 store: the key and version stay 1 so an older cached copy of the app still
 // reads the list. schema 2 means every task carries the cockpit fields (hubV2). Never drops a task.
-function hubLoad(){var s=load(HUB_KEY);if(!s||s.version!==1||!Array.isArray(s.tasks))return{version:1,schema:2,tasks:[]};if(s.schema!==2){s.tasks=s.tasks.map(hubUpgrade).filter(Boolean);s.schema=2;}return s;}
+function hubLoad(){var s=load(HUB_KEY);if(!s||s.version!==1||!Array.isArray(s.tasks))return{version:1,schema:2,tasks:[]};if(s.schema!==2){s.tasks=s.tasks.map(hubUpgrade).filter(Boolean);s.schema=2;}s.tasks.forEach(function(t){if(!t.fieldsAt||typeof t.fieldsAt!=='object')t.fieldsAt={};});return s;}
 function hubUpgrade(t){if(!t||typeof t!=='object'||typeof t.id!=='string')return null;t.when=t.when&&typeof t.when==='object'?t.when:{start:'',end:''};t.steps=Array.isArray(t.steps)?t.steps:[];t.links=Array.isArray(t.links)?t.links:[];t.status=t.status==='done'?'done':'open';return hubV2(t,t);}
 function hubStr(v,max){return typeof v==='string'?v.trim().slice(0,max):'';}
 function hubUrl(u){u=hubStr(u,800);return /^https:\/\/[^\s"'<>]+$/i.test(u)?u:'';}
@@ -709,10 +788,12 @@ function hubClearDone(){var s=hubLoad();s.tasks.forEach(function(t){if(t.status=
 // The key is pasted once by Ty, kept only in this device's storage, sent only as a header.
 var HUB_SYNC_KEY='bth_hub_sync_v1',HUB_API='https://bth-mail-os.tyrell-38b.workers.dev/api/hub/tasks',hubSyncState='',hubSyncing=false;
 function hubSyncKey(){var s=load(HUB_SYNC_KEY);return s&&typeof s.key==='string'?s.key:'';}
+// The hub root. On localhost only, a trial can point it at a local Worker (bth_hub_api_v1.base).
+function hubBase(){var def=HUB_API.replace(/\/tasks$/,'');try{if(typeof location!=='undefined'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname||'')){var o=load('bth_hub_api_v1');if(o&&/^http:\/\/(localhost|127\.0\.0\.1):\d+\/api\/hub$/.test(o.base||''))return o.base;}}catch(e){}return def;}
 function hubFetch(method,path,body){
   var k=hubSyncKey();if(!k||typeof fetch!=='function')return Promise.resolve(null);
   var h={'x-bth-hub-token':k};if(body)h['Content-Type']='application/json';
-  return fetch(HUB_API+(path||''),{method:method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'})
+  return fetch(hubBase()+'/tasks'+(path||''),{method:method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'})
     .then(function(r){if(r.status===401){hubSyncState='bad-key';return null;}if(r.status===404&&path==='/state')return null;if(!r.ok){hubSyncState='error';return null;}hubSyncState='ok';return r.json();})
     .catch(function(){hubSyncState='error';return null;});
 }
@@ -889,13 +970,14 @@ function cockpitMigrate(){
   s.schema=2;save(HUB_KEY,s);var res={at:new Date().toISOString(),tasks:s.tasks.length,copied:copied.length};save(COCKPIT_FLAG,res);
   if(copied.length)hubPush(copied);return res;
 }
+// One sync: queued offline actions first, then the task list both ways, then the calendar and goals.
+// Resolves true only when the task list changed. Never throws.
 function hubSync(){
-  if(!hubSyncKey()||hubSyncing)return Promise.resolve(false);hubSyncing=true;
-  return hubFetch('GET').then(function(data){
-    if(!data){hubSyncing=false;renderToday();return false;}
-    var m=hubMerge(data);renderToday();
-    return (m.up.length?hubFetch('PUT','',{tasks:m.up.slice(0,50)}):Promise.resolve(null)).then(function(){hubSyncing=false;return m.changed;});
-  });
+  if(!hubSyncKey()||hubSyncing)return Promise.resolve(false);hubSyncing=true;var changed=false;
+  return outboxFlush().then(function(){return hubFetch('GET');}).then(function(data){
+    if(!data)return false;var m=hubMerge(data);changed=m.changed;renderToday();
+    return (m.up.length?hubFetch('PUT','',{tasks:m.up.slice(0,50)}):Promise.resolve(null)).then(function(){return calPull(false);}).then(function(){return goalsSync();});
+  }).catch(function(){}).then(function(){hubSyncing=false;renderToday();return changed;});
 }
 function hubPush(ids){var s=hubLoad(),up=s.tasks.filter(function(t){return ids.indexOf(t.id)>=0;});if(up.length)hubFetch('PUT','',{tasks:up});}
 function hubSendState(id,status){
@@ -913,6 +995,383 @@ function hubSyncLine(){
   var on=!!hubSyncKey(),label=!on?'Sync off':hubSyncState==='bad-key'?'Sync key not accepted':hubSyncState==='error'?'Sync failed, will retry':hubSyncState==='ok'?'Synced':'Syncing';
   return '<div class="input-sub" style="margin-top:8px;">'+label+' · <span role="button" tabindex="0" style="text-decoration:underline;cursor:pointer;" onclick="hubOpenForm(\'sync\')">'+(on?'sync settings':'turn on sync')+'</span></div>';
 }
+// ---- Cockpit UI. Today opens on Ty's BTH day: the timeline (Day / Week), one add box (typed or spoken),
+// the ranked running list, the three habits and the goals. Everything on the server goes through
+// /api/hub/* with the same sync key; nothing here ever holds a secret beyond that key.
+// Ids that go into an onclick are cleaned to plain characters first.
+function jsArg(v){return String(v==null?'':v).replace(/[^A-Za-z0-9_@.:-]/g,'');}
+// The cockpit routes. Resolves {status,data} or null (offline, no key, or a key the server refused).
+// Only a refused key changes hubSyncState; a calendar or goals problem never says the task sync failed.
+function hubApi(method,path,body){
+  var k=hubSyncKey();if(!k||typeof fetch!=='function')return Promise.resolve(null);
+  var h={'x-bth-hub-token':k};if(body)h['Content-Type']='application/json';
+  try{return Promise.resolve(fetch(hubBase()+path,{method:method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'}))
+    .then(function(r){if(!r)return null;if(r.status===401){hubSyncState='bad-key';return null;}return Promise.resolve(typeof r.json==='function'?r.json():null).then(function(d){return{status:r.status,data:d};},function(){return{status:r.status,data:null};});})
+    .catch(function(){return null;});}catch(e){return Promise.resolve(null);}
+}
+// The server's copy of one task, taken as is: the local stamps for the field groups it answered are
+// dropped first, so the server's place and rank win over what this phone guessed.
+function hubAdopt(t){
+  if(!t||typeof t!=='object'||typeof t.id!=='string')return false;
+  var s=hubLoad(),hit=false;s.tasks.forEach(function(x){if(x.id===t.id&&x.fieldsAt){Object.keys(t.fieldsAt||{}).forEach(function(g){delete x.fieldsAt[g];});hit=true;}});
+  if(hit)save(HUB_KEY,s);
+  return hubMerge({tasks:[t],removed:[]}).changed;
+}
+function hubFind(id){var r=null;hubLoad().tasks.forEach(function(t){if(t.id===id)r=t;});return r;}
+// Calendar cache: the Worker's read of Ty's calendar (operator day -1 through +14), kept on the phone.
+var CAL_KEY='bth_cal_cache_v1',calState='',calPulling=false,calLastPull=0;
+function calCache(){var c=load(CAL_KEY);return c&&Array.isArray(c.events)?c:{events:[],pulledAt:''};}
+function calPull(force){
+  if(!hubSyncKey()||calPulling)return Promise.resolve(false);
+  if(!force&&Date.now()-calLastPull<60000)return Promise.resolve(false);
+  calPulling=true;calLastPull=Date.now();if(force)renderToday();
+  return hubApi('POST','/calendar/pull',{cutoff:cutoffTime(),force:!!force}).then(function(r){
+    if(!r){if(hubSyncState!=='bad-key')calState='error';return false;}
+    var d=r.data||{};
+    if(r.status===503||d.error==='bridge_not_configured'){calState='off';return false;}
+    if(r.status<200||r.status>=300||!Array.isArray(d.events)){calState='error';return false;}
+    save(CAL_KEY,{events:d.events.slice(0,400),pulledAt:new Date().toISOString()});calState='ok';
+    if(!d.changed)return true;
+    // A task moved or deleted in Calendar changed on the server: take the new list.
+    return hubFetch('GET').then(function(data){if(data)hubMerge(data);return true;});
+  }).catch(function(){calState='error';return false;}).then(function(v){calPulling=false;renderToday();return v;});
+}
+// Goals: Ty's own (bth_work_goals_v1, synced to the server) plus the live BTH targets the server sends.
+var GOALS_KEY='bth_work_goals_v1',TARGETS_KEY='bth_goal_targets_v1',goalForm=null,goalDraft={},goalsBusy=false,goalsAgain=false;
+function goalNum(v){var x=Number(v);return isFinite(x)?Math.max(0,Math.min(1e9,Math.round(x*100)/100)):0;}
+function goalClean(g){if(!g||typeof g!=='object')return null;var id=hubStr(g.id,60),title=hubStr(g.title,80);if(!title||!/^[a-z0-9-]{3,60}$/.test(id))return null;return{id:id,title:title,target:goalNum(g.target),current:goalNum(g.current),unit:hubStr(g.unit,12),due:hubDay(g.due),done:g.done===true};}
+function goalsLoad(){var s=load(GOALS_KEY);if(!s||!Array.isArray(s.goals))return{goals:[],dirty:false,at:''};s.goals=s.goals.map(goalClean).filter(Boolean).slice(0,20);s.dirty=s.dirty===true;s.at=typeof s.at==='string'?s.at:'';return s;}
+function goalsSave(goals){var s={goals:goals.map(goalClean).filter(Boolean).slice(0,20),dirty:true,at:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};save(GOALS_KEY,s);renderToday();goalsSync();return s;}
+// A local edit goes up (PUT) and wins; otherwise the server's list comes down. An edit made while a
+// sync is in flight stays dirty and goes up on the next pass.
+function goalsSync(){
+  if(!hubSyncKey())return Promise.resolve(false);
+  if(goalsBusy){goalsAgain=true;return Promise.resolve(false);}
+  goalsBusy=true;var s=goalsLoad(),at=s.at,dirty=s.dirty;
+  return hubApi(dirty?'PUT':'GET','/goals',dirty?{goals:s.goals}:null).then(function(r){
+    if(!r||r.status<200||r.status>=300||!r.data||!r.data.ok)return false;
+    var d=r.data,cur=goalsLoad(),touched=false;
+    if(d.targets&&typeof d.targets==='object')save(TARGETS_KEY,d.targets);
+    if(dirty&&cur.at===at){cur.dirty=false;touched=true;}
+    if(!cur.dirty&&Array.isArray(d.goals)){cur.goals=d.goals.map(goalClean).filter(Boolean).slice(0,20);touched=true;}
+    if(touched)save(GOALS_KEY,cur);return true;
+  }).catch(function(){return false;}).then(function(v){goalsBusy=false;if(goalsAgain){goalsAgain=false;return goalsSync();}renderToday();return v;});
+}
+// Offline outbox: a place, unplace or rank made with no signal waits here and goes out once, in order,
+// on the next sync. A newer rank replaces an older one; a place and an unplace replace each other.
+var OUTBOX_KEY='bth_hub_outbox_v1',outboxBusy=false;
+function outboxLoad(){var o=load(OUTBOX_KEY);return o&&Array.isArray(o.items)?o:{items:[]};}
+function outboxId(body){return body&&(body.id||body.task&&body.task.id)||'';}
+function outboxAdd(op,body){
+  var o=outboxLoad(),id=outboxId(body);
+  o.items=o.items.filter(function(x){if(outboxId(x.body)!==id)return true;return op==='rank'?x.op!=='rank':x.op==='rank';});
+  o.items.push({qid:Date.now().toString(36)+Math.random().toString(36).slice(2,6),op:op,body:body,at:new Date().toISOString()});
+  o.items=o.items.slice(-50);save(OUTBOX_KEY,o);return o.items.length;
+}
+function outboxDrop(qid){var o=outboxLoad();o.items=o.items.filter(function(x){return x.qid!==qid;});save(OUTBOX_KEY,o);}
+function outboxSwap(qid,body){var o=outboxLoad();o.items.forEach(function(x){if(x.qid===qid)x.body=body;});save(OUTBOX_KEY,o);}
+function outboxFlush(){
+  if(!outboxLoad().items.length||!hubSyncKey()||outboxBusy)return Promise.resolve(0);
+  outboxBusy=true;var sent=0;
+  function next(){
+    var it=outboxLoad().items[0];if(!it)return Promise.resolve(sent);
+    return hubApi('POST','/'+it.op,it.body).then(function(r){
+      if(!r)return sent;
+      var d=r.data||{},id=outboxId(it.body);
+      if(r.status>=500&&!(r.status===503&&it.op==='place'))return sent;
+      if(r.status===404&&it.op==='place'&&!it.body.task){var t=hubFind(id);if(t){var b=Object.assign({},it.body);delete b.id;b.task=t;outboxSwap(it.qid,b);return next();}}
+      else if(r.status===404){if(hubFind(id))hubPush([id]);}
+      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='place'&&d.ok===false&&d.reason)cockpitSheet={id:id,reason:d.reason,suggestion:d.suggestion||null,date:d.date||it.body.date||''};}
+      outboxDrop(it.qid);sent++;return next();
+    });
+  }
+  return next().catch(function(){return sent;}).then(function(n){outboxBusy=false;if(n)renderToday();return n;});
+}
+// Puts a task into a BTH block. The server finds the slot and writes the Calendar event. A full block
+// or a day with no block comes back as a question (the sheet), with the next free slot as the answer.
+function placeTask(id,req,opts){
+  opts=opts||{};var t=hubFind(id);if(!t)return Promise.resolve(false);
+  if(!hubSyncKey()){toast('Saved on this phone. Turn on sync to put it on your calendar',3200);return Promise.resolve(false);}
+  var body=Object.assign({},req);if(opts.upsert)body.task=t;else body.id=id;
+  return hubApi('POST','/place',body).then(function(r){
+    if(!r){if(hubSyncState==='bad-key'){toast('Sync key not accepted. The task is on your list.',3200);return false;}outboxAdd('place',Object.assign({id:id},req));renderToday();toast('Saved. It goes in your block when you\'re back online',3200);return false;}
+    var d=r.data||{};
+    if(r.status===404&&!opts.upsert)return placeTask(id,req,{upsert:true});
+    if(r.status===200&&d.ok){hubAdopt(d.task);renderToday();var st=d.task&&d.task.when&&d.task.when.start;toast('In '+(d.block&&d.block.title||'your BTH block')+(st?' · '+dayLabel(d.task.date||'')+' '+timeLabelIso(st):''),3200);return true;}
+    if(r.status===200&&d.ok===false&&d.reason){ckShowSheet({id:id,reason:d.reason,suggestion:d.suggestion||null,date:d.date||req.date||''});return false;}
+    if(r.status===503){toast('Calendar link is not set up yet. The task is on your list.',3200);return false;}
+    if(r.status===502){toast('Calendar is not answering. The task is on your list.',3200);return false;}
+    toast('Could not place it. The task is on your list.',3200);return false;
+  });
+}
+// Quick add: one line, typed or spoken, read by parseQuickAdd. A day in the line places it; no day
+// puts it on the running list.
+var qaText='',qaVoice=false,qaRec=null;
+function qaSummary(p){
+  if(!p.title)return '';var bits=[p.date?dayLabel(p.date):'Running list'];
+  if(p.time)bits.push(timeLabelIso(p.date+'T'+p.time+':00'));else if(p.blockHint)bits.push(p.blockHint==='morning'||p.blockHint==='afternoon'||p.blockHint==='evening'?p.blockHint+' block':'BTH '+p.blockHint+' block');else if(p.date)bits.push('first free BTH block');
+  bits.push((p.estimateMin||30)+' min');if(p.importance==='money')bits.push('money');else if(p.importance==='low')bits.push('low');
+  return p.title+' → '+bits.join(' · ');
+}
+function qaPreview(v){qaText=String(v||'');var el=document.getElementById('qa-preview');if(el)el.textContent=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';}
+function quickAddHtml(){
+  var p=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';
+  return '<div class="card ck-qa" id="ck-qa"><div class="ck-qa-row"><input id="qa-input" class="tw-input" type="text" autocomplete="off" enterkeyhint="done" aria-label="Add a task" placeholder="Add a task: Tue BTH block email the leads" maxlength="200" value="'+esc(qaText)+'" oninput="qaVoice=false;qaPreview(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quickAdd();}">'
+    +'<button class="ck-mic'+(qaRec?' on':'')+'" id="qa-mic" aria-label="Say a task" aria-pressed="'+!!qaRec+'" onclick="qaMic()"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>'
+    +'<div class="input-sub ck-qa-preview" id="qa-preview" aria-live="polite">'+esc(p)+'</div><button class="btn-primary" onclick="quickAdd()">ADD TASK</button></div>';
+}
+function quickAdd(){
+  var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
+  if(!p.title){toast('Type the task first');return null;}
+  var t=hubClean({id:'hub-'+(p.date||ckToday()).replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:p.date||'',importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
+  if(!t){toast('Could not save that task');return null;}
+  if(p.date)t.fieldsAt.place=new Date().toISOString();
+  var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
+  if(p.date)placeTask(t.id,{date:p.date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true});
+  else{toast('On your list: '+t.title);hubPush([t.id]);}
+  return t;
+}
+function qaMicState(on){var b=document.getElementById('qa-mic');if(b&&b.setAttribute){b.setAttribute('aria-pressed',String(!!on));if(b.classList)b.classList.toggle('on',!!on);}}
+// Voice: the phone's speech engine when it has one; otherwise the keyboard's own mic types into the box.
+function qaMic(){
+  var w=typeof window!=='undefined'?window:{},SR=w.SpeechRecognition||w.webkitSpeechRecognition;
+  var fallback=function(){toast('Tap the mic on your keyboard to talk',3200);var f=document.getElementById('qa-input');if(f&&f.focus)try{f.focus();}catch(e){}return false;};
+  if(!SR)return fallback();
+  if(qaRec){try{qaRec.stop();}catch(e){}return false;}
+  var r;try{r=new SR();}catch(e){return fallback();}
+  r.lang='en-US';r.interimResults=true;r.maxAlternatives=1;qaRec=r;qaMicState(true);
+  r.onresult=function(e){var txt='';for(var i=0;i<e.results.length;i++)txt+=e.results[i][0].transcript;qaVoice=true;var f=document.getElementById('qa-input');if(f)f.value=txt;qaPreview(txt);};
+  r.onerror=function(e){var c=e&&e.error;if(c==='aborted')return;toast(c==='not-allowed'||c==='service-not-allowed'?'Mic is blocked. Tap the mic on your keyboard to talk':'Did not catch that. Try again',3200);};
+  r.onend=function(){qaRec=null;qaMicState(false);};
+  try{r.start();}catch(e){qaRec=null;qaMicState(false);toast('Did not catch that. Try again');return false;}
+  return true;
+}
+// Time words for the cockpit.
+function ckToday(){return dateKey(operatorDate(OPERATOR_STATE.activeDayId));}
+function ckAddDays(key,n){var d=new Date(Date.parse(key+'T12:00:00'));d.setDate(d.getDate()+n);return dateKey(d);}
+function ckMonday(key){var d=new Date(Date.parse(key+'T12:00:00'));return ckAddDays(key,-((d.getDay()+6)%7));}
+function dayLabel(key){var d=new Date(Date.parse(String(key)+'T12:00:00'));return isNaN(d)?'':d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}
+function timeLabelIso(iso){var d=new Date(Date.parse(iso));return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}
+function timeRange(s,e){var a=timeLabelIso(s),b=timeLabelIso(e);return b?a+' – '+b:a;}
+function ckNum(n){n=Number(n)||0;return n.toLocaleString('en-US',{maximumFractionDigits:2});}
+// What is open on screen. cockpitOpenBlock null = the current or next block opens itself; '' = none.
+var cockpitView='day',cockpitDate=null,cockpitOpenBlock=null,cockpitOpenTask=null,cockpitShowAll=false,cockpitSheet=null,ckRenderedBlock='';
+function ckShift(n){cockpitDate=ckAddDays(cockpitDate||ckToday(),cockpitView==='week'?7*n:n);if(cockpitDate===ckToday())cockpitDate=null;cockpitOpenBlock=null;cockpitOpenTask=null;renderToday();}
+function ckGoToday(){cockpitDate=null;cockpitOpenBlock=null;cockpitOpenTask=null;renderToday();}
+function ckSetView(v){cockpitView=v==='week'?'week':'day';cockpitOpenTask=null;renderToday();}
+function ckOpenDay(key){cockpitView='day';cockpitDate=key===ckToday()?null:key;cockpitOpenBlock=null;cockpitOpenTask=null;renderToday();}
+function ckBlock(id){cockpitOpenBlock=ckRenderedBlock===id?'':id;cockpitOpenTask=null;renderToday();}
+function ckTask(where,id){var k=where+':'+id;cockpitOpenTask=cockpitOpenTask===k?null:k;renderToday();}
+function ckShowSheet(sheet){cockpitSheet=sheet;renderToday();var el=document.getElementById('ck-sheet');if(el){try{if(el.scrollIntoView)el.scrollIntoView({block:'center'});var b=el.querySelector&&el.querySelector('button');if(b&&b.focus)b.focus({preventScroll:true});}catch(e){}}}
+function calStatusHtml(){
+  var c=calCache(),btn=function(label,fn){return '<button class="ck-inline" onclick="'+fn+'">'+label+'</button>';};
+  if(!hubSyncKey())return '<div class="input-sub ck-cal-status">Calendar is off on this phone ·'+btn('turn on sync','hubOpenForm(\'sync\')')+'</div>';
+  if(calState==='off')return '<div class="input-sub ck-cal-status">Calendar link is not set up yet</div>';
+  if(calPulling||!c.pulledAt&&calState!=='error')return '<div class="input-sub ck-cal-status">Loading your calendar…</div>';
+  if(calState==='error')return '<div class="input-sub ck-cal-status">Calendar did not load ·'+btn('RETRY','calPull(true)')+'</div>';
+  return '<div class="input-sub ck-cal-status">Updated '+esc(timeLabelIso(c.pulledAt))+' ·'+btn('REFRESH','calPull(true)')+'</div>';
+}
+function ckChipHtml(t,where){
+  var key=where+':'+t.id,isOpen=cockpitOpenTask===key,done=t.status==='done',st=t.when&&t.when.start;
+  return '<button class="ck-chip'+(done?' done':'')+'" aria-expanded="'+isOpen+'" onclick="ckTask(\''+where+'\',\''+t.id+'\')"><span class="ck-time">'+esc(st?timeLabelIso(st):'Any time')+'</span><span class="ck-chip-title">'+(done?'✓ ':'')+esc(t.title)+'</span>'+(t.importance==='money'&&!done?'<span class="ck-tag">MONEY</span>':'')+'</button>'+(isOpen?taskDetailHtml(t,where):'');
+}
+function ckDayHtml(date,tasks){
+  var ag=dayAgenda(date,calCache().events,tasks),now=Date.now(),h='',auto='';
+  ag.blocks.forEach(function(x){if(!auto&&Date.parse(x.block.end)>now)auto=jsArg(x.block.id);});
+  var open=cockpitOpenBlock===null?(date===ckToday()?auto:''):cockpitOpenBlock;ckRenderedBlock=open;
+  if(!ag.blocks.length)h+='<div class="no-data ck-empty">No BTH block on this day. A block is any Calendar event whose title starts with BTH.</div>';
+  ag.blocks.forEach(function(x){
+    var b=x.block,id=jsArg(b.id),isOpen=open===id,live=Date.parse(b.start)<=now&&Date.parse(b.end)>now,total=Math.round((Date.parse(b.end)-Date.parse(b.start))/60000),used=0,n=0;
+    x.tasks.forEach(function(t){if(t.status!=='done'){n++;used+=t.estimateMin||30;}});
+    h+='<button class="ck-block'+(live?' live':'')+'" aria-expanded="'+isOpen+'" onclick="ckBlock(\''+id+'\')"><span class="ck-time">'+esc(timeRange(b.start,b.end))+'</span><span class="ck-block-title">'+esc(b.title)+(live?'<span class="ck-now">NOW</span>':'')+'</span><span class="input-sub">'+n+(n===1?' task':' tasks')+' · '+used+' of '+total+' min</span></button>';
+    if(!isOpen)return;
+    h+='<div class="ck-block-body">'+(x.tasks.length?'':'<div class="input-sub ck-pad">Nothing in this block yet. Add a task below and name the day.</div>');
+    x.tasks.forEach(function(t){h+=ckChipHtml(t,'d');});
+    h+='</div>';
+  });
+  var timed=ag.loose.filter(function(t){return t.when&&t.when.start;}),planned=ag.loose.filter(function(t){return !(t.when&&t.when.start)&&t.status!=='done';});
+  if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d');});}
+  if(planned.length){h+='<div class="ck-sub">Planned, not placed</div>';planned.forEach(function(t){h+=ckChipHtml(t,'d');});}
+  if(ag.other.length){h+='<div class="ck-sub">Also on your calendar</div>';ag.other.forEach(function(e){h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';});}
+  return h;
+}
+function ckWeekHtml(tasks){
+  var mon=ckMonday(cockpitDate||ckToday()),today=ckToday(),ev=calCache().events,h='';
+  for(var i=0;i<7;i++){
+    var d=ckAddDays(mon,i),ag=dayAgenda(d,ev,tasks),nt=tasks.filter(function(t){return t.date===d&&t.status!=='done';}).length,nb=ag.blocks.length;
+    var line=nb?nb+(nb===1?' block':' blocks')+' · '+timeRange(ag.blocks[0].block.start,ag.blocks[0].block.end)+(nb>1?' first':''):'No BTH block';
+    h+='<button class="ck-week-row'+(d===today?' today':'')+'" onclick="ckOpenDay(\''+d+'\')"><span class="ck-week-day">'+esc(dayLabel(d))+(d===today?' · TODAY':'')+'</span><span class="input-sub">'+esc(line)+' · '+nt+(nt===1?' task':' tasks')+'</span></button>';
+  }
+  return h;
+}
+function timelineHtml(){
+  var today=ckToday(),date=cockpitDate||today,week=cockpitView==='week',tasks=hubLoad().tasks;
+  var label=week?'Week of '+dayLabel(ckMonday(date)):(date===today?'Today · ':'')+dayLabel(date),away=week?ckMonday(date)!==ckMonday(today):date!==today;
+  var h='<div class="card ck-timeline" id="ck-timeline"><div class="ck-head"><div class="card-title">SCHEDULE</div><div class="ck-seg" role="group" aria-label="Schedule view"><button aria-pressed="'+!week+'" onclick="ckSetView(\'day\')">DAY</button><button aria-pressed="'+week+'" onclick="ckSetView(\'week\')">WEEK</button></div></div>';
+  h+='<div class="ck-nav"><button class="ck-arrow" aria-label="'+(week?'Previous week':'Previous day')+'" onclick="ckShift(-1)">‹</button><div class="ck-nav-label">'+esc(label)+'</div><button class="ck-arrow" aria-label="'+(week?'Next week':'Next day')+'" onclick="ckShift(1)">›</button></div>';
+  if(away)h+='<button class="tw-link" onclick="ckGoToday()">BACK TO TODAY</button>';
+  return h+calStatusHtml()+(week?ckWeekHtml(tasks):ckDayHtml(date,tasks))+'</div>';
+}
+function taskDetailHtml(t,where){
+  var id=t.id,placed=!!(t.when&&t.when.start),wid='ck-pd-'+where+'-'+id,done=t.status==='done';
+  var line=placed?dayLabel(t.date||dateKey(opDate(new Date(Date.parse(t.when.start)))))+' · '+timeRange(t.when.start,t.when.end):t.date?(t.needsPlace?'Its block was cancelled in Calendar. Pick a new day.':'Planned for '+dayLabel(t.date)+' · not in a block yet'):'On the running list';
+  var h='<div class="ck-detail" id="ck-detail-'+where+'-'+id+'"><div class="input-sub ck-when">'+esc(line)+' · '+(t.estimateMin||30)+' min</div>';
+  if(t.why)h+='<div class="input-sub ck-why"><strong>Why:</strong> '+esc(t.why)+'</div>';
+  (t.steps||[]).forEach(function(st,i){h+='<div class="task-item"><div class="task-check '+(st.done?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!st.done+'" aria-label="Step '+(i+1)+'" onclick="hubStep(\''+id+'\','+i+')">'+(st.done?'✓':'')+'</div><div class="task-text '+(st.done?'done':'')+'" style="flex:1;">'+(i+1)+'. '+esc(st.text)+(st.min?'<div class="input-sub">'+st.min+' min</div>':'')+'</div></div>';});
+  if(t.doneWhen)h+='<div class="input-sub ck-why"><strong>Done when:</strong> '+esc(t.doneWhen)+'</div>';
+  (t.links||[]).forEach(function(l){h+='<a class="btn-secondary ck-link" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>';});
+  if(done)return h+'<button class="btn-secondary" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
+  h+='<button class="btn-primary" onclick="ckDone(\''+id+'\')">MARK DONE</button>';
+  h+='<div class="ck-place"><label class="input-sub" for="'+wid+'">'+(placed?'Move it to a day':'Put it on a day')+'</label><div class="ck-row"><input id="'+wid+'" class="tw-input" type="date" min="'+ckToday()+'" value="'+esc(t.date&&t.date>=ckToday()?t.date:ckToday())+'"><button class="btn-secondary" onclick="ckPlace(\''+where+'\',\''+id+'\')">'+(placed?'MOVE':'PLACE')+'</button></div></div>';
+  if(placed||t.date)h+='<button class="btn-secondary" onclick="ckUnplace(\''+id+'\')">'+(placed?'TAKE OFF CALENDAR':'BACK TO THE RUNNING LIST')+'</button>';
+  h+='<button class="btn-secondary" onclick="rankMove(\''+id+'\',0)">MOVE TO TOP</button>';
+  if(typeof t.rankOverride==='number')h+='<button class="btn-secondary" onclick="rankClear(\''+id+'\')">BACK TO AUTO RANK</button>';
+  return h+'<button class="btn-secondary" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
+}
+function ckDone(id){cockpitOpenTask=null;hubDone(id);}
+function ckPlace(where,id){
+  var el=document.getElementById('ck-pd-'+where+'-'+id),date=el&&hubDay(el.value)||'',t=hubFind(id);
+  if(!t)return null;if(!date){toast('Pick a day first');return null;}if(date<ckToday()){toast('Pick today or a later day');return null;}
+  var at=new Date().toISOString();
+  hubEdit(id,function(s,k){var x=s.tasks[k];x.date=date;x.needsPlace=false;x.when={start:'',end:''};x.blockEventId='';x.fieldsAt.place=at;});
+  return placeTask(id,{date:date,estimateMin:t.estimateMin||30});
+}
+function ckUnplace(id){
+  var clear=function(){hubEdit(id,function(s,k){var x=s.tasks[k];x.when={start:'',end:''};x.blockEventId='';x.calEventId='';x.date='';x.needsPlace=false;x.fieldsAt.place=new Date().toISOString();});toast('Back on your running list');return true;};
+  if(!hubSyncKey())return Promise.resolve(clear());
+  return hubApi('POST','/unplace',{id:id}).then(function(r){
+    if(!r){if(hubSyncState==='bad-key'){toast('Sync key not accepted');return false;}outboxAdd('unplace',{id:id});return clear();}
+    if(r.status===404){clear();hubPush([id]);return true;}
+    if(r.status===200&&r.data&&r.data.ok){hubAdopt(r.data.task);renderToday();toast('Back on your running list');return true;}
+    toast('Calendar is not answering. Try again in a minute',3200);return false;
+  });
+}
+function placeSheetHtml(){
+  var c=cockpitSheet;if(!c)return '';var t=hubFind(c.id);if(!t||t.status==='done'){cockpitSheet=null;return '';}
+  var head=c.reason==='slot_taken'?'That time was just taken':c.reason==='no_block'?'No BTH block that day':'That block is full',sg=c.suggestion;
+  var h='<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+head+'</div><div class="input-sub">'+esc(t.title)+(c.date?' · '+esc(dayLabel(c.date)):'')+'</div>';
+  if(sg&&sg.start)h+='<button class="btn-primary" onclick="placeSheetAccept()">PUT IT IN '+esc(String(sg.blockTitle||'BTH block').toUpperCase())+' · '+esc(dayLabel(sg.date||c.date))+' '+esc(timeLabelIso(sg.start))+'</button>';
+  else h+='<div class="input-sub ck-why">No free BTH block in the next 14 days. It\'s on your list.</div>';
+  return h+'<button class="btn-secondary" onclick="placeSheetClose()">KEEP ON THE LIST</button></div>';
+}
+function placeSheetAccept(){
+  var c=cockpitSheet;if(!c||!c.suggestion)return null;cockpitSheet=null;var sg=c.suggestion,t=hubFind(c.id);if(!t){renderToday();return null;}
+  var at=new Date().toISOString();hubEdit(c.id,function(s,k){s.tasks[k].date=sg.date;s.tasks[k].needsPlace=false;s.tasks[k].fieldsAt.place=at;});
+  return placeTask(c.id,{date:sg.date,slot:{blockId:sg.blockId,start:sg.start},estimateMin:t.estimateMin||30});
+}
+function placeSheetClose(){cockpitSheet=null;renderToday();}
+// Ranking: Ty's drag (or MOVE TO TOP, or the arrow keys on the handle) stores rankOverride.
+function rankSend(id,body){
+  if(!hubSyncKey())return Promise.resolve(false);
+  return hubApi('POST','/rank',body).then(function(r){
+    if(!r){if(hubSyncState!=='bad-key')outboxAdd('rank',body);return false;}
+    if(r.status===404){hubPush([id]);return false;}
+    if(r.status>=500){outboxAdd('rank',body);return false;}
+    if(r.status===200&&r.data&&r.data.ok){hubAdopt(r.data.task);renderToday();return true;}
+    return false;
+  });
+}
+function rankMove(id,to){
+  var k=rankDropKey(rankTasks(hubLoad().tasks),id,to,Date.now());if(k===null)return false;var at=new Date().toISOString();
+  hubEdit(id,function(s,i){s.tasks[i].rankOverride=k;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:k});return true;
+}
+function rankClear(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].rankOverride=null;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:null});toast('Back to auto rank');return true;}
+var rankDrag=null;
+function rankDropIndex(d,y){var to=0;d.rows.forEach(function(r){if(r===d.row)return;var b=r.getBoundingClientRect();if(b.top+b.height/2<y)to++;});return to;}
+function rankDragStart(e,id){
+  if(e.button!==undefined&&e.button!==0)return;var row=e.currentTarget&&e.currentTarget.closest('.ck-rank-row'),list=document.getElementById('ck-rank-list');if(!row||!list)return;
+  e.preventDefault();var rows=[].slice.call(list.querySelectorAll('.ck-rank-row'));
+  rankDrag={id:id,row:row,y0:e.clientY,rows:rows,from:rows.indexOf(row),pid:e.pointerId};
+  try{e.currentTarget.setPointerCapture(e.pointerId);}catch(x){}row.classList.add('dragging');
+}
+function rankDragMove(e){var d=rankDrag;if(!d||e.pointerId!==d.pid)return;e.preventDefault();d.row.style.transform='translateY('+(e.clientY-d.y0)+'px)';}
+function rankDragEnd(e){var d=rankDrag;if(!d||e.pointerId!==d.pid)return;rankDrag=null;var to=rankDropIndex(d,e.clientY);d.row.style.transform='';d.row.classList.remove('dragging');if(to!==d.from)rankMove(d.id,to);}
+function rankDragCancel(){var d=rankDrag;rankDrag=null;if(d){d.row.style.transform='';d.row.classList.remove('dragging');}}
+function rankKeyNav(e,id){
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return false;e.preventDefault();
+  var ranked=rankTasks(hubLoad().tasks),i=-1;ranked.forEach(function(t,k){if(t.id===id)i=k;});var to=e.key==='ArrowUp'?i-1:i+1;
+  if(i<0||to<0||to>=ranked.length)return false;rankMove(id,to);var hd=document.querySelector('[data-rank-handle="'+id+'"]');if(hd&&hd.focus)hd.focus();return true;
+}
+function ckListTask(id){ckTask('l',id);}
+function rankTagsHtml(t){
+  var tags=[];if(t.importance==='money')tags.push('MONEY');if(typeof t.rankOverride==='number')tags.push('PINNED');
+  if(t.needsPlace||t.date&&!(t.when&&t.when.start))tags.push('NEEDS A BLOCK');
+  if(t.when&&t.when.start)tags.push(dayLabel(t.date)+' '+timeLabelIso(t.when.start));else if(t.date)tags.push(dayLabel(t.date));
+  return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';
+}
+function rankListHtml(){
+  var s=hubLoad(),ranked=rankTasks(s.tasks),done=s.tasks.length-ranked.length,shown=cockpitShowAll?ranked:ranked.slice(0,7);
+  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+ranked.length+'</div><div class="input-sub ck-list-note">Ranked: money first, then due day, then age. Drag ≡ to override.</div><div id="ck-rank-list">';
+  if(!s.tasks.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">All BTH tasks done</div>';
+  shown.forEach(function(t,i){
+    var key='l:'+t.id,isOpen=cockpitOpenTask===key;
+    h+='<div class="ck-rank-row" data-id="'+t.id+'"><button class="ck-handle" data-rank-handle="'+t.id+'" aria-label="Reorder '+esc(t.title)+'. Arrow keys move it" onpointerdown="rankDragStart(event,\''+t.id+'\')" onpointermove="rankDragMove(event)" onpointerup="rankDragEnd(event)" onpointercancel="rankDragCancel(event)" onkeydown="rankKeyNav(event,\''+t.id+'\')">≡</button>'
+      +'<button class="ck-rank-main" aria-expanded="'+isOpen+'" onclick="ckListTask(\''+t.id+'\')"><span class="ck-rank-n">'+(i+1)+'</span><span class="ck-rank-title">'+esc(t.title)+'</span>'+rankTagsHtml(t)+'</button></div>'+(isOpen?taskDetailHtml(t,'l'):'');
+  });
+  h+='</div>';
+  if(ranked.length>7)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW TOP 7':'SHOW ALL '+ranked.length)+'</button>';
+  if(done)h+='<div class="input-sub">'+done+' done ·<button class="ck-inline" onclick="hubClearDone()">clear</button></div>';
+  h+='<div class="ck-row ck-list-tools"><button class="btn-secondary" aria-expanded="'+(hubForm==='add')+'" onclick="hubOpenForm(\'add\')">+ DETAILED TASK</button><button class="btn-secondary" aria-expanded="'+(hubForm==='paste')+'" onclick="hubOpenForm(\'paste\')">PASTE LINK</button></div>';
+  return h+hubFormHtml()+hubSyncLine()+'</div>';
+}
+// Habits: BTH block, Training (= the gym log) and Content (= posted). A day keeps the old six boxes
+// until a habit is tapped on it, so every old grade stays the same.
+function toggleHabit(key){
+  if(!editableDay())return false;var h=null;HABITS.forEach(function(x){if(x.key===key)h=x;});if(!h)return false;
+  var log=getLog(activeLogKey);if(h.field)log[h.field]=!log[h.field];else{log.habits=log.habits&&typeof log.habits==='object'?log.habits:{};log.habits[key]=!log.habits[key];}
+  log.habitsV=2;setLog(activeLogKey,log);if(h.field==='gym')twBridgeIn('gym',log.gym);renderToday();return true;
+}
+function bthChecklistHtml(log){
+  var allBTH=BTH_ITEMS.every(function(it){return log[it.key];});
+  var html='<div class="card"><div class="card-title">BTH CHECKLIST</div><div id="btch-all-done" class="btch-all-done" style="display:'+(allBTH?'block':'none')+'">FULL BTH DAY — LOCKED IN</div><div class="btch-grid">';
+  BTH_ITEMS.forEach(function(it){html+='<div class="btch-item '+(log[it.key]?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!log[it.key]+'" onclick="toggleBTH(\''+it.key+'\')">'+it.icon+' <span class="btch-label">'+it.label+'</span><span class="btch-check">'+(log[it.key]?'✓':'')+'</span></div>';});
+  return html+'</div></div>';
+}
+function habitsHtml(log){
+  if(!habitsV2(log))return bthChecklistHtml(log);
+  var n=HABITS.filter(function(h){return habitOn(log,h);}).length,h='<div class="card ck-habits" id="ck-habits"><div class="card-title">HABITS · '+n+'/3</div><div class="ck-habit-row">';
+  HABITS.forEach(function(x){var on=habitOn(log,x);h+='<button class="ck-habit'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="toggleHabit(\''+x.key+'\')"><span class="ck-habit-check" aria-hidden="true">'+(on?'✓':'○')+'</span>'+esc(x.label)+'</button>';});
+  return h+'</div>'+(n===3?'<div class="btch-all-done" style="display:block;">FULL BTH DAY — LOCKED IN</div>':'')+'</div>';
+}
+// Goals card: the live BTH numbers first, then Ty's own goals.
+function goalStepSize(t){return t<100?1:Math.pow(10,Math.floor(Math.log10(t))-1);}
+function goalBarHtml(label,cur,target,sub){var pct=target>0?Math.max(0,Math.min(100,cur/target*100)):0;return '<div class="ck-goal-head"><span>'+label+'</span><span class="tw-amt">'+sub+'</span></div><div class="bar-wrap" role="img" aria-label="'+label+' '+Math.round(pct)+' percent"><div class="bar-fill bar-gold" style="width:'+pct+'%"></div></div>';}
+function goalFormHtml(){
+  var d=goalDraft,v=function(k){return esc(d[k]==null?'':d[k]);};
+  return '<div class="ck-form" id="goal-form"><input id="goal-title" class="tw-input" aria-label="Goal" placeholder="Goal, like Post 20 clips" maxlength="80" value="'+v('title')+'" oninput="goalDraft.title=this.value">'
+    +'<div class="ck-row"><input id="goal-current" class="tw-input" type="number" inputmode="decimal" min="0" aria-label="Where you are now" placeholder="Now" value="'+v('current')+'" oninput="goalDraft.current=this.value"><input id="goal-target" class="tw-input" type="number" inputmode="decimal" min="0" aria-label="Target" placeholder="Target" value="'+v('target')+'" oninput="goalDraft.target=this.value"><input id="goal-unit" class="tw-input" aria-label="Unit" placeholder="Unit" maxlength="12" value="'+v('unit')+'" oninput="goalDraft.unit=this.value"></div>'
+    +'<label class="input-sub" for="goal-due">Due (optional)</label><input id="goal-due" class="tw-input" type="date" value="'+v('due')+'" oninput="goalDraft.due=this.value"><button class="btn-primary" onclick="goalSave()">SAVE GOAL</button><button class="btn-secondary" onclick="goalOpen(null)">CANCEL</button></div>';
+}
+function goalsCardHtml(){
+  var tg=load(TARGETS_KEY),list=goalsLoad().goals,h='<div class="card ck-goals" id="ck-goals"><div class="card-title">GOALS</div>';
+  if(tg&&typeof tg==='object'&&isFinite(Number(tg.paying))&&tg.paying!==null){var ns=Number(tg.northStar)||1000,p=Number(tg.paying)||0;
+    h+='<div class="ck-goal">'+goalBarHtml('Stay Ready members',p,ns,ckNum(p)+' / '+ckNum(ns))+'<div class="input-sub">$'+ckNum(tg.mrr)+'/mo · '+ckNum(tg.list)+' on the list'+(tg.at?' · as of '+esc(timeLabelIso(tg.at)):'')+'</div></div>';}
+  else h+='<div class="input-sub ck-why">'+(hubSyncKey()?'Live BTH numbers load on the next sync':'Live BTH numbers show after you turn on sync')+'</div>';
+  list.forEach(function(g){
+    if(goalForm===g.id){h+=goalFormHtml();return;}
+    var hit=g.done||g.target>0&&g.current>=g.target,unit=g.unit?' '+esc(g.unit):'';
+    h+='<div class="ck-goal">'+goalBarHtml(esc(g.title),g.current,g.target,ckNum(g.current)+' / '+ckNum(g.target)+unit)+(hit||g.due?'<div class="input-sub">'+(hit?'✓ Hit':'')+(hit&&g.due?' · ':'')+(g.due?'Due '+esc(dayLabel(g.due)):'')+'</div>':'')
+      +'<div class="ck-goal-ctl"><button class="tw-step" aria-label="Lower '+esc(g.title)+'" onclick="goalStep(\''+g.id+'\',-1)">−</button><button class="tw-step" aria-label="Raise '+esc(g.title)+'" onclick="goalStep(\''+g.id+'\',1)">+</button><button class="tw-link" onclick="goalOpen(\''+g.id+'\')">EDIT</button><button class="tw-del" aria-label="Remove '+esc(g.title)+'" onclick="goalRemove(\''+g.id+'\')">✕</button></div></div>';
+  });
+  if(goalForm==='new')h+=goalFormHtml();else if(list.length<20)h+='<button class="btn-secondary" onclick="goalOpen(\'new\')">+ ADD GOAL</button>';
+  return h+'</div>';
+}
+function goalOpen(id){
+  goalForm=id||null;var g=null;goalsLoad().goals.forEach(function(x){if(x.id===id)g=x;});
+  goalDraft=g?{title:g.title,current:String(g.current),target:String(g.target),unit:g.unit,due:g.due}:{};
+  renderToday();var f=document.getElementById('goal-title');if(goalForm&&f&&f.focus)try{f.focus();}catch(e){}
+}
+function goalSave(){
+  var d=goalDraft,title=hubStr(d.title,80),target=goalNum(d.target);
+  if(!title){toast('Give the goal a name');return null;}if(!(target>0)){toast('Set a target above 0');return null;}
+  var list=goalsLoad().goals,id=goalForm&&goalForm!=='new'?goalForm:'g-'+hubSlug(title)+'-'+Math.random().toString(36).slice(2,6);
+  var g=goalClean({id:id,title:title,target:target,current:goalNum(d.current),unit:d.unit,due:d.due,done:false});if(!g){toast('Could not save that goal');return null;}
+  var at=-1;list.forEach(function(x,i){if(x.id===id)at=i;});if(at>=0)list[at]=g;else{if(list.length>=20){toast('20 goals is the limit');return null;}list.push(g);}
+  goalForm=null;goalDraft={};goalsSave(list);toast('Goal saved');return g;
+}
+function goalStep(id,dir){var list=goalsLoad().goals;list.forEach(function(g){if(g.id===id)g.current=goalNum(Math.max(0,g.current+dir*goalStepSize(g.target)));});goalsSave(list);}
+function goalRemove(id){if(!confirm('Remove this goal?'))return false;goalsSave(goalsLoad().goals.filter(function(g){return g.id!==id;}));return true;}
+function renderCockpitHtml(log){return '<div class="ck" id="cockpit">'+placeSheetHtml()+timelineHtml()+quickAddHtml()+rankListHtml()+habitsHtml(log)+goalsCardHtml()+'</div>';}
 // Calendar dates keep carried age correct across daylight-saving changes.
 function taskAgeHtml(td,i,key){
   var day=findOperatorDay(key),origin=td.origin&&td.origin[i];if(!day||!/^\d{4}-\d{2}-\d{2}$/.test(origin||''))return '';
@@ -1002,9 +1461,9 @@ function schedRemove(idx){var sched=getSchedule();if(!confirm('Remove "'+sched[i
 function schedToggleDay(idx,day){var sched=getSchedule(),d=Array.isArray(sched[idx].days)?sched[idx].days.slice():[],at=d.indexOf(day);if(at===-1)d.push(day);else d.splice(at,1);d.sort();if(d.length===7)d=[];if(d.length)sched[idx].days=d;else delete sched[idx].days;save('bth_schedule',sched);schedRerender();}
 function schedAdd(){var sched=getSchedule();sched.push({id:'c'+Date.now().toString(36),label:'New item',time:'09:00'});save('bth_schedule',sched);schedRerender();var input=document.querySelector('#sched-card .sched-name[data-sched-index="'+(sched.length-1)+'"]');if(input){input.focus();input.select();}}
 function schedReset(){if(!confirm('Reset your schedule to the starting 8 items? Your edits will be lost.'))return;save('bth_schedule',DEFAULT_SCHEDULE.map(function(s){return Object.assign({},s);}));schedRerender();toast('Schedule reset');}
-function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(sb.cur.bth===0?' · BTH needs all 6 boxes':'');}
+function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(sb.cur.bth===0?(habitsV2(getLog(activeLogKey))?' · BTH needs all 3 habits':' · BTH needs all 6 boxes'):'');}
 function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId)el.textContent=todayStreakText(updateBests());}
-function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var bthCount=BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+'/6 BTH');el.textContent=parts.join(' · ');}
+function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?HABITS.filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/3 BTH':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
   if(!editableDay())return;var dayId=activeLogKey,key=dayId+':'+field;clearTimeout(saveTimers[key]);
   pendingSaves[key]=function(){delete pendingSaves[key];delete saveTimers[key];var log=getLog(dayId);log[field]=value;setLog(dayId,log);if(dayId===activeLogKey){if(field==='sleep'){twBridgeIn('sleep',value);twRefreshSum();}var bar=barId&&document.getElementById(barId);if(bar&&goal){var pct=Math.min(100,((parseFloat(value)||0)/goal)*100);bar.style.width=pct+'%';bar.className='bar-fill '+(pct>=100?'bar-green':colorClass);}renderMicroSummary();refreshAmberData();}};
@@ -1445,6 +1904,14 @@ function reminderTick(){
     var elapsed=(now-start)/60000,key=day.id+':'+item.id+':'+item.time;
     if(elapsed>=0&&elapsed<=15&&!fired[key]){if(notify('BTH Operator',reminderMessage(item),key)){fired[key]=true;OPERATOR_STATE.reminders.fired=fired;persistOperator();}else toast(reminderMessage(item));}
   });
+  // A BTH block starting (from the cached Calendar read) gets one banner while the app is open.
+  // With the app closed, Calendar's own popup on the block's rundown event does this job.
+  calBlocks(calCache().events).forEach(function(b){
+    var elapsed=(now-Date.parse(b.start))/60000,key='blk:'+b.id+':'+b.start;
+    if(!(elapsed>=0&&elapsed<=15)||fired[key])return;
+    var msg=b.title+' starts now';if(!notify('BTH Operator',msg,key))toast(msg,3200);
+    fired[key]=true;OPERATOR_STATE.reminders.fired=fired;persistOperator();
+  });
 }
 
 function renderPwaStatus(){var el=document.getElementById('pwa-status');if(!el)return;var installed=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone,perm=('Notification'in window)?Notification.permission:'unsupported';el.textContent=(installed?'Installed':'Browser mode')+' · reminders '+perm+' · active day '+formatDate(operatorDate(OPERATOR_STATE.activeDayId));}
@@ -1464,7 +1931,7 @@ new MutationObserver(function(){enhanceControls(document);}).observe(document.bo
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushFieldSaves();else hubSync();});
 window.addEventListener('pagehide',flushFieldSaves);
 if(typeof ResizeObserver!=='undefined'){var nav=document.querySelector('nav');if(nav)new ResizeObserver(function(entries){document.body.style.setProperty('--amber-nav-space',entries[0].target.getBoundingClientRect().height+'px');}).observe(nav);}
-applyOperatorTheme();setupPWA();reminderTick();setInterval(reminderTick,60000);importHubFromHash();renderToday();enhanceControls(document);hubSync();
+applyOperatorTheme();setupPWA();reminderTick();setInterval(reminderTick,60000);importHubFromHash();cockpitMigrate();renderToday();enhanceControls(document);hubSync();
 window.addEventListener('hashchange',function(){if(importHubFromHash()){var t=document.querySelector('.tab.active');if(t&&t.id!=='tab-today'){var b=document.querySelector('.nav-btn');if(b)switchTab('today',b);}else renderToday();}});
 </script>
 </body>
