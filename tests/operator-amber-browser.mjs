@@ -29,15 +29,18 @@ try{
  await page.setViewportSize({width:390,height:844});await show('today');
  await page.getByLabel('Sleep hours',{exact:true}).fill('7');await page.getByLabel('Energy out of seven',{exact:true}).fill('5');await page.clock.runFor(700);
  assert.equal(await page.evaluate(()=>getLog(activeLogKey).sleep),'7');assert.equal(await page.locator('#amber-sleep').textContent(),'7h');
- await page.getByLabel('Your task',{exact:true}).fill('QA owner task');await page.getByRole('button',{name:'ADD',exact:true}).click();
+ await page.getByLabel('Add a task',{exact:true}).fill('QA owner task');await page.getByRole('button',{name:'ADD TASK',exact:true}).click();
  await page.reload();assert.match(await page.locator('#tab-today').textContent(),/QA owner task/);
  await show('claude');await page.locator('#claude-note-input').fill('QA handoff');await page.getByRole('button',{name:'SAVE FOR CLAUDE',exact:true}).click();assert.match(await page.locator('#tab-claude').textContent(),/QA handoff/);
- await page.locator('#theme-toggle').click();assert.equal(await page.locator('body').getAttribute('class'),'');await page.reload();assert.equal(await page.locator('body').getAttribute('class'),'');await show('claude');await page.locator('#theme-toggle').click();assert.equal(await page.locator('body').getAttribute('class'),'operator-amber');
- // Composite solid background colors from the root to each text node. Gradients
- // use their lightest declared stop separately in the palette test.
- for(const tab of ['today','train','nutrition','week','claude']){await show(tab);contrast.push(...await page.evaluate(()=>{
+ await page.locator('#theme-toggle').click();assert.equal(await page.locator('body').getAttribute('class')||'','');await page.reload();assert.equal(await page.locator('body').getAttribute('class')||'','');await show('claude');await page.locator('#theme-toggle').click();assert.equal(await page.locator('body').getAttribute('class'),'operator-amber');
+ // Composite solid background colors from the root to each text node. A gradient
+ // background (the gold primary button) is scored against each of its stops and the
+ // worst stop counts, so a low-contrast gradient still fails.
+ // Measure the settled state: the nav label color transitions (.18s) when a tab becomes active.
+ for(const tab of ['today','train','nutrition','week','claude']){await show(tab);await page.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));contrast.push(...await page.evaluate(()=>{
   const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number),blend=(a,b)=>a.slice(0,3).map((v,i)=>v*(a[3]??1)+b[i]*(1-(a[3]??1))),lum=c=>c.map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}).reduce((n,x,i)=>n+x*[.2126,.7152,.0722][i],0);
-  return [...document.querySelectorAll('.tab.active *,nav *')].filter(e=>e.getClientRects().length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())).map(e=>{let chain=[],p=e;while(p){chain.unshift(p);p=p.parentElement;}let bg=[8,13,17];for(const a of chain)bg=blend(rgb(getComputedStyle(a).backgroundColor),bg);const fg=blend(rgb(getComputedStyle(e).color),bg),ratio=(Math.max(lum(fg),lum(bg))+.05)/(Math.min(lum(fg),lum(bg))+.05);return {text:e.textContent.slice(0,60),cls:e.className,ratio:+ratio.toFixed(2),color:getComputedStyle(e).color,bg};}).filter(x=>x.ratio<4.5);
+  const stops=s=>(String(s).match(/rgba?\([^)]*\)/g)||[]).map(rgb),ratioOf=(fgc,b)=>{const fg=blend(fgc,b);return (Math.max(lum(fg),lum(b))+.05)/(Math.min(lum(fg),lum(b))+.05);};
+  return [...document.querySelectorAll('.tab.active *,nav *')].filter(e=>e.getClientRects().length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())).map(e=>{let chain=[],p=e;while(p){chain.unshift(p);p=p.parentElement;}let bgs=[[8,13,17]];for(const a of chain){const cs=getComputedStyle(a),g=/gradient/.test(cs.backgroundImage)?stops(cs.backgroundImage):[];bgs=bgs.map(b=>blend(rgb(cs.backgroundColor),b));if(g.length)bgs=g.flatMap(st=>bgs.map(b=>blend(st,b)));}const fgc=rgb(getComputedStyle(e).color);let ratio=Infinity,bg=bgs[0];for(const b of bgs){const r=ratioOf(fgc,b);if(r<ratio){ratio=r;bg=b;}}return {text:e.textContent.slice(0,60),cls:e.className,ratio:+ratio.toFixed(2),color:getComputedStyle(e).color,bg};}).filter(x=>x.ratio<4.5);
  }));}
  writeFileSync('tests/amber-artifacts/qa.json',JSON.stringify({checks:results.length,results,errors,contrastFailures:contrast},null,2));
  assert.deepEqual(errors,[]);assert.deepEqual(contrast,[],'text contrast');

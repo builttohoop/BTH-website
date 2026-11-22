@@ -28,13 +28,30 @@ try{
   await page.clock.runFor(700);
   assert.equal(await page.evaluate(()=>getLog(activeLogKey).sleep),'7');
   assert.equal(await page.evaluate(()=>getLog(activeLogKey).energy),'5');
-  await page.getByRole('textbox',{name:'Your task',exact:true}).fill('Owner task');
-  await page.getByRole('button',{name:'ADD',exact:true}).click();
-  assert.match(await page.locator('#tab-today').textContent(),/Owner task/);
-  await page.getByRole('textbox',{name:'Your task',exact:true}).fill('Scratch');
-  await page.getByRole('button',{name:'ADD',exact:true}).click();
-  await page.getByRole('button',{name:'Delete task: Scratch'}).click();
-  assert.doesNotMatch(await page.locator('#tab-today').textContent(),/Scratch/);
+  // Cockpit: quick add (typed) puts tasks on the ranked running list; a money task ranks first;
+  // the drill-in moves one to the top (sticky override) and removes one. No sync key: local only.
+  const qa=page.getByRole('textbox',{name:'Add a task',exact:true});
+  await qa.fill('Owner task');
+  await qa.press('Enter');
+  await qa.fill('Scratch');
+  await page.getByRole('button',{name:'ADD TASK',exact:true}).click();
+  await qa.fill('Email the leads');
+  await qa.press('Enter');
+  const titles=()=>page.locator('#ck-rank-list .ck-rank-title').allTextContents();
+  let list=await titles();
+  assert.equal(list.length,3,'three tasks on the running list: '+list);
+  assert.equal(list[0],'Email the leads','money work ranks first: '+list);
+  assert.match(await page.locator('#ck-list .card-title').textContent(),/RUNNING LIST · 3/);
+  await page.locator('#ck-rank-list .ck-rank-main',{hasText:'Scratch'}).click();
+  await page.getByRole('button',{name:'MOVE TO TOP',exact:true}).click();
+  list=await titles();
+  assert.equal(list[0],'Scratch','Ty\'s move to top beats Claude\'s rank: '+list);
+  const scratch=page.locator('#ck-rank-list .ck-rank-main',{hasText:'Scratch'});
+  if(await scratch.getAttribute('aria-expanded')!=='true')await scratch.click();
+  await page.getByRole('button',{name:'REMOVE',exact:true}).click();
+  list=await titles();
+  assert.deepEqual(list,['Email the leads','Owner task'],'removed task is gone: '+list);
+  assert.equal(await page.evaluate(()=>hubLoad().tasks.filter(t=>t.status!=='done').length),2);
   await page.getByRole('button',{name:'SUBMIT THE DAY',exact:true}).click();
   assert.match(await page.locator('#tab-today .page-sub').textContent(),/Tuesday, Nov 17/);
   assert.equal(await page.getByRole('button',{name:'SUBMIT THE DAY',exact:true}).count(),0);
@@ -55,5 +72,5 @@ try{
   assert.equal(await page.evaluate(()=>OPERATOR_STATE.order.length),before+1);
   assert.deepEqual(errors,[]);
   await page.screenshot({path:'tests/operator-mobile-smoke.png',fullPage:true});
-  console.log('PASS: mobile UI, fast typing, tasks, delete, submit + confirm, ends line, undo shown, read-only yesterday, off/review, reload rollover, zero page errors, no horizontal overflow');
+  console.log('PASS: mobile UI, fast typing, quick add + ranked list (money first, move to top, remove), submit + confirm, ends line, undo shown, read-only yesterday, off/review, reload rollover, zero page errors, no horizontal overflow');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
