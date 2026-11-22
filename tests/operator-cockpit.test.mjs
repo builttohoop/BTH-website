@@ -77,7 +77,8 @@ test('C4 a drag to #1 survives Claude re-ranking and a second device',()=>{
   // Second device: the server copy is older for the rank group, so the local drag stays and goes up.
   const phone=app({bth_hub_tasks_v1:{version:1,schema:2,tasks:[{...task('logo',{importance:'low'}),rankOverride:top,fieldsAt:{rank:'2026-11-18T15:00:00.000Z'}}]}});
   let m=phone.hubMerge({tasks:[{...task('logo',{importance:'money'}),rankOverride:null,fieldsAt:{rank:'2026-11-18T14:00:00.000Z'}}]});
-  let t=phone.hubLoad().tasks[0];assert.equal(t.rankOverride,top);assert.equal(t.importance,'low');assert.deepEqual(plain(m.up.map(x=>x.id)),['logo'],'the newer local rank is sent up');
+  let t=phone.hubLoad().tasks[0];assert.equal(t.rankOverride,top);assert.equal(t.importance,'money','importance is Claude\'s and comes down');
+  assert.equal(phone.rankTasks([t,phone.hubV2(task('other-money',{importance:'money',date:'2026-11-18'}))],phone.now())[0].id,'logo','the drag still wins');assert.deepEqual(plain(m.up.map(x=>x.id)),['logo'],'the newer local rank is sent up');
   // A newer server rank wins.
   m=phone.hubMerge({tasks:[{...task('logo',{importance:'money'}),rankOverride:-50,fieldsAt:{rank:'2026-11-18T16:00:00.000Z'}}]});
   t=phone.hubLoad().tasks[0];assert.equal(t.rankOverride,-50);assert.equal(t.importance,'money');assert.equal(m.up.length,0);

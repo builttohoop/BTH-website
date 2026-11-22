@@ -718,8 +718,10 @@ function hubFetch(method,path,body){
 }
 // Server list in, local list out. A tick or a done on either side wins; content comes from the server,
 // except a field group (rank, place) this device changed more recently (fieldsAt), which stays local.
+// Importance is content: Claude sets it on the server and it always comes down. Ty's drag
+// (rankOverride) is its own group, so a Claude re-rank can never undo an offline drag.
 // Returns the local tasks the server does not have yet or holds older, so they can be sent up.
-var HUB_GROUPS={rank:['rankOverride','importance'],place:['date','blockEventId','calEventId','when','needsPlace','estimateMin']};
+var HUB_GROUPS={rank:['rankOverride'],place:['date','blockEventId','calEventId','when','needsPlace','estimateMin']};
 function hubNewer(a,b){return !!a&&(!b||Date.parse(a)>Date.parse(b));}
 function hubMerge(data){
   var s=hubLoad(),seen={},removed={},changed=false,newer={};
