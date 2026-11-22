@@ -245,7 +245,7 @@ test('U11 goals: live BTH numbers as a bar, own goals saved to the server, − a
   assert.equal(c.goalStepSize(5000),100);
   c.goalOpen('new');c.goalDraft={title:'x',target:'0'};assert.equal(c.goalSave(),null);assert.equal(c.lastToast,'Set a target above 0');
   assert.ok(c.goalRemove(g.id));assert.equal(c.goalsLoad().goals.length,0);
-  const off=app(migrated,undefined,{sync:false});assert.match(off.goalsCardHtml(),/Live BTH numbers show after you turn on sync/);
+  const off=app(migrated,undefined,{sync:false});assert.match(off.goalsCardHtml(),/Live BTH numbers show once sync is on/);
 });
 
 test('U12 the calendar status line: not set up, did not load (with RETRY), updated; a changed pull re-reads the tasks',async()=>{

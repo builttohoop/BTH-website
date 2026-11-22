@@ -252,6 +252,8 @@
     .ck-week-day{font-size:14px;font-weight:700;}
     .ck-detail{padding:10px 12px 12px;margin:0 0 4px;background:var(--dark);border:1px solid var(--gray);border-top:none;border-radius:0 0 2px 2px;}
     .ck-detail .btn-primary,.ck-detail .btn-secondary{margin-top:8px;}
+    .ck-detail .ck-remove{margin-top:20px;color:#ff8a7a;border-color:rgba(255,138,122,.45);}
+    .off-range>summary{padding:13px 0;}
     .ck-when{margin-bottom:6px;}
     .ck-why{margin:6px 0;line-height:1.5;}
     .ck-link{display:block;text-align:center;text-decoration:none;margin-top:8px;}
@@ -316,7 +318,7 @@ var BTH_ITEMS=[
 // The cockpit's three daily habits. Training mirrors log.gym and Content mirrors log.posted, so the gym
 // streak, the Ty Week bridge and old history keep reading the same fields. A day scored on habits is
 // marked habitsV:2; every older day keeps the six-box rule, so its grade never changes.
-var HABITS=[{key:'bthBlock',label:'BTH block'},{key:'training',label:'Training',field:'gym'},{key:'content',label:'Content',field:'posted'}];
+var HABITS=[{key:'bthBlock',label:'BTH work done'},{key:'training',label:'Training',field:'gym'},{key:'content',label:'Content',field:'posted'}];
 var DEFAULT_SCHEDULE=[
   {id:'wake',label:'Wake up',time:'05:30'},
   {id:'gym',label:'Gym',time:'06:00'},
@@ -994,7 +996,7 @@ function hubSaveSync(){
 function hubForgetSync(){try{localStorage.removeItem(HUB_SYNC_KEY);}catch(e){}hubSyncState='';hubForm=null;hubDraft={};renderToday();toast('Sync off on this device');}
 function hubSyncLine(){
   var on=!!hubSyncKey(),label=!on?'Sync off':hubSyncState==='bad-key'?'Sync key not accepted':hubSyncState==='error'?'Sync failed, will retry':hubSyncState==='ok'?'Synced':'Syncing';
-  return '<div class="input-sub" style="margin-top:8px;">'+label+' · <span role="button" tabindex="0" style="text-decoration:underline;cursor:pointer;" onclick="hubOpenForm(\'sync\')">'+(on?'sync settings':'turn on sync')+'</span></div>';
+  return '<div class="input-sub" style="margin-top:8px;">'+label+' ·<button class="ck-inline" onclick="hubOpenForm(\'sync\')">'+(on?'sync settings':'turn on sync')+'</button></div>';
 }
 // ---- Cockpit UI. Today opens on Ty's BTH day: the timeline (Day / Week), one add box (typed or spoken),
 // the ranked running list, the three habits and the goals. Everything on the server goes through
@@ -1229,7 +1231,7 @@ function taskDetailHtml(t,where){
   if(placed||t.date)h+='<button class="btn-secondary" onclick="ckUnplace(\''+id+'\')">'+(placed?'TAKE OFF CALENDAR':'BACK TO THE RUNNING LIST')+'</button>';
   h+='<button class="btn-secondary" onclick="rankMove(\''+id+'\',0)">MOVE TO TOP</button>';
   if(typeof t.rankOverride==='number')h+='<button class="btn-secondary" onclick="rankClear(\''+id+'\')">BACK TO AUTO RANK</button>';
-  return h+'<button class="btn-secondary" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
+  return h+'<button class="btn-secondary ck-remove" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
 }
 function ckDone(id){cockpitOpenTask=null;hubDone(id);}
 function ckPlace(where,id){
@@ -1314,8 +1316,8 @@ function rankListHtml(){
   h+='</div>';
   if(ranked.length>7)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW TOP 7':'SHOW ALL '+ranked.length)+'</button>';
   if(done)h+='<div class="input-sub">'+done+' done ·<button class="ck-inline" onclick="hubClearDone()">clear</button></div>';
-  h+='<div class="ck-row ck-list-tools"><button class="btn-secondary" aria-expanded="'+(hubForm==='add')+'" onclick="hubOpenForm(\'add\')">+ DETAILED TASK</button><button class="btn-secondary" aria-expanded="'+(hubForm==='paste')+'" onclick="hubOpenForm(\'paste\')">PASTE LINK</button></div>';
-  return h+hubFormHtml()+hubSyncLine()+'</div>';
+  h+='<div class="ck-row ck-list-tools"><button class="btn-secondary" aria-expanded="'+(hubForm==='add')+'" onclick="hubOpenForm(\'add\')">+ DETAILS</button><button class="btn-secondary" aria-expanded="'+(hubForm==='paste')+'" onclick="hubOpenForm(\'paste\')">PASTE LINK</button></div>';
+  return h+hubFormHtml()+(hubSyncKey()?hubSyncLine():'')+'</div>';
 }
 // Habits: BTH block, Training (= the gym log) and Content (= posted). A day keeps the old six boxes
 // until a habit is tapped on it, so every old grade stays the same.
@@ -1349,7 +1351,7 @@ function goalsCardHtml(){
   var tg=load(TARGETS_KEY),list=goalsLoad().goals,h='<div class="card ck-goals" id="ck-goals"><div class="card-title">GOALS</div>';
   if(tg&&typeof tg==='object'&&isFinite(Number(tg.paying))&&tg.paying!==null){var ns=Number(tg.northStar)||1000,p=Number(tg.paying)||0;
     h+='<div class="ck-goal">'+goalBarHtml('Stay Ready members',p,ns,ckNum(p)+' / '+ckNum(ns))+'<div class="input-sub">$'+ckNum(tg.mrr)+'/mo · '+ckNum(tg.list)+' on the list'+(tg.at?' · as of '+esc(timeLabelIso(tg.at)):'')+'</div></div>';}
-  else h+='<div class="input-sub ck-why">'+(hubSyncKey()?'Live BTH numbers load on the next sync':'Live BTH numbers show after you turn on sync')+'</div>';
+  else h+='<div class="input-sub ck-why">'+(hubSyncKey()?'Live BTH numbers load on the next sync':'Live BTH numbers show once sync is on')+'</div>';
   list.forEach(function(g){
     if(goalForm===g.id){h+=goalFormHtml();return;}
     var hit=g.done||g.target>0&&g.current>=g.target,unit=g.unit?' '+esc(g.unit):'';
@@ -1464,7 +1466,7 @@ function schedRemove(idx){var sched=getSchedule();if(!confirm('Remove "'+sched[i
 function schedToggleDay(idx,day){var sched=getSchedule(),d=Array.isArray(sched[idx].days)?sched[idx].days.slice():[],at=d.indexOf(day);if(at===-1)d.push(day);else d.splice(at,1);d.sort();if(d.length===7)d=[];if(d.length)sched[idx].days=d;else delete sched[idx].days;save('bth_schedule',sched);schedRerender();}
 function schedAdd(){var sched=getSchedule();sched.push({id:'c'+Date.now().toString(36),label:'New item',time:'09:00'});save('bth_schedule',sched);schedRerender();var input=document.querySelector('#sched-card .sched-name[data-sched-index="'+(sched.length-1)+'"]');if(input){input.focus();input.select();}}
 function schedReset(){if(!confirm('Reset your schedule to the starting 8 items? Your edits will be lost.'))return;save('bth_schedule',DEFAULT_SCHEDULE.map(function(s){return Object.assign({},s);}));schedRerender();toast('Schedule reset');}
-function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(sb.cur.bth===0?(habitsV2(getLog(activeLogKey))?' · BTH needs all 3 habits':' · BTH needs all 6 boxes'):'');}
+function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(sb.cur.bth===0?(habitsV2(getLog(activeLogKey))?' · BTH streak needs all 3 habits':' · BTH needs all 6 boxes'):'');}
 function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId)el.textContent=todayStreakText(updateBests());}
 function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?HABITS.filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/3 BTH':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
