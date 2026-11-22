@@ -580,17 +580,48 @@ function renderTasksHtml(){
 // leaves the phone (browsers do not send it to the server), so a calendar event can carry the full
 // task with no backend. Stored apart from the day task arrays, so carry-over code never sees it.
 var HUB_KEY='bth_hub_tasks_v1',HUB_MAX=8192,hubOpenId=null;
-function hubLoad(){var s=load(HUB_KEY);return s&&s.version===1&&Array.isArray(s.tasks)?s:{version:1,tasks:[]};}
+// Task v2 rides on the v1 store: the key and version stay 1 so an older cached copy of the app still
+// reads the list. schema 2 means every task carries the cockpit fields (hubV2). Never drops a task.
+function hubLoad(){var s=load(HUB_KEY);if(!s||s.version!==1||!Array.isArray(s.tasks))return{version:1,schema:2,tasks:[]};if(s.schema!==2){s.tasks=s.tasks.map(hubUpgrade).filter(Boolean);s.schema=2;}return s;}
+function hubUpgrade(t){if(!t||typeof t!=='object'||typeof t.id!=='string')return null;t.when=t.when&&typeof t.when==='object'?t.when:{start:'',end:''};t.steps=Array.isArray(t.steps)?t.steps:[];t.links=Array.isArray(t.links)?t.links:[];t.status=t.status==='done'?'done':'open';return hubV2(t,t);}
 function hubStr(v,max){return typeof v==='string'?v.trim().slice(0,max):'';}
 function hubUrl(u){u=hubStr(u,800);return /^https:\/\/[^\s"'<>]+$/i.test(u)?u:'';}
 function hubWhen(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)&&!isNaN(Date.parse(v))?v:'';}
 function hubClean(t){
   if(!t||typeof t!=='object')return null;var id=hubStr(t.id,80),title=hubStr(t.title,120);if(!title||!/^[a-z0-9-]{3,80}$/.test(id))return null;
   var w=t.when&&typeof t.when==='object'?t.when:{};
-  return{id:id,title:title,when:{start:hubWhen(w.start),end:hubWhen(w.end)},why:hubStr(t.why,400),
+  var out={id:id,title:title,when:{start:hubWhen(w.start),end:hubWhen(w.end)},why:hubStr(t.why,400),
     steps:(Array.isArray(t.steps)?t.steps:[]).slice(0,12).map(function(s){return{text:hubStr(s&&s.text,300),min:Math.max(0,Math.min(600,parseInt(s&&s.min,10)||0)),done:false};}).filter(function(s){return s.text;}),
     doneWhen:hubStr(t.doneWhen,300),links:(Array.isArray(t.links)?t.links:[]).slice(0,6).map(function(l){return{label:hubStr(l&&l.label,60)||'Open',url:hubUrl(l&&l.url)};}).filter(function(l){return l.url;}),
     status:'open',addedAt:new Date().toISOString(),source:hubStr(t.source,20)||'link'};
+  return hubV2(out,t);
+}
+// The cockpit fields. The Worker's hubCleanTask keeps the same list (parity test).
+//   date: the operator day the task is for ('' = the running list) · blockEventId / calEventId: the
+//   Calendar block it sits in and its own event · estimateMin · importance money|normal|low (Claude
+//   sets it) · rankOverride: Ty's drag, never written by Claude · fieldsAt: when rank / place last
+//   changed on this side, so the newer side wins per field group in hubMerge · needsPlace: its block
+//   was cancelled in Calendar.
+var HUB_SOURCES=['app','voice','claude','day','link'],HUB_IMPORTANCE=['money','normal','low'];
+function hubDay(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T12:00:00'))?v:'';}
+function hubRef(v){v=hubStr(v,200);return /^[A-Za-z0-9_@.:-]{1,200}$/.test(v)?v:'';}
+function hubIso(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)&&!isNaN(Date.parse(v))?v.slice(0,40):'';}
+function hubNum(v,lo,hi){var n=parseInt(v,10);return isNaN(n)?0:Math.max(lo,Math.min(hi,n));}
+function hubRank(v){var n=typeof v==='number'?v:(typeof v==='string'&&v.trim()!==''?Number(v):NaN);return isFinite(n)?Math.round(n*1e4)/1e4:null;}
+function hubFieldsAt(v){var o={};if(v&&typeof v==='object')['rank','place'].forEach(function(k){var w=hubIso(v[k]);if(w)o[k]=w;});return o;}
+function hubStepsMin(t){return (t.steps||[]).reduce(function(n,s){return n+(s.min||0);},0);}
+// The operator day a start falls on: a 1 AM start counts on the night before. An all-day start
+// (T00:00 through T23:59) keeps its own date.
+function hubStartDay(start,end){if(!start)return '';if(/T00:00/.test(start)&&/T23:59/.test(end||''))return start.slice(0,10);var ms=Date.parse(start);return isNaN(ms)?'':dateKey(opDate(new Date(ms)));}
+function hubV2(t,raw){
+  raw=raw||t;var w=t.when||{start:'',end:''};
+  t.date=hubDay(raw.date)||hubStartDay(w.start,w.end);
+  t.blockEventId=hubRef(raw.blockEventId);t.calEventId=hubRef(raw.calEventId);
+  t.estimateMin=hubNum(raw.estimateMin,5,480)||Math.min(480,hubStepsMin(t))||30;
+  t.doneAt=hubIso(raw.doneAt);t.source=HUB_SOURCES.indexOf(raw.source)>=0?raw.source:(HUB_SOURCES.indexOf(t.source)>=0?t.source:'link');
+  t.importance=HUB_IMPORTANCE.indexOf(raw.importance)>=0?raw.importance:'normal';
+  t.rankOverride=hubRank(raw.rankOverride);t.fieldsAt=hubFieldsAt(raw.fieldsAt);t.needsPlace=raw.needsPlace===true;
+  return t;
 }
 function hubDecode(b){b=b.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';var bin=atob(b);return new TextDecoder().decode(Uint8Array.from(bin,function(ch){return ch.charCodeAt(0);}));}
 // Runs once on load. Same id twice = an update that keeps the ticks Ty already made, never a duplicate.
@@ -685,10 +716,13 @@ function hubFetch(method,path,body){
     .then(function(r){if(r.status===401){hubSyncState='bad-key';return null;}if(r.status===404&&path==='/state')return null;if(!r.ok){hubSyncState='error';return null;}hubSyncState='ok';return r.json();})
     .catch(function(){hubSyncState='error';return null;});
 }
-// Server list in, local list out. A tick or a done on either side wins; content comes from the server.
-// Returns the local tasks the server does not have yet, so they can be sent up.
+// Server list in, local list out. A tick or a done on either side wins; content comes from the server,
+// except a field group (rank, place) this device changed more recently (fieldsAt), which stays local.
+// Returns the local tasks the server does not have yet or holds older, so they can be sent up.
+var HUB_GROUPS={rank:['rankOverride','importance'],place:['date','blockEventId','calEventId','when','needsPlace','estimateMin']};
+function hubNewer(a,b){return !!a&&(!b||Date.parse(a)>Date.parse(b));}
 function hubMerge(data){
-  var s=hubLoad(),seen={},removed={},changed=false;
+  var s=hubLoad(),seen={},removed={},changed=false,newer={};
   (Array.isArray(data&&data.removed)?data.removed:[]).forEach(function(id){removed[id]=1;});
   var keep=s.tasks.filter(function(t){if(removed[t.id]){changed=true;return false;}return true;});
   (Array.isArray(data&&data.tasks)?data.tasks:[]).forEach(function(raw){
@@ -697,12 +731,161 @@ function hubMerge(data){
     (raw.steps||[]).forEach(function(st,i){if(st&&st.done===true&&t.steps[i])t.steps[i].done=true;});
     var old=null;for(var i=0;i<keep.length;i++)if(keep[i].id===t.id)old=i;
     if(old===null){keep.push(t);changed=true;return;}
-    var prev=keep[old];t.addedAt=prev.addedAt||t.addedAt;if(prev.status==='done'){t.status='done';t.doneAt=prev.doneAt;}
+    var prev=keep[old];t.addedAt=prev.addedAt||t.addedAt;if(prev.status==='done'){t.status='done';t.doneAt=prev.doneAt||t.doneAt;}
     t.steps.forEach(function(st){(prev.steps||[]).forEach(function(p){if(p.text===st.text&&p.done)st.done=true;});});
+    var pf=prev.fieldsAt||{};Object.keys(HUB_GROUPS).forEach(function(g){if(!hubNewer(pf[g],t.fieldsAt[g]))return;HUB_GROUPS[g].forEach(function(k){t[k]=k==='when'?{start:prev.when.start,end:prev.when.end}:prev[k];});t.fieldsAt[g]=pf[g];newer[t.id]=1;});
     if(JSON.stringify(prev)!==JSON.stringify(t))changed=true;keep[old]=t;
   });
   s.tasks=keep;if(changed)save(HUB_KEY,s);
-  return {changed:changed,up:keep.filter(function(t){return !seen[t.id];})};
+  return {changed:changed,up:keep.filter(function(t){return !seen[t.id]||newer[t.id];})};
+}
+// ---- Cockpit pure layer (no DOM). The Worker mirrors rankKey / placeInBlock / planPlacement / calKind.
+// Ranking: money work first, then the due day, then age. Lower key = higher on the list. Ty's drag
+// stores rankOverride (the midpoint of the new neighbours), and that number stays put when Claude
+// changes importance, so a task Ty pinned keeps its place on every device.
+var RANK_TIER={money:0,normal:1000,low:2000};
+function rankAuto(t,now){
+  var tier=RANK_TIER[t.importance]!==undefined?RANK_TIER[t.importance]:1000,due=t.date||hubStartDay(t.when&&t.when.start,t.when&&t.when.end),dueC=850;
+  if(due){var today=dateKey(opDate(new Date(now))),days=Math.round((Date.parse(due+'T12:00:00')-Date.parse(today+'T12:00:00'))/86400000);dueC=Math.max(-300,Math.min(500,days))+300;}
+  var added=Date.parse(t.addedAt||''),age=isNaN(added)?0:Math.max(0,Math.min(90,(now-added)/86400000));
+  return tier+dueC-age/100;
+}
+function rankKey(t,now){return typeof t.rankOverride==='number'&&isFinite(t.rankOverride)?t.rankOverride:rankAuto(t,now);}
+function rankTasks(tasks,now){
+  now=now===undefined?Date.now():now;
+  return (tasks||[]).filter(function(t){return t&&t.status!=='done';}).map(function(t){return{t:t,k:rankKey(t,now)};})
+    .sort(function(a,b){return a.k-b.k||(a.t.id<b.t.id?-1:a.t.id>b.t.id?1:0);}).map(function(x){return x.t;});
+}
+// The rankOverride for dropping task `id` at position `to` of the ranked list. To the top = above
+// every automatic key (they start at 0); to the bottom = below every one (they end under 3000).
+function rankDropKey(ranked,id,to,now){
+  var rest=ranked.filter(function(t){return t.id!==id;});if(!rest.length)return null;
+  to=Math.max(0,Math.min(rest.length,to));var a=rest[to-1],b=rest[to];
+  if(!a)return hubRank(Math.min(rankKey(b,now)-1,-1));
+  if(!b)return hubRank(Math.max(rankKey(a,now)+1,3000));
+  return hubRank((rankKey(a,now)+rankKey(b,now))/2);
+}
+function hubLocalIso(ms){var d=new Date(ms),o=-d.getTimezoneOffset(),a=Math.abs(o);return dateKey(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00'+(o<0?'-':'+')+pad(Math.floor(a/60))+':'+pad(a%60);}
+// The first free gap of `min` minutes inside a block, on 5-minute marks, never before notBefore.
+// Open tasks that overlap the block take up their time. Returns {start,end} or null.
+function placeInBlock(block,tasks,min,notBefore){
+  var bs=Date.parse(block&&block.start),be=Date.parse(block&&block.end);if(isNaN(bs)||isNaN(be)||be<=bs)return null;
+  var need=Math.max(5,min||30)*60000,cur=Math.ceil(Math.max(bs,notBefore||0)/300000)*300000;
+  var busy=(tasks||[]).filter(function(t){return t&&t.status!=='done'&&t.when&&t.when.start;}).map(function(t){var s=Date.parse(t.when.start),e=Date.parse(t.when.end);if(isNaN(e)||e<=s)e=s+(t.estimateMin||30)*60000;return[s,e];})
+    .filter(function(r){return !isNaN(r[0])&&r[0]<be&&r[1]>bs;}).sort(function(a,b){return a[0]-b[0];});
+  for(var i=0;i<busy.length;i++){if(busy[i][0]-cur>=need)break;cur=Math.max(cur,Math.ceil(busy[i][1]/300000)*300000);}
+  return be-cur>=need?{start:hubLocalIso(cur),end:hubLocalIso(cur+need)}:null;
+}
+// What a Calendar event is. A block is a title starting with "BTH" that is not a hub task event
+// (tagged bthHubId, or an older skill event with a #hub= link) and not a rundown reminder.
+function calKind(ev){if(!ev)return 'other';if(ev.bthHubId||/#hub=/.test(ev.description||''))return 'task';if(ev.bthRundown)return 'rundown';return /^BTH\b/i.test(String(ev.title||'').trim())?'block':'other';}
+function calBlocks(events){return (events||[]).filter(function(e){return e&&!e.cancelled&&(e.kind||calKind(e))==='block'&&!isNaN(Date.parse(e.start))&&Date.parse(e.end)>Date.parse(e.start);}).map(function(e){return Object.assign({},e,{date:e.date||dateKey(opDate(new Date(Date.parse(e.start))))});}).sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);});}
+function hintMatches(block,hint){
+  if(!hint)return true;var h=new Date(Date.parse(block.start)).getHours(),cut=Math.floor(cutoffMinutes()/60);
+  if(hint==='morning')return h>=cut&&h<12;if(hint==='afternoon')return h>=12&&h<17;if(hint==='evening')return h>=17||h<cut;
+  if(/^\d{2}:\d{2}$/.test(hint))return true;
+  return String(block.title||'').toLowerCase().indexOf(String(hint).toLowerCase())>=0;
+}
+// Where a task with a date goes. ok -> the slot. Otherwise reason block_full (the matching blocks are
+// full) or no_block (no BTH block that day), with the next free slot as the suggestion: a later block
+// the same day first, then up to 14 days out. `at` is the exact time Ty said, when he said one.
+function planPlacement(req,events,tasks,now){
+  now=now===undefined?Date.now():now;var min=req.estimateMin||30,blocks=calBlocks(events),today=dateKey(opDate(new Date(now)));
+  var date=req.date&&req.date>=today?req.date:today,hint=req.blockHint||(req.time||null),others=(tasks||[]).filter(function(t){return t.id!==req.id;});
+  var at=null;if(req.time){var p=date.split('-').map(Number),tm=req.time.split(':').map(Number),d=new Date(p[0],p[1]-1,p[2],tm[0],tm[1]);if(tm[0]*60+tm[1]<cutoffMinutes())d.setDate(d.getDate()+1);at=d.getTime();}
+  function tryBlock(b,nb){var slot=placeInBlock(b,others,min,Math.max(now,nb||0));return slot?{block:b,start:slot.start,end:slot.end}:null;}
+  var day=blocks.filter(function(b){return b.date===date&&Date.parse(b.end)>now;}),cands=day.filter(function(b){return hintMatches(b,hint)&&(at===null||Date.parse(b.start)<=at&&Date.parse(b.end)>at);});
+  for(var i=0;i<cands.length;i++){var got=tryBlock(cands[i],at);if(got){got.ok=true;got.date=date;return got;}}
+  var reason=cands.length?'block_full':'no_block',sugg=null;
+  for(var j=0;j<day.length&&!sugg;j++)if(cands.indexOf(day[j])<0||at!==null)sugg=tryBlock(day[j]);
+  var last=new Date(Date.parse(date+'T12:00:00'));last.setDate(last.getDate()+14);var lastKey=dateKey(last);
+  for(var k=0;k<blocks.length&&!sugg;k++)if(blocks[k].date>date&&blocks[k].date<=lastKey)sugg=tryBlock(blocks[k]);
+  return{ok:false,reason:reason,date:date,at:at===null?null:hubLocalIso(at),suggestion:sugg};
+}
+// One operator day: its blocks with the tasks inside them by time, timed tasks outside any block,
+// and Ty's other events (shown, never edited).
+function dayAgenda(date,events,tasks){
+  var all=(events||[]).filter(function(e){return e&&!e.cancelled&&!isNaN(Date.parse(e.start))&&(e.date||dateKey(opDate(new Date(Date.parse(e.start)))))===date;});
+  var blocks=calBlocks(all).map(function(b){return{block:b,tasks:[]};}),loose=[],open=(tasks||[]).filter(function(t){return t.date===date;});
+  open.forEach(function(t){
+    var s=Date.parse(t.when&&t.when.start),home=null;
+    blocks.forEach(function(x){if(t.blockEventId&&t.blockEventId===x.block.id||!t.blockEventId&&!isNaN(s)&&s>=Date.parse(x.block.start)&&s<Date.parse(x.block.end))home=home||x;});
+    if(home)home.tasks.push(t);else loose.push(t);
+  });
+  var byStart=function(a,b){return (Date.parse(a.when&&a.when.start)||9e15)-(Date.parse(b.when&&b.when.start)||9e15);};
+  blocks.forEach(function(x){x.tasks.sort(byStart);});loose.sort(byStart);
+  return{date:date,blocks:blocks,loose:loose,other:all.filter(function(e){return (e.kind||calKind(e))==='other';}).sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);})};
+}
+// Quick add: one line, typed or spoken -> {title,date,time,blockHint,importance,estimateMin}.
+// Dates are operator days: at 1 AM "tomorrow" is the day after the night that is still open.
+var QA_DAYS={sun:0,sunday:0,mon:1,monday:1,tue:2,tues:2,tuesday:2,wed:3,wednesday:3,thu:4,thur:4,thurs:4,thursday:4,fri:5,friday:5,sat:6,saturday:6};
+var QA_MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function parseQuickAdd(text,now){
+  var s=' '+String(text||'').replace(/[“”]/g,'"').replace(/’/g,"'").replace(/\s+/g,' ').trim()+' ',out={title:'',date:null,time:null,blockHint:null,importance:'normal',estimateMin:null};
+  var od=opDate(new Date(now===undefined?Date.now():now)),today=new Date(od.getFullYear(),od.getMonth(),od.getDate(),12);
+  function cut(m){s=s.slice(0,m.index)+' '+s.slice(m.index+m[0].length);}
+  function take(re,fn){var m=re.exec(s);if(!m)return false;cut(m);fn(m);return true;}
+  function plus(n){var d=new Date(today);d.setDate(d.getDate()+n);return d;}
+  function day(d){if(!out.date)out.date=dateKey(d);}
+  function ymd(y,mo,dd){var d=new Date(y,mo,dd,12);return d.getMonth()===mo?d:null;}
+  // Importance markers (removed) and money words (kept in the title).
+  take(/(^|\s)(?:money\s*[:\-]|\${1,2}(?=\s)|\$\$?\s*:)/i,function(){out.importance='money';});
+  take(/\s*!!+/,function(){out.importance='money';});
+  take(/(^|\s)(?:urgent|asap|high priority|top priority)\b[:,]?/i,function(){out.importance='money';});
+  take(/(^|\s)(?:someday|whenever|low priority|low)\s*:\s*|(^|\s)(?:someday|whenever|low priority)\b[:,]?/i,function(){out.importance='low';});
+  if(out.importance==='normal'&&/\b(revenue|sales?|leads?|invoices?|payments?|paid|customers?|checkout|subscribers?|members?|offer)\b/i.test(s))out.importance='money';
+  // Length.
+  take(/(^|\s)(?:for\s+)?(half an hour|an hour and a half|an hour)\b/i,function(m){out.estimateMin={'half an hour':30,'an hour':60,'an hour and a half':90}[m[2].toLowerCase()];});
+  take(/(^|\s)(?:for\s+)?(\d{1,3})\s*(?:m|min|mins|minutes?)\b/i,function(m){out.estimateMin=+m[2];});
+  take(/(^|\s)(?:for\s+)?(\d(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)\b/i,function(m){out.estimateMin=Math.round(parseFloat(m[2])*60);});
+  // Time.
+  var hm=function(h,mi,ap){h=+h;mi=+(mi||0);ap=(ap||'').toLowerCase().replace(/\./g,'');if(ap==='pm'&&h<12)h+=12;else if(ap==='am'&&h===12)h=0;else if(!ap&&h>=1&&h<8)h+=12;if(h>23||mi>59)return null;return pad(h)+':'+pad(mi);};
+  take(/(^|\s)(?:at\s+)?(noon|midday)\b/i,function(){out.time='12:00';})||
+  take(/(^|\s)(?:at|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?=\s|$|[,.;])/i,function(m){out.time=hm(m[2],m[3],m[4]);})||
+  take(/(^|\s)(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\s|$|[,.;])/i,function(m){out.time=hm(m[2],m[3],m[4]);})||
+  take(/(^|\s)(\d{1,2}):(\d{2})(?=\s|$|[,.;])/,function(m){var h=+m[2];out.time=h>=13&&h<24||h===0?pad(h)+':'+m[3]:hm(m[2],m[3],'');});
+  // Blocks. "BTH content block" names one; "BTH block" / "my block" / "work block" is any block.
+  take(/(^|\s)(?:in|during|on|for)?\s*(?:my|the|a)?\s*bth\s+(?!block\b)([a-z]+)\s+block\b[:,]?/i,function(m){out.blockHint=m[2].toLowerCase();})||
+  take(/(^|\s)(?:in|during|on|for)?\s*(?:my|the|a)?\s*(?:bth|work)\s+block\b[:,]?/i,function(){})||
+  take(/(^|\s)(?:in|during)\s+(?:my|the)\s+block\b[:,]?/i,function(){});
+  // Days.
+  take(/(^|\s)(?:on\s+)?the day after tomorrow\b|(^|\s)day after tomorrow\b/i,function(){day(plus(2));});
+  take(/(^|\s)tonight\b/i,function(){day(today);if(!out.blockHint&&!out.time)out.blockHint='evening';});
+  take(/(^|\s)(?:for\s+)?today\b(?!'s)/i,function(){day(today);});
+  take(/(^|\s)(?:for\s+)?(?:tomorrow|tmrw|tmr)\b/i,function(){day(plus(1));});
+  take(/(^|\s)in\s+(\d{1,2})\s+days?\b/i,function(m){day(plus(+m[2]));});
+  take(/(^|\s)(?:this\s+)?weekend\b/i,function(){day(plus((6-today.getDay()+7)%7));});
+  take(/(^|\s)next\s+week\b(?!'s)/i,function(){day(plus(((1-today.getDay()+7)%7)||7));});
+  function wk(next,name){var target=QA_DAYS[String(name).toLowerCase()],dow=today.getDay();if(target===undefined)return;if(next){var mon=((1-dow+7)%7)||7;day(plus(mon+(target+6)%7));}else day(plus((target-dow+7)%7));}
+  take(/(^|\s)(?:on\s+|by\s+|for\s+)?(next\s+|this\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b(?!'s)[:,]?/i,function(m){wk(/next/i.test(m[2]||''),m[3]);})||
+  take(/(^\s?|\s(?:on|by|next|this)\s+)(sun|mon|tues?|wed|thurs?|thu|fri|sat)\b\.?[:,]?(?=\s)/i,function(m){wk(/next/i.test(m[1]),m[2]);});
+  take(/(^|\s)(?:on\s+|by\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s|$|[,.;:])/,function(m){var y=m[4]?(+m[4]<100?2000+(+m[4]):+m[4]):today.getFullYear(),d=ymd(y,+m[2]-1,+m[3]);if(d&&!m[4]&&d<today)d=ymd(y+1,+m[2]-1,+m[3]);if(d)day(d);});
+  take(/(^|\s)(?:on\s+|by\s+)?(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=\s|$|[,.;:])/i,function(m){var mo=QA_MONTHS.indexOf(m[2].slice(0,3).toLowerCase()),y=m[4]?+m[4]:today.getFullYear(),d=ymd(y,mo,+m[3]);if(d&&!m[4]&&d<today)d=ymd(y+1,mo,+m[3]);if(d)day(d);});
+  take(/(^|\s)(?:on\s+|by\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)\b/i,function(m){var d=ymd(today.getFullYear(),today.getMonth(),+m[2]);if(!d||d<today)d=ymd(today.getFullYear(),today.getMonth()+1,+m[2]);if(d)day(d);});
+  // Parts of the day.
+  take(/(^|\s)(?:this|in the|tomorrow)?\s*(morning|afternoon|evening|night)\b/i,function(m){if(!out.blockHint&&!out.time)out.blockHint=m[2].toLowerCase()==='night'?'evening':m[2].toLowerCase();});
+  // What is left is the task. Drop the asking words around it.
+  var t=s.replace(/\s+/g,' ').trim(),prev;
+  do{prev=t;t=t.replace(/^[\s:;,.\-–—]+/,'').replace(/^(?:hey claude,?\s*)?(?:please\s+)?(?:can you\s+)?(?:(?:add|put)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:new\s+)?(?:task|reminder|to-?do)?|(?:create|make|set(?: up)?|schedule)\s+(?:me\s+)?(?:a|an)\s+(?:new\s+)?(?:task|reminder|to-?do))\s*(?:for me\s+)?(?:to\s+)?(?::\s*)?/i,'')
+    .replace(/^(?:remind me to|i need to|i have to|i gotta|need to|have to|gotta|task:?|to-?do:?)\s+/i,'').replace(/[\s:;,\-–—]+$/,'').replace(/\s+(?:on|at|in|during|for|by|my|the|and)$/i,'').trim();}while(t!==prev);
+  out.title=t?t.charAt(0).toUpperCase()+t.slice(1):'';
+  return out;
+}
+// One-time move to the cockpit. Never deletes: v1 hub tasks are upgraded in place, and the open day's
+// unfinished plain tasks are copied onto the running list (source "day"); the old arrays stay as history.
+var COCKPIT_FLAG='bth_cockpit_migrated_v1';
+function cockpitMigrate(){
+  if(load(COCKPIT_FLAG))return null;
+  var s=hubLoad(),day=findOperatorDay(OPERATOR_STATE.activeDayId),td=day&&day.tasks,copied=[],label=day?canonicalDate(day.labelDate):todayKey();
+  if(td&&Array.isArray(td.tasks))td.tasks.forEach(function(text,i){
+    if(td.completed&&td.completed[i])return;var title=hubStr(typeof text==='string'?text:'',120);if(!title)return;
+    if(s.tasks.some(function(t){return t.status!=='done'&&t.title.toLowerCase()===title.toLowerCase();}))return;
+    var t=hubClean({id:'hub-day-'+label.replace(/-/g,'')+'-'+hubSlug(title)+'-'+i,title:title,source:'day'});if(!t)return;
+    var origin=Array.isArray(td.origin)&&/^\d{4}-\d{2}-\d{2}$/.test(td.origin[i]||'')?td.origin[i]:label;t.addedAt=new Date(Date.parse(origin+'T12:00:00')).toISOString();
+    s.tasks.push(t);copied.push(t.id);
+  });
+  s.schema=2;save(HUB_KEY,s);var res={at:new Date().toISOString(),tasks:s.tasks.length,copied:copied.length};save(COCKPIT_FLAG,res);
+  if(copied.length)hubPush(copied);return res;
 }
 function hubSync(){
   if(!hubSyncKey()||hubSyncing)return Promise.resolve(false);hubSyncing=true;
