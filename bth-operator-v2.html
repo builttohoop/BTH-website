@@ -270,7 +270,8 @@
     .ck-handle{width:44px;min-height:44px;flex:none;border:1px solid var(--gray);background:var(--dark);color:var(--muted);border-radius:2px;font-size:20px;cursor:grab;touch-action:none;}
     .ck-rank-main{flex:1;min-width:0;padding:10px 12px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;}
     .ck-rank-n{font-size:12px;font-weight:800;color:var(--gold-text);min-width:16px;font-variant-numeric:tabular-nums;}
-    .ck-rank-title{flex:1;min-width:0;}
+    .ck-rank-title{flex:1 1 0;min-width:55%;overflow-wrap:break-word;}
+    .ck-rank-main .ck-tag{white-space:nowrap;}
     .ck-list-tools{margin-top:10px;}
     .ck-list-tools .btn-secondary{flex:1;width:auto;}
     .ck-habit-row{display:flex;gap:6px;}
@@ -1118,7 +1119,7 @@ function qaSummary(p){
 function qaPreview(v){qaText=String(v||'');var el=document.getElementById('qa-preview');if(el)el.textContent=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';}
 function quickAddHtml(){
   var p=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';
-  return '<div class="card ck-qa" id="ck-qa"><div class="ck-qa-row"><input id="qa-input" class="tw-input" type="text" autocomplete="off" enterkeyhint="done" aria-label="Add a task" placeholder="Add a task: Tue BTH block email the leads" maxlength="200" value="'+esc(qaText)+'" oninput="qaVoice=false;qaPreview(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quickAdd();}">'
+  return '<div class="card ck-qa" id="ck-qa"><div class="ck-qa-row"><input id="qa-input" class="tw-input" type="text" autocomplete="off" enterkeyhint="done" aria-label="Add a task" placeholder="Tue BTH: email the leads" maxlength="200" value="'+esc(qaText)+'" oninput="qaVoice=false;qaPreview(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quickAdd();}">'
     +'<button class="ck-mic'+(qaRec?' on':'')+'" id="qa-mic" aria-label="Say a task" aria-pressed="'+!!qaRec+'" onclick="qaMic()"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>'
     +'<div class="input-sub ck-qa-preview" id="qa-preview" aria-live="polite">'+esc(p)+'</div><button class="btn-primary" onclick="quickAdd()">ADD TASK</button></div>';
 }
@@ -1201,7 +1202,7 @@ function ckWeekHtml(tasks){
   var start=cockpitDate||ckToday(),today=ckToday(),ev=calCache().events,h='';
   for(var i=0;i<7;i++){
     var d=ckAddDays(start,i),ag=dayAgenda(d,ev,tasks),nt=tasks.filter(function(t){return t.date===d&&t.status!=='done';}).length,nb=ag.blocks.length;
-    var line=nb?nb+(nb===1?' block':' blocks')+' · '+timeRange(ag.blocks[0].block.start,ag.blocks[0].block.end)+(nb>1?' first':''):'No BTH block';
+    var line=nb?nb+(nb===1?' block · ':' blocks · first ')+timeRange(ag.blocks[0].block.start,ag.blocks[0].block.end):'No BTH block';
     h+='<button class="ck-week-row'+(d===today?' today':'')+'" onclick="ckOpenDay(\''+d+'\')"><span class="ck-week-day">'+esc(dayLabel(d))+(d===today?' · TODAY':'')+'</span><span class="input-sub">'+esc(line)+' · '+nt+(nt===1?' task':' tasks')+'</span></button>';
   }
   return h;
@@ -1429,13 +1430,13 @@ function schedOnDay(item,dow){return !Array.isArray(item.days)||!item.days.lengt
 function schedDaysText(item){if(!Array.isArray(item.days)||!item.days.length||item.days.length===7)return 'Every day';var d=item.days.slice().sort();if(d.join()==='1,2,3,4,5')return 'Weekdays';if(d.join()==='0,6')return 'Weekends';return d.map(function(i){return SCHED_DAY_NAMES[i].slice(0,3);}).join(' · ');}
 function renderScheduleHtml(){
   var sched=getSchedule(),dow=operatorDate(activeLogKey).getDay();
-  var html='<div class="card" id="sched-card"><div class="collapsible-header open" role="button" tabindex="0" aria-expanded="true" onclick="toggleCollapsible(this)"><div class="card-title" style="margin:0;">SCHEDULE</div><div class="collapsible-arrow">▼</div></div><div class="collapsible-body open"><div style="padding-top:10px;">';
+  var html='<div class="card" id="sched-card"><div class="collapsible-header open" role="button" tabindex="0" aria-expanded="true" onclick="toggleCollapsible(this)"><div class="card-title" style="margin:0;">DAILY ROUTINE</div><div class="collapsible-arrow">▼</div></div><div class="collapsible-body open"><div style="padding-top:10px;">';
   html+='<label class="input-row">My day ends at <input type="time" class="sched-time" value="'+cutoffTime()+'" onchange="setOpCutoff(this.value)"></label>';
   if(!schedEditing){
     var today=sched.filter(function(item){return schedOnDay(item,dow);}).sort(function(a,b){return nightMinutes(a.time)-nightMinutes(b.time);});
     if(!today.length)html+='<div class="input-sub" style="padding:10px 0;">Nothing scheduled for '+SCHED_DAY_NAMES[dow]+'.</div>';
     today.forEach(function(item){var idx=sched.indexOf(item);html+='<div class="sched-item"><input type="time" class="sched-time" aria-label="Time for '+esc(item.label)+'" value="'+esc(item.time)+'" onchange="updateSchedTime('+idx+',this.value)"><div class="sched-label">'+esc(item.label)+'</div><div class="input-sub" style="margin-left:auto;">'+esc(schedDaysText(item))+'</div></div>';});
-    html+='<button class="btn-secondary" style="margin-top:12px;" onclick="schedSetEditing(true)">EDIT SCHEDULE</button>';
+    html+='<button class="btn-secondary" style="margin-top:12px;" onclick="schedSetEditing(true)">EDIT ROUTINE</button>';
     return html+'</div></div></div>';
   }
   html+='<div class="input-sub" style="margin-bottom:6px;line-height:1.5;">Rename, re-time, reorder or remove. Pick days to limit an item; no days picked = every day. Items are ordered from when your operator day starts.</div>';

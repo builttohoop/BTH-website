@@ -104,7 +104,7 @@ test('U3 a day with no BTH block says what a block is; ‹ › walk the days; We
   c.ckGoToday();assert.equal(c.cockpitDate,null);
   c.ckSetView('week');h=c.timelineHtml();
   assert.match(h,/Next 7 days/);assert.equal((h.match(/class="ck-week-row/g)||[]).length,7);
-  assert.match(h,/Mon, Nov 23 · TODAY<\/span><span class="input-sub">2 blocks · 9:00 AM – 10:30 AM first/);
+  assert.match(h,/Mon, Nov 23 · TODAY<\/span><span class="input-sub">2 blocks · first 9:00 AM – 10:30 AM/);
   assert.match(h,/Tue, Nov 24<\/span><span class="input-sub">1 block · 9:00 AM – 10:00 AM · 0 tasks/);
   c.ckOpenDay('2026-11-24');assert.equal(c.cockpitView,'day');assert.equal(c.cockpitDate,'2026-11-24');
   c.ckSetView('week');c.ckShift(1);assert.match(c.timelineHtml(),/From Tue, Dec 1/,'week pages 7 days from the day that was open');
