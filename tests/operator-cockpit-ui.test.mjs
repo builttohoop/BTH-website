@@ -97,17 +97,26 @@ test('U2 Day view: blocks by time, the live block open with its tasks, other eve
   assert.match(h3,/MARK DONE/);assert.match(h3,/TAKE OFF CALENDAR/);assert.match(h3,/MOVE TO TOP/);assert.match(h3,/Mon, Nov 23 · 9:00 AM – 9:30 AM · 30 min/);
 });
 
-test('U3 a day with no BTH block says what a block is; ‹ › walk the days; Week shows 7 days from Monday',()=>{
+test('U3 a day with no BTH block says what a block is; ‹ › walk the days; Week shows the next 7 days',()=>{
   const c=app({...migrated,bth_cal_cache_v1:CAL});
   c.ckShift(2);assert.equal(c.cockpitDate,'2026-11-25');
   let h=c.timelineHtml();assert.match(h,/Wed, Nov 25/);assert.match(h,/No BTH block on this day\. A block is any Calendar event whose title starts with BTH\./);assert.match(h,/BACK TO TODAY/);
   c.ckGoToday();assert.equal(c.cockpitDate,null);
   c.ckSetView('week');h=c.timelineHtml();
-  assert.match(h,/Week of Mon, Nov 23/);assert.equal((h.match(/class="ck-week-row/g)||[]).length,7);
+  assert.match(h,/Next 7 days/);assert.equal((h.match(/class="ck-week-row/g)||[]).length,7);
   assert.match(h,/Mon, Nov 23 · TODAY<\/span><span class="input-sub">2 blocks · 9:00 AM – 10:30 AM first/);
   assert.match(h,/Tue, Nov 24<\/span><span class="input-sub">1 block · 9:00 AM – 10:00 AM · 0 tasks/);
   c.ckOpenDay('2026-11-24');assert.equal(c.cockpitView,'day');assert.equal(c.cockpitDate,'2026-11-24');
-  c.ckSetView('week');c.ckShift(1);assert.match(c.timelineHtml(),/Week of Mon, Nov 30/);
+  c.ckSetView('week');c.ckShift(1);assert.match(c.timelineHtml(),/From Tue, Dec 1/,'week pages 7 days from the day that was open');
+});
+
+test('U3b on a Sunday, Week opens on today and the six days ahead, not the week that just ended',()=>{
+  const c=app({...migrated,bth_cal_cache_v1:CAL},'2026-11-22T21:00:00-05:00');
+  c.ckSetView('week');const h=c.timelineHtml();
+  const days=[...h.matchAll(/class="ck-week-day">([^<]+)</g)].map((m)=>m[1]);
+  assert.deepEqual(days,['Sun, Nov 22 · TODAY','Mon, Nov 23','Tue, Nov 24','Wed, Nov 25','Thu, Nov 26','Fri, Nov 27','Sat, Nov 28']);
+  assert.match(h,/Next 7 days/);assert.doesNotMatch(h,/BACK TO TODAY/);assert.doesNotMatch(h,/Nov 16/);
+  c.ckShift(-1);assert.match(c.timelineHtml(),/From Sun, Nov 15/);assert.match(c.timelineHtml(),/BACK TO TODAY/);
 });
 
 test('U4 quick add with a day places it in that day\'s block through /place and says where it went',async()=>{
@@ -149,13 +158,19 @@ test('U6 offline adds wait in the outbox and go out exactly once on the next syn
   assert.equal(c.outbox().length,1);assert.equal(c.outbox()[0].op,'place');
   assert.equal(c.hubSyncState,'','a calendar call offline never says the task sync failed');
   await c.outboxFlush();assert.equal(c.outbox().length,1,'still offline: kept');
+  // Ty fixes the title while still offline; the queued add must carry the fixed one.
+  const sv=JSON.parse(c.storage.get('bth_hub_tasks_v1'));sv.tasks.find(x=>x.id===t.id).title='Send the December invoice';c.storage.set('bth_hub_tasks_v1',JSON.stringify(sv));
   c.srv.offline=false;c.srv.calls.length=0;
   c.srv.routes['POST /place']=(b)=>c.srv.tasks.has(b.id||b.task?.id)||b.task?[200,{ok:true,task:{...(b.task||c.srv.tasks.get(b.id)),when:{start:'2026-11-24T09:00:00-05:00',end:'2026-11-24T09:30:00-05:00'},blockEventId:'blk-tue',fieldsAt:{place:'2026-11-23T16:00:00.000Z'}},block:{id:'blk-tue',title:'BTH block'}}]:[404,{error:'not_found'}];
   await c.hubSync();
-  const places=c.posts('/place');assert.equal(places.length,2,'404 for the unknown id, then once more with the task');
-  assert.ok(places[1].body.task,'the retry carries the task');assert.equal(c.outbox().length,0);
+  const places=c.posts('/place');assert.equal(places.length,1,'a task added offline goes up whole on the first try - no 404 round trip');
+  assert.equal(places[0].body.task.title,'Send the December invoice','built from the phone\'s copy at send time');
+  assert.equal(places[0].body.upsert,undefined,'the queue flag never reaches the server');assert.equal(c.outbox().length,0);
   assert.equal(c.hub().find(x=>x.id===t.id).when.start,'2026-11-24T09:00:00-05:00');
   c.srv.calls.length=0;await c.hubSync();assert.equal(c.posts('/place').length,0,'nothing goes twice');
+  // An id-only item for a task the server never saw still recovers: 404, then once more with the task.
+  c.srv.tasks.delete(t.id);c.outboxAdd('place',{id:t.id,date:'2026-11-24'});c.srv.calls.length=0;await c.outboxFlush();
+  const again=c.posts('/place');assert.equal(again.length,2);assert.ok(!again[0].body.task&&again[1].body.task,'the retry carries the task');assert.equal(c.outbox().length,0);
   c.outboxAdd('rank',{id:'a',rankOverride:1});c.outboxAdd('rank',{id:'a',rankOverride:2});c.outboxAdd('place',{id:'a',date:'2026-11-24'});c.outboxAdd('unplace',{id:'a'});
   assert.deepEqual(c.outbox().map(x=>x.op+':'+(x.body.rankOverride??'')),['rank:2','unplace:'],'a newer rank replaces an older one; place and unplace replace each other');
 });
