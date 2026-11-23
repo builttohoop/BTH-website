@@ -269,7 +269,11 @@
     .ck-list-note{margin:-4px 0 8px;}
     .ck-rank-row{display:flex;gap:6px;align-items:stretch;margin-top:6px;}
     .ck-rank-row.dragging{position:relative;z-index:2;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.35);}
-    .ck-handle{width:44px;min-height:44px;flex:none;border:1px solid var(--gray);background:var(--dark);color:var(--muted);border-radius:2px;font-size:20px;cursor:grab;touch-action:none;}
+    .ck-handle{width:44px;min-height:44px;flex:none;border:1px solid var(--gray);background:var(--dark);color:var(--muted);border-radius:2px;font-size:20px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+    .tab.ck-dragging{overflow:hidden;touch-action:none;}
+    .ck-move{margin-top:8px;}
+    .ck-move .btn-secondary{flex:1;width:auto;margin-top:0;}
+    .ck-move .btn-secondary:disabled{opacity:.38;cursor:default;box-shadow:none;}
     .ck-rank-main{flex:1;min-width:0;padding:10px 12px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;}
     .ck-rank-n{font-size:12px;font-weight:800;color:var(--gold-text);min-width:16px;font-variant-numeric:tabular-nums;}
     .ck-rank-title{flex:1 1 0;min-width:55%;overflow-wrap:break-word;}
@@ -1111,31 +1115,32 @@ function placeTask(id,req,opts){
     toast('Could not place it. The task is on your list.',3200);return false;
   });
 }
-// Quick add: one line, typed or spoken, read by parseQuickAdd. A day in the line places it; no day
-// puts it on the running list.
+// Quick add: one line, typed or spoken, read by parseQuickAdd. A day in the line places it on that
+// day; no day places it today.
 var qaText='',qaVoice=false,qaRec=null;
 function qaSummary(p){
-  if(!p.title)return '';var bits=[p.date?dayLabel(p.date):'Running list'];
-  if(p.time)bits.push(timeLabelIso(p.date+'T'+p.time+':00'));else if(p.blockHint)bits.push(p.blockHint==='morning'||p.blockHint==='afternoon'||p.blockHint==='evening'?p.blockHint+' block':'BTH '+p.blockHint+' block');else if(p.date)bits.push('first free BTH block');
+  if(!p.title)return '';var date=p.date||ckToday(),bits=[dayLabel(date)];
+  if(p.time)bits.push(timeLabelIso(date+'T'+p.time+':00'));else if(p.blockHint)bits.push(p.blockHint==='morning'||p.blockHint==='afternoon'||p.blockHint==='evening'?p.blockHint+' block':'BTH '+p.blockHint+' block');else bits.push(p.date?'first free BTH block':'next free BTH block');
   bits.push((p.estimateMin||30)+' min');if(p.importance==='money')bits.push('money');else if(p.importance==='low')bits.push('low');
   return p.title+' → '+bits.join(' · ');
 }
 function qaPreview(v){qaText=String(v||'');var el=document.getElementById('qa-preview');if(el)el.textContent=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';}
 function quickAddHtml(){
   var p=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';
-  return '<div class="card ck-qa" id="ck-qa"><div class="ck-qa-row"><input id="qa-input" class="tw-input" type="text" autocomplete="off" enterkeyhint="done" aria-label="Add a task" placeholder="Tue BTH: email the leads" maxlength="200" value="'+esc(qaText)+'" oninput="qaVoice=false;qaPreview(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quickAdd();}">'
+  return '<div class="card ck-qa" id="ck-qa"><div class="ck-qa-row"><input id="qa-input" class="tw-input" type="text" autocomplete="off" enterkeyhint="done" aria-label="Add a task" placeholder="film the drill · Tue: email leads" maxlength="200" value="'+esc(qaText)+'" oninput="qaVoice=false;qaPreview(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quickAdd();}">'
     +'<button class="ck-mic'+(qaRec?' on':'')+'" id="qa-mic" aria-label="Say a task" aria-pressed="'+!!qaRec+'" onclick="qaMic()"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>'
     +'<div class="input-sub ck-qa-preview" id="qa-preview" aria-live="polite">'+esc(p)+'</div><button class="btn-primary" onclick="quickAdd()">ADD TASK</button></div>';
 }
 function quickAdd(){
   var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
   if(!p.title){toast('Type the task first');return null;}
-  var t=hubClean({id:'hub-'+(p.date||ckToday()).replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:p.date||'',importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
+  // No day said means today (Ty, 2026-11-23): the next free BTH block today, or the block-full sheet.
+  var date=p.date||ckToday();
+  var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
   if(!t){toast('Could not save that task');return null;}
-  if(p.date)t.fieldsAt.place=new Date().toISOString();
+  t.fieldsAt.place=new Date().toISOString();
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
-  if(p.date)placeTask(t.id,{date:p.date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true});
-  else{toast('On your list: '+t.title);hubPush([t.id]);}
+  placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true});
   return t;
 }
 function qaMicState(on){var b=document.getElementById('qa-mic');if(b&&b.setAttribute){b.setAttribute('aria-pressed',String(!!on));if(b.classList)b.classList.toggle('on',!!on);}}
@@ -1231,6 +1236,8 @@ function taskDetailHtml(t,where){
   h+='<button class="btn-primary" onclick="ckDone(\''+id+'\')">MARK DONE</button>';
   h+='<div class="ck-place"><label class="input-sub" for="'+wid+'">'+(placed?'Move it to a day':'Put it on a day')+'</label><div class="ck-row"><input id="'+wid+'" class="tw-input" type="date" min="'+ckToday()+'" value="'+esc(t.date&&t.date>=ckToday()?t.date:ckToday())+'"><button class="btn-secondary" onclick="ckPlace(\''+where+'\',\''+id+'\')">'+(placed?'MOVE':'PLACE')+'</button></div></div>';
   if(placed||t.date)h+='<button class="btn-secondary" onclick="ckUnplace(\''+id+'\')">'+(placed?'TAKE OFF CALENDAR':'BACK TO THE RUNNING LIST')+'</button>';
+  var rk=rankTasks(hubLoad().tasks),ri=-1;rk.forEach(function(x,k){if(x.id===id)ri=k;});
+  if(ri>=0&&rk.length>1)h+='<div class="ck-row ck-move"><button class="btn-secondary" '+(ri>0?'':'disabled ')+'onclick="rankStep(\''+id+'\',-1)">MOVE UP</button><button class="btn-secondary" '+(ri<rk.length-1?'':'disabled ')+'onclick="rankStep(\''+id+'\',1)">MOVE DOWN</button></div>';
   h+='<button class="btn-secondary" onclick="rankMove(\''+id+'\',0)">MOVE TO TOP</button>';
   if(typeof t.rankOverride==='number')h+='<button class="btn-secondary" onclick="rankClear(\''+id+'\')">BACK TO AUTO RANK</button>';
   return h+'<button class="btn-secondary ck-remove" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
@@ -1255,7 +1262,7 @@ function ckUnplace(id){
 }
 function placeSheetHtml(){
   var c=cockpitSheet;if(!c)return '';var t=hubFind(c.id);if(!t||t.status==='done'){cockpitSheet=null;return '';}
-  var head=c.reason==='slot_taken'?'That time was just taken':c.reason==='no_block'?'No BTH block that day':'That block is full',sg=c.suggestion;
+  var head=c.reason==='slot_taken'?'That time was just taken':c.reason==='no_block'?(c.date===ckToday()?'No BTH block left today':'No BTH block that day'):'That block is full',sg=c.suggestion;
   var h='<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+head+'</div><div class="input-sub">'+esc(t.title)+(c.date?' · '+esc(dayLabel(c.date)):'')+'</div>';
   if(sg&&sg.start)h+='<button class="btn-primary" onclick="placeSheetAccept()">PUT IT IN '+esc(String(sg.blockTitle||'BTH block').toUpperCase())+' · '+esc(dayLabel(sg.date||c.date))+' '+esc(timeLabelIso(sg.start))+'</button>';
   else h+='<div class="input-sub ck-why">No free BTH block in the next 14 days. It\'s on your list.</div>';
@@ -1283,21 +1290,62 @@ function rankMove(id,to){
   hubEdit(id,function(s,i){s.tasks[i].rankOverride=k;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:k});return true;
 }
 function rankClear(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].rankOverride=null;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:null});toast('Back to auto rank');return true;}
+// One drag, two inputs. A phone drives it with touch events: preventDefault on a non-passive
+// touchstart stops the page scroll and the long-press callout before either starts (round 1: holding
+// ≡ scrolled the page). A mouse or pen drives it with pointer events. While a drag is on, .tab is
+// locked (ck-dragging) and the list scrolls itself when the row nears the top or bottom edge.
 var rankDrag=null;
 function rankDropIndex(d,y){var to=0;d.rows.forEach(function(r){if(r===d.row)return;var b=r.getBoundingClientRect();if(b.top+b.height/2<y)to++;});return to;}
-function rankDragStart(e,id){
-  if(e.button!==undefined&&e.button!==0)return;var row=e.currentTarget&&e.currentTarget.closest('.ck-rank-row'),list=document.getElementById('ck-rank-list');if(!row||!list)return;
-  e.preventDefault();var rows=[].slice.call(list.querySelectorAll('.ck-rank-row'));
-  rankDrag={id:id,row:row,y0:e.clientY,rows:rows,from:rows.indexOf(row),pid:e.pointerId};
-  try{e.currentTarget.setPointerCapture(e.pointerId);}catch(x){}row.classList.add('dragging');
+function rankTab(){return document.getElementById('tab-today');}
+function rankBegin(handle,id,y,pid){
+  var row=handle&&handle.closest&&handle.closest('.ck-rank-row'),list=document.getElementById('ck-rank-list');if(!row||!list||!id)return false;
+  var rows=[].slice.call(list.querySelectorAll('.ck-rank-row')),tab=rankTab();
+  rankDrag={id:id,row:row,y0:y,y:y,rows:rows,from:rows.indexOf(row),pid:pid,tab:tab,st0:tab?tab.scrollTop:0,raf:0};
+  row.classList.add('dragging');if(tab&&tab.classList)tab.classList.add('ck-dragging');return true;
 }
-function rankDragMove(e){var d=rankDrag;if(!d||e.pointerId!==d.pid)return;e.preventDefault();d.row.style.transform='translateY('+(e.clientY-d.y0)+'px)';}
-function rankDragEnd(e){var d=rankDrag;if(!d||e.pointerId!==d.pid)return;rankDrag=null;var to=rankDropIndex(d,e.clientY);d.row.style.transform='';d.row.classList.remove('dragging');if(to!==d.from)rankMove(d.id,to);}
-function rankDragCancel(){var d=rankDrag;rankDrag=null;if(d){d.row.style.transform='';d.row.classList.remove('dragging');}}
+function rankPaint(d){var st=d.tab?d.tab.scrollTop:0;d.row.style.transform='translateY('+(d.y-d.y0+st-d.st0)+'px)';}
+function rankEdge(d){
+  var tab=d.tab;if(!tab||!tab.getBoundingClientRect)return 0;var b=tab.getBoundingClientRect(),zone=64;
+  if(d.y<b.top+zone)return -Math.ceil((b.top+zone-d.y)/6);if(d.y>b.bottom-zone)return Math.ceil((d.y-(b.bottom-zone))/6);return 0;
+}
+function rankAutoScroll(){
+  var d=rankDrag;if(!d){return;}d.raf=0;var v=rankEdge(d);if(!v)return;
+  var before=d.tab.scrollTop;d.tab.scrollTop=before+v;if(d.tab.scrollTop!==before){rankPaint(d);d.raf=requestAnimationFrame(rankAutoScroll);}
+}
+function rankMoveTo(y){var d=rankDrag;if(!d)return;d.y=y;rankPaint(d);if(!d.raf&&rankEdge(d)&&typeof requestAnimationFrame==='function')d.raf=requestAnimationFrame(rankAutoScroll);}
+function rankFinish(drop){
+  var d=rankDrag;if(!d)return;rankDrag=null;if(d.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(d.raf);
+  var to=drop?rankDropIndex(d,d.y):d.from;d.row.style.transform='';d.row.classList.remove('dragging');if(d.tab&&d.tab.classList)d.tab.classList.remove('ck-dragging');
+  if(drop&&to!==d.from)rankMove(d.id,to);
+}
+function rankDragStart(e,id){
+  if(e.pointerType==='touch')return;if(e.button!==undefined&&e.button!==0)return;
+  if(!rankBegin(e.currentTarget,id,e.clientY,'p'+e.pointerId))return;e.preventDefault();
+  try{e.currentTarget.setPointerCapture(e.pointerId);}catch(x){}
+}
+function rankDragMove(e){var d=rankDrag;if(!d||d.pid!=='p'+e.pointerId)return;e.preventDefault();rankMoveTo(e.clientY);}
+function rankDragEnd(e){var d=rankDrag;if(!d||d.pid!=='p'+e.pointerId)return;d.y=e.clientY;rankFinish(true);}
+function rankDragCancel(e){var d=rankDrag;if(!d||e&&e.pointerId!==undefined&&d.pid!=='p'+e.pointerId)return;rankFinish(false);}
+function rankTouch(e){var l=e.changedTouches||e.touches;return l&&l.length?l[0]:null;}
+function rankTouchStart(e){
+  var hd=e.target&&e.target.closest&&e.target.closest('.ck-handle');if(!hd)return;var t=rankTouch(e);if(!t)return;
+  e.preventDefault();if(rankDrag)rankFinish(false);rankBegin(hd,hd.getAttribute('data-rank-handle'),t.clientY,'t'+t.identifier);
+}
+function rankTouchMove(e){var d=rankDrag;if(!d||d.pid.charAt(0)!=='t')return;e.preventDefault();var t=rankTouch(e);if(t)rankMoveTo(t.clientY);}
+function rankTouchEnd(e){var d=rankDrag;if(!d||d.pid.charAt(0)!=='t')return;if(e.cancelable)e.preventDefault();var t=rankTouch(e);if(t)d.y=t.clientY;rankFinish(e.type!=='touchcancel');}
+function rankBindTouch(){
+  if(typeof document==='undefined'||typeof document.addEventListener!=='function'||rankBindTouch.done)return false;rankBindTouch.done=true;
+  document.addEventListener('touchstart',rankTouchStart,{passive:false});document.addEventListener('touchmove',rankTouchMove,{passive:false});
+  document.addEventListener('touchend',rankTouchEnd,{passive:false});document.addEventListener('touchcancel',rankTouchEnd,{passive:false});return true;
+}
+// One place up or down. The arrow keys on ≡ and the MOVE UP / MOVE DOWN buttons both land here.
+function rankStep(id,dir){
+  var ranked=rankTasks(hubLoad().tasks),i=-1;ranked.forEach(function(t,k){if(t.id===id)i=k;});var to=i+dir;
+  if(i<0||to<0||to>=ranked.length)return false;return rankMove(id,to);
+}
 function rankKeyNav(e,id){
   if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return false;e.preventDefault();
-  var ranked=rankTasks(hubLoad().tasks),i=-1;ranked.forEach(function(t,k){if(t.id===id)i=k;});var to=e.key==='ArrowUp'?i-1:i+1;
-  if(i<0||to<0||to>=ranked.length)return false;rankMove(id,to);var hd=document.querySelector('[data-rank-handle="'+id+'"]');if(hd&&hd.focus)hd.focus();return true;
+  if(!rankStep(id,e.key==='ArrowUp'?-1:1))return false;var hd=document.querySelector('[data-rank-handle="'+id+'"]');if(hd&&hd.focus)hd.focus();return true;
 }
 function ckListTask(id){ckTask('l',id);}
 function rankTagsHtml(t){
@@ -1938,7 +1986,7 @@ new MutationObserver(function(){enhanceControls(document);}).observe(document.bo
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushFieldSaves();else hubSync();});
 window.addEventListener('pagehide',flushFieldSaves);
 if(typeof ResizeObserver!=='undefined'){var nav=document.querySelector('nav');if(nav)new ResizeObserver(function(entries){document.body.style.setProperty('--amber-nav-space',entries[0].target.getBoundingClientRect().height+'px');}).observe(nav);}
-applyOperatorTheme();setupPWA();reminderTick();setInterval(reminderTick,60000);importHubFromHash();cockpitMigrate();renderToday();enhanceControls(document);hubSync();
+applyOperatorTheme();setupPWA();reminderTick();setInterval(reminderTick,60000);importHubFromHash();cockpitMigrate();rankBindTouch();renderToday();enhanceControls(document);hubSync();
 window.addEventListener('hashchange',function(){if(importHubFromHash()){var t=document.querySelector('.tab.active');if(t&&t.id!=='tab-today'){var b=document.querySelector('.nav-btn');if(b)switchTab('today',b);}else renderToday();}});
 </script>
 </body>

@@ -175,13 +175,19 @@ test('U6 offline adds wait in the outbox and go out exactly once on the next syn
   assert.deepEqual(c.outbox().map(x=>x.op+':'+(x.body.rankOverride??'')),['rank:2','unplace:'],'a newer rank replaces an older one; place and unplace replace each other');
 });
 
-test('U7 quick add with no day goes on the running list; a blank box asks for the task',async()=>{
+test('U7 quick add with no day goes in today\'s next BTH block (Ty 2026-11-23); a blank box asks for the task',async()=>{
   const c=app(migrated);
   c.el('qa-input').value='   ';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Type the task first');
-  c.el('qa-input').value='low: tidy the drive';const t=c.quickAdd();await new Promise(r=>setImmediate(r));
-  assert.equal(t.date,'');assert.equal(t.importance,'low');assert.equal(c.lastToast,'On your list: Tidy the drive');
-  assert.equal(c.posts('/place').length,0);assert.ok(c.srv.tasks.has(t.id),'it goes up to the server list');
-  assert.match(c.rankListHtml(),/RUNNING LIST · 1/);
+  assert.match(c.qaSummary(c.parseQuickAdd('film the drill')),/^Film the drill → .* · next free BTH block · 30 min$/,'the preview says where it goes before Ty adds it');
+  c.srv.routes['POST /place']=(b)=>[200,{ok:true,task:{...b.task,when:{start:'2026-11-23T15:00:00-05:00',end:'2026-11-23T15:30:00-05:00'},blockEventId:'blk-mon',fieldsAt:{place:'2026-11-23T16:00:00.000Z'}},block:{id:'blk-mon',title:'BTH deep work'}}];
+  c.el('qa-input').value='low: tidy the drive';const t=c.quickAdd();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+  assert.equal(t.date,c.ckToday(),'no day said = today');assert.equal(t.importance,'low');
+  const pl=c.posts('/place');assert.equal(pl.length,1,'it is placed, not parked on the list');assert.equal(pl[0].body.date,c.ckToday());assert.equal(pl[0].body.task.id,t.id);
+  assert.match(c.lastToast,/^In BTH deep work/);assert.equal(c.hub().find(x=>x.id===t.id).when.start,'2026-11-23T15:00:00-05:00');
+  // Today's block is full: the sheet offers the next free slot instead of dropping the task.
+  c.srv.routes['POST /place']=(b)=>[200,{ok:false,reason:'block_full',date:b.date,suggestion:{blockId:'blk-tue',blockTitle:'BTH deep work',date:'2026-11-24',start:'2026-11-24T13:00:00-05:00',end:'2026-11-24T13:30:00-05:00'}}];
+  c.el('qa-input').value='email the leads';c.quickAdd();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+  assert.match(c.placeSheetHtml(),/That block is full/);assert.match(c.placeSheetHtml(),/PUT IT IN BTH DEEP WORK/);
   const off=app(migrated,undefined,{sync:false});off.el('qa-input').value='fri post the clip';off.quickAdd();
   assert.equal(off.lastToast,'Saved on this phone. Turn on sync to put it on your calendar');assert.equal(off.hub().length,1);
   assert.match(off.timelineHtml(),/Calendar is off on this phone/);
@@ -204,6 +210,34 @@ test('U8 ranking: the list is ranked, MOVE TO TOP pins it and tells the server; 
   c.srv.offline=false;c.srv.routes['POST /rank']=(b)=>[200,{ok:true,task:{...c.hub().find(x=>x.id===b.id),rankOverride:b.rankOverride,fieldsAt:{rank:'2026-11-23T15:00:09.000Z'}}}];
   c.rankClear('hub-logo');await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
   assert.equal(c.posts('/rank').at(-1).body.rankOverride,null);assert.equal(c.hub().find(x=>x.id==='hub-logo').rankOverride,null);
+});
+
+test('U8b touch drag (round 1 FAIL): holding ≡ never scrolls the page, the row follows the finger and drops in place; MOVE UP / MOVE DOWN step one place',async()=>{
+  const c=app({...migrated,bth_hub_tasks_v1:{version:1,schema:2,tasks:[
+    {id:'hub-money',title:'Call the lead',importance:'money',date:'2026-11-23',when:{start:'',end:''},steps:[],links:[],status:'open',addedAt:'2026-11-20T12:00:00.000Z'},
+    {id:'hub-film',title:'Film',when:{start:'',end:''},steps:[],links:[],status:'open',addedAt:'2026-11-21T12:00:00.000Z'},
+    {id:'hub-logo',title:'Logo',importance:'low',when:{start:'',end:''},steps:[],links:[],status:'open',addedAt:'2026-11-22T12:00:00.000Z'}]}});
+  c.srv.routes['POST /rank']=(b)=>[200,{ok:true,task:{...c.hub().find(x=>x.id===b.id),rankOverride:b.rankOverride,fieldsAt:{rank:'2026-11-23T15:00:05.000Z'}}}];
+  const cls=()=>{const s=new Set();return{add:x=>s.add(x),remove:x=>s.delete(x),contains:x=>s.has(x),toggle(){}};};
+  const rows=['hub-money','hub-film','hub-logo'].map((id,i)=>({id,style:{},classList:cls(),getBoundingClientRect:()=>({top:100+i*50,height:50,bottom:150+i*50})}));
+  c.el('ck-rank-list').querySelectorAll=()=>rows;
+  const tab=c.el('tab-today');tab.scrollTop=0;tab.classList=cls();tab.getBoundingClientRect=()=>({top:0,bottom:700});
+  const handle={getAttribute:()=>'hub-logo'};handle.closest=s=>s==='.ck-handle'?handle:rows[2];
+  let prevented=0;const ev=(type,y,target=handle)=>({type,cancelable:true,target,changedTouches:[{clientY:y,identifier:7}],preventDefault(){prevented++;}});
+  c.rankTouchStart(ev('touchstart',225));
+  assert.equal(prevented,1,'touchstart is cancelled, so the phone never starts a page scroll or the long-press menu');
+  assert.ok(tab.classList.contains('ck-dragging'),'the page is locked while the finger is down');assert.ok(rows[2].classList.contains('dragging'));
+  c.rankTouchMove(ev('touchmove',110));assert.equal(prevented,2,'every move is cancelled too');assert.equal(rows[2].style.transform,'translateY(-115px)','the row follows the finger');
+  c.rankTouchEnd(ev('touchend',110));await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+  assert.ok(!tab.classList.contains('ck-dragging'),'the page unlocks on release');assert.equal(rows[2].style.transform,'');
+  assert.equal(c.rankTasks(c.hub())[0].id,'hub-logo','dropped above #1 is #1');assert.equal(c.posts('/rank').length,1);
+  const before=prevented;c.rankTouchStart(ev('touchstart',300,{closest:()=>null}));assert.equal(prevented,before,'a touch anywhere else still scrolls the page');assert.equal(c.rankDrag,null);
+  c.rankDragStart({pointerType:'touch',button:0,clientY:200,pointerId:1,currentTarget:handle,preventDefault(){}});assert.equal(c.rankDrag,null,'touch pointers belong to the touch path, never two drags at once');
+  // The buttons: logo, money, film -> film up one -> logo, film, money.
+  assert.ok(c.rankStep('hub-film',-1));assert.deepEqual(c.rankTasks(c.hub()).map(t=>t.id),['hub-logo','hub-film','hub-money']);
+  assert.equal(c.rankStep('hub-logo',-1),false,'#1 cannot go up');assert.equal(c.rankStep('hub-money',1),false,'last cannot go down');
+  const top=c.taskDetailHtml(c.hub().find(t=>t.id==='hub-logo'),'l');assert.match(top,/disabled onclick="rankStep\('hub-logo',-1\)">MOVE UP/);assert.match(top,/onclick="rankStep\('hub-logo',1\)">MOVE DOWN/);
+  const mid=c.taskDetailHtml(c.hub().find(t=>t.id==='hub-film'),'l');assert.doesNotMatch(mid,/disabled/);
 });
 
 test('U9 TAKE OFF CALENDAR sends /unplace and puts the task back on the running list',async()=>{
