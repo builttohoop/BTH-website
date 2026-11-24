@@ -267,6 +267,8 @@
     .ck-sheet{border:2px solid var(--gold);}
     .ck-sheet .btn-primary,.ck-sheet .btn-secondary{margin-top:10px;}
     .ck-list-note{margin:-4px 0 8px;}
+    .ck-rank-old .ck-rank-title{opacity:.75;}
+    .ck-rank-row:not(.ck-rank-old)+.ck-rank-old{margin-top:14px;}
     .ck-rank-row{display:flex;gap:6px;align-items:stretch;margin-top:6px;}
     .ck-rank-row.dragging{position:relative;z-index:2;box-shadow:0 10px 24px rgba(0,0,0,.45);}
     .ck-rank-row.dragging .ck-handle,.ck-rank-row.dragging .ck-rank-main{border-color:var(--gold);background:var(--mid);}
@@ -838,14 +840,33 @@ function hubMerge(data){
 // Ranking: money work first, then the due day, then age. Lower key = higher on the list. Ty's drag
 // stores rankOverride (the midpoint of the new neighbours), and that number stays put when Claude
 // changes importance, so a task Ty pinned keeps its place on every device.
-var RANK_TIER={money:0,normal:1000,low:2000};
+// Year trials (TR-20261124): overdue work buried today's, and a pin stayed a fixed number forever while
+// every other key drifted. So: a task more than RANK_STALE_DAYS past due (or undated and untouched for
+// RANK_IDLE_DAYS) is OLD and sinks below all fresh work, oldest due last; and a drag or MOVE holds for
+// RANK_PIN_DAYS, then the task ranks itself again. A pin made after a task went old still holds.
+var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_IDLE_DAYS=30,RANK_PIN_DAYS=14,RANK_OLD=10000;
+function rankDays(a,b){return Math.round((Date.parse(a+'T12:00:00')-Date.parse(b+'T12:00:00'))/86400000);}
+function rankDue(t){return t.date||hubStartDay(t.when&&t.when.start,t.when&&t.when.end);}
+// How many days past due (or idle) the task is beyond the old line, by the operator day `onDay`; <=0 = fresh.
+function rankOldBy(t,onDay,nowMs){
+  var due=rankDue(t);if(due)return -rankDays(due,onDay)-RANK_STALE_DAYS;
+  var added=Date.parse(t.addedAt||'');return isNaN(added)?0:Math.floor((nowMs-added)/86400000)-RANK_IDLE_DAYS;
+}
 function rankAuto(t,now){
-  var tier=RANK_TIER[t.importance]!==undefined?RANK_TIER[t.importance]:1000,due=t.date||hubStartDay(t.when&&t.when.start,t.when&&t.when.end),dueC=850;
-  if(due){var today=dateKey(opDate(new Date(now))),days=Math.round((Date.parse(due+'T12:00:00')-Date.parse(today+'T12:00:00'))/86400000);dueC=Math.max(-300,Math.min(500,days))+300;}
+  var tier=RANK_TIER[t.importance]!==undefined?RANK_TIER[t.importance]:1000,due=rankDue(t),dueC=850,today=dateKey(opDate(new Date(now)));
+  var old=rankOldBy(t,today,now);if(old>0)return RANK_OLD+tier+Math.min(3000,old);
+  if(due){var days=rankDays(due,today);dueC=Math.max(-300,Math.min(500,days))+300;}
   var added=Date.parse(t.addedAt||''),age=isNaN(added)?0:Math.max(0,Math.min(90,(now-added)/86400000));
   return tier+dueC-age/100;
 }
-function rankKey(t,now){return typeof t.rankOverride==='number'&&isFinite(t.rankOverride)?t.rankOverride:rankAuto(t,now);}
+// A pin counts while it is under RANK_PIN_DAYS old, and on an old task only when it was made after the task went old.
+function rankPinned(t,now){
+  if(typeof t.rankOverride!=='number'||!isFinite(t.rankOverride))return false;
+  var at=Date.parse(t.fieldsAt&&t.fieldsAt.rank||'');if(isNaN(at)||now-at>=RANK_PIN_DAYS*86400000)return false;
+  return rankOldBy(t,dateKey(opDate(new Date(now))),now)<=0||rankOldBy(t,dateKey(opDate(new Date(at))),at)>0;
+}
+function rankKey(t,now){return rankPinned(t,now)?t.rankOverride:rankAuto(t,now);}
+function rankIsOld(t,now){return !rankPinned(t,now)&&rankOldBy(t,dateKey(opDate(new Date(now))),now)>0;}
 function rankTasks(tasks,now){
   now=now===undefined?Date.now():now;
   return (tasks||[]).filter(function(t){return t&&t.status!=='done';}).map(function(t){return{t:t,k:rankKey(t,now)};})
@@ -853,11 +874,15 @@ function rankTasks(tasks,now){
 }
 // The rankOverride for dropping task `id` at position `to` of the ranked list. To the top = above
 // every automatic key (they start at 0); to the bottom = below every one (they end under 3000).
-function rankDropKey(ranked,id,to,now){
+// `full` (optional) is the whole ranked list when `ranked` is only the rows on screen: a drop under the
+// last shown row then lands just above the next hidden one, not under every task.
+function rankDropKey(ranked,id,to,now,full){
   var rest=ranked.filter(function(t){return t.id!==id;});if(!rest.length)return null;
   to=Math.max(0,Math.min(rest.length,to));var a=rest[to-1],b=rest[to];
   if(!a)return hubRank(Math.min(rankKey(b,now)-1,-1));
-  if(!b)return hubRank(Math.max(rankKey(a,now)+1,3000));
+  if(!b){var fr=(full||[]).filter(function(t){return t.id!==id;}),nx=fr[fr.indexOf(a)+1];
+    if(fr.indexOf(a)>=0&&nx)return hubRank((rankKey(a,now)+rankKey(nx,now))/2);
+    return hubRank(Math.max(rankKey(a,now)+1,3000));}
   return hubRank((rankKey(a,now)+rankKey(b,now))/2);
 }
 function hubLocalIso(ms){var d=new Date(ms),o=-d.getTimezoneOffset(),a=Math.abs(o);return dateKey(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00'+(o<0?'-':'+')+pad(Math.floor(a/60))+':'+pad(a%60);}
@@ -915,8 +940,11 @@ function dayAgenda(date,events,tasks){
 // Dates are operator days: at 1 AM "tomorrow" is the day after the night that is still open.
 var QA_DAYS={sun:0,sunday:0,mon:1,monday:1,tue:2,tues:2,tuesday:2,wed:3,wednesday:3,thu:4,thur:4,thurs:4,thursday:4,fri:5,friday:5,sat:6,saturday:6};
 var QA_MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+// Named days are part of the title, never the due day: "Black Friday email" is not due Friday (year trials, TR-20261124).
+var QA_NAMED_DAYS=/\b(?:black|cyber|good|giving|travel|fat|ash|holy|easter|super\s+bowl|small\s+business|motivation|transformation|wellness|throwback|flashback|self[- ]care|taco|fun)\s+(?:sun|mon|tues|wednes|thurs|fri|satur)day\b|\b(?:sun|mon|tues|wednes|thurs|fri|satur)day\s+(?:motivation|vibes|funday|night\s+lights)\b/gi;
 function parseQuickAdd(text,now){
   var s=' '+String(text||'').replace(/[“”]/g,'"').replace(/’/g,"'").replace(/\s+/g,' ').trim()+' ',out={title:'',date:null,time:null,blockHint:null,importance:'normal',estimateMin:null};
+  var held=[];s=s.replace(QA_NAMED_DAYS,function(m){held.push(m);return String.fromCharCode(0xE000+held.length-1);});
   var od=opDate(new Date(now===undefined?Date.now():now)),today=new Date(od.getFullYear(),od.getMonth(),od.getDate(),12);
   function cut(m){s=s.slice(0,m.index)+' '+s.slice(m.index+m[0].length);}
   function take(re,fn){var m=re.exec(s);if(!m)return false;cut(m);fn(m);return true;}
@@ -936,8 +964,8 @@ function parseQuickAdd(text,now){
   // Time.
   var hm=function(h,mi,ap){h=+h;mi=+(mi||0);ap=(ap||'').toLowerCase().replace(/\./g,'');if(ap==='pm'&&h<12)h+=12;else if(ap==='am'&&h===12)h=0;else if(!ap&&h>=1&&h<8)h+=12;if(h>23||mi>59)return null;return pad(h)+':'+pad(mi);};
   take(/(^|\s)(?:at\s+)?(noon|midday)\b/i,function(){out.time='12:00';})||
-  take(/(^|\s)(?:at|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?=\s|$|[,.;])/i,function(m){out.time=hm(m[2],m[3],m[4]);})||
-  take(/(^|\s)(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\s|$|[,.;])/i,function(m){out.time=hm(m[2],m[3],m[4]);})||
+  take(/(^|\s)(?:at|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?=\s|$|[,.;:])/i,function(m){out.time=hm(m[2],m[3],m[4]);})||
+  take(/(^|\s)(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\s|$|[,.;:])/i,function(m){out.time=hm(m[2],m[3],m[4]);})||
   take(/(^|\s)(\d{1,2}):(\d{2})(?=\s|$|[,.;])/,function(m){var h=+m[2];out.time=h>=13&&h<24||h===0?pad(h)+':'+m[3]:hm(m[2],m[3],'');});
   // Blocks. "BTH content block" names one; "BTH block" / "my block" / "work block" is any block.
   take(/(^|\s)(?:in|during|on|for)?\s*(?:my|the|a)?\s*bth\s+(?!block\b)([a-z]+)\s+block\b[:,]?/i,function(m){out.blockHint=m[2].toLowerCase();})||
@@ -952,17 +980,21 @@ function parseQuickAdd(text,now){
   take(/(^|\s)(?:this\s+)?weekend\b/i,function(){day(plus((6-today.getDay()+7)%7));});
   take(/(^|\s)next\s+week\b(?!'s)/i,function(){day(plus(((1-today.getDay()+7)%7)||7));});
   function wk(next,name){var target=QA_DAYS[String(name).toLowerCase()],dow=today.getDay();if(target===undefined)return;if(next){var mon=((1-dow+7)%7)||7;day(plus(mon+(target+6)%7));}else day(plus((target-dow+7)%7));}
-  take(/(^|\s)(?:on\s+|by\s+|for\s+)?(next\s+|this\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b(?!'s)[:,]?/i,function(m){wk(/next/i.test(m[2]||''),m[3]);})||
-  take(/(^\s?|\s(?:on|by|next|this)\s+)(sun|mon|tues?|wed|thurs?|thu|fri|sat)\b\.?[:,]?(?=\s)/i,function(m){wk(/next/i.test(m[1]),m[2]);});
   take(/(^|\s)(?:on\s+|by\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s|$|[,.;:])/,function(m){var y=m[4]?(+m[4]<100?2000+(+m[4]):+m[4]):today.getFullYear(),d=ymd(y,+m[2]-1,+m[3]);if(d&&!m[4]&&d<today)d=ymd(y+1,+m[2]-1,+m[3]);if(d)day(d);});
   take(/(^|\s)(?:on\s+|by\s+)?(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=\s|$|[,.;:])/i,function(m){var mo=QA_MONTHS.indexOf(m[2].slice(0,3).toLowerCase()),y=m[4]?+m[4]:today.getFullYear(),d=ymd(y,mo,+m[3]);if(d&&!m[4]&&d<today)d=ymd(y+1,mo,+m[3]);if(d)day(d);});
   take(/(^|\s)(?:on\s+|by\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)\b/i,function(m){var d=ymd(today.getFullYear(),today.getMonth(),+m[2]);if(!d||d<today)d=ymd(today.getFullYear(),today.getMonth()+1,+m[2]);if(d)day(d);});
+  // A weekday is the due day when it leads the line, follows on / by / next / this, ends the line, or
+  // comes before a part of the day. Inside a sentence it is part of the title ("hooks for Friday carousel").
+  var WD='(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues?|wed|thurs?|thu|fri|sat)',FULLD='(sunday|monday|tuesday|wednesday|thursday|friday|saturday)';
+  take(new RegExp('^\\s*(?:on\\s+|by\\s+|for\\s+)?(next\\s+|this\\s+)?'+WD+"\\b(?!')\\.?\\s*[:,\\-–]?(?=\\s)",'i'),function(m){wk(/next/i.test(m[1]||''),m[2]);})||
+  take(new RegExp("(\\s)(?:(?:on|by)\\s+(next\\s+|this\\s+)?|(next\\s+|this\\s+))"+WD+"\\b(?!')\\.?[:,]?(?=\\s)",'i'),function(m){wk(/next/i.test((m[2]||'')+(m[3]||'')),m[4]);})||
+  take(new RegExp("(\\s)(?:for\\s+)?"+FULLD+"\\b(?!')(?=\\s+(?:morning|afternoon|evening|night)\\b|\\s*[.!]?\\s*$)",'i'),function(m){wk(false,m[2]);});
   // Parts of the day.
   take(/(^|\s)(?:this|in the|tomorrow)?\s*(morning|afternoon|evening|night)\b/i,function(m){if(!out.blockHint&&!out.time)out.blockHint=m[2].toLowerCase()==='night'?'evening':m[2].toLowerCase();});
   // The add box's own short form, "Tue BTH: email the leads": a leading "BTH:" means any BTH block.
   take(/^\s*bth\s*[:\-–]\s*/i,function(){});
   // What is left is the task. Drop the asking words around it.
-  var t=s.replace(/\s+/g,' ').trim(),prev;
+  var t=s.replace(/[-]/g,function(ch){return held[ch.charCodeAt(0)-0xE000]||'';}).replace(/\s+/g,' ').trim(),prev;
   do{prev=t;t=t.replace(/^[\s:;,.\-–—]+/,'').replace(/^(?:hey claude,?\s*)?(?:please\s+)?(?:can you\s+)?(?:(?:add|put)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:new\s+)?(?:task|reminder|to-?do)?|(?:create|make|set(?: up)?|schedule)\s+(?:me\s+)?(?:a|an)\s+(?:new\s+)?(?:task|reminder|to-?do))\s*(?:for me\s+)?(?:to\s+)?(?::\s*)?/i,'')
     .replace(/^(?:remind me to|i need to|i have to|i gotta|need to|have to|gotta|task:?|to-?do:?)\s+/i,'').replace(/[\s:;,\-–—]+$/,'').replace(/\s+(?:on|at|in|during|for|by|my|the|and)$/i,'').trim();}while(t!==prev);
   out.title=t?t.charAt(0).toUpperCase()+t.slice(1):'';
@@ -1166,12 +1198,12 @@ function qaMic(){
 // Time words for the cockpit.
 function ckToday(){return dateKey(operatorDate(OPERATOR_STATE.activeDayId));}
 function ckAddDays(key,n){var d=new Date(Date.parse(key+'T12:00:00'));d.setDate(d.getDate()+n);return dateKey(d);}
-function dayLabel(key){var d=new Date(Date.parse(String(key)+'T12:00:00'));return isNaN(d)?'':d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}
+function dayLabel(key){var d=new Date(Date.parse(String(key)+'T12:00:00'));if(isNaN(d))return '';var o={weekday:'short',month:'short',day:'numeric'};if(String(key).slice(0,4)!==String(opDate(new Date()).getFullYear()))o.year='numeric';return d.toLocaleDateString('en-US',o);}
 function timeLabelIso(iso){var d=new Date(Date.parse(iso));return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}
 function timeRange(s,e){var a=timeLabelIso(s),b=timeLabelIso(e);return b?a+' – '+b:a;}
 function ckNum(n){n=Number(n)||0;return n.toLocaleString('en-US',{maximumFractionDigits:2});}
 // What is open on screen. cockpitOpenBlock null = the current or next block opens itself; '' = none.
-var cockpitView='day',cockpitDate=null,cockpitOpenBlock=null,cockpitOpenTask=null,cockpitShowAll=false,cockpitSheet=null,ckRenderedBlock='';
+var cockpitView='day',cockpitDate=null,cockpitOpenBlock=null,cockpitOpenTask=null,cockpitShowAll=false,cockpitShowOld=false,cockpitSheet=null,ckRenderedBlock='';
 function ckShift(n){cockpitDate=ckAddDays(cockpitDate||ckToday(),cockpitView==='week'?7*n:n);if(cockpitDate===ckToday())cockpitDate=null;cockpitOpenBlock=null;cockpitOpenTask=null;renderToday();}
 function ckGoToday(){cockpitDate=null;cockpitOpenBlock=null;cockpitOpenTask=null;renderToday();}
 function ckSetView(v){cockpitView=v==='week'?'week':'day';cockpitOpenTask=null;renderToday();}
@@ -1241,10 +1273,10 @@ function taskDetailHtml(t,where){
   h+='<button class="btn-primary" onclick="ckDone(\''+id+'\')">MARK DONE</button>';
   h+='<div class="ck-place"><label class="input-sub" for="'+wid+'">'+(placed?'Move it to a day':'Put it on a day')+'</label><div class="ck-row"><input id="'+wid+'" class="tw-input" type="date" min="'+ckToday()+'" value="'+esc(t.date&&t.date>=ckToday()?t.date:ckToday())+'"><button class="btn-secondary" onclick="ckPlace(\''+where+'\',\''+id+'\')">'+(placed?'MOVE':'PLACE')+'</button></div></div>';
   if(placed||t.date)h+='<button class="btn-secondary" onclick="ckUnplace(\''+id+'\')">'+(placed?'TAKE OFF CALENDAR':'BACK TO THE RUNNING LIST')+'</button>';
-  var rk=rankTasks(hubLoad().tasks),ri=-1;rk.forEach(function(x,k){if(x.id===id)ri=k;});
+  var rk=rankListFor(id),ri=-1;rk.forEach(function(x,k){if(x.id===id)ri=k;});
   if(ri>=0&&rk.length>1)h+='<div class="ck-row ck-move"><button class="btn-secondary" '+(ri>0?'':'disabled ')+'onclick="rankStep(\''+id+'\',-1)">MOVE UP</button><button class="btn-secondary" '+(ri<rk.length-1?'':'disabled ')+'onclick="rankStep(\''+id+'\',1)">MOVE DOWN</button></div>';
   h+='<button class="btn-secondary" onclick="rankMove(\''+id+'\',0)">MOVE TO TOP</button>';
-  if(typeof t.rankOverride==='number')h+='<button class="btn-secondary" onclick="rankClear(\''+id+'\')">BACK TO AUTO RANK</button>';
+  if(rankPinned(t,Date.now()))h+='<button class="btn-secondary" onclick="rankClear(\''+id+'\')">BACK TO AUTO RANK</button>';
   return h+'<button class="btn-secondary ck-remove" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
 }
 function ckDone(id){cockpitOpenTask=null;hubDone(id);}
@@ -1290,8 +1322,20 @@ function rankSend(id,body){
     return false;
   });
 }
+// What the running list shows. Fresh work: the top 7 (or all), plus anything added today, so a new
+// task never vanishes below the fold (year trials). OLD work (over a week late, or a month untouched)
+// sits behind its own OLD · N toggle, after the fresh rows, in the same list so a drag spans both.
+function rankView(now){
+  now=now===undefined?Date.now():now;var s=hubLoad(),ranked=rankTasks(s.tasks,now),today=ckToday();
+  var fresh=ranked.filter(function(t){return !rankIsOld(t,now);}),old=ranked.filter(function(t){return rankIsOld(t,now);});
+  var shown=cockpitShowAll?fresh.slice():fresh.filter(function(t,i){var a=Date.parse(t.addedAt||'');return i<7||!isNaN(a)&&dateKey(opDate(new Date(a)))===today;});
+  if(cockpitShowOld)shown=shown.concat(old);
+  return{s:s,ranked:ranked,fresh:fresh,old:old,shown:shown};
+}
+// The list a move counts places in: the rows on screen when the task is one of them, else the whole ranked list.
+function rankListFor(id,v){v=v||rankView();return v.shown.some(function(t){return t.id===id;})?v.shown:v.ranked;}
 function rankMove(id,to){
-  var k=rankDropKey(rankTasks(hubLoad().tasks),id,to,Date.now());if(k===null)return false;var at=new Date().toISOString();
+  var now=Date.now(),v=rankView(now),k=rankDropKey(rankListFor(id,v),id,to,now,v.ranked);if(k===null)return false;var at=new Date().toISOString();
   hubEdit(id,function(s,i){s.tasks[i].rankOverride=k;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:k});return true;
 }
 function rankClear(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].rankOverride=null;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:null});toast('Back to auto rank');return true;}
@@ -1371,7 +1415,7 @@ function rankBindTouch(){
 }
 // One place up or down. The arrow keys on ≡ and the MOVE UP / MOVE DOWN buttons both land here.
 function rankStep(id,dir){
-  var ranked=rankTasks(hubLoad().tasks),i=-1;ranked.forEach(function(t,k){if(t.id===id)i=k;});var to=i+dir;
+  var ranked=rankListFor(id),i=-1;ranked.forEach(function(t,k){if(t.id===id)i=k;});var to=i+dir;
   if(i<0||to<0||to>=ranked.length)return false;return rankMove(id,to);
 }
 function rankKeyNav(e,id){
@@ -1380,22 +1424,25 @@ function rankKeyNav(e,id){
 }
 function ckListTask(id){ckTask('l',id);}
 function rankTagsHtml(t){
-  var tags=[];if(t.importance==='money')tags.push('MONEY');if(typeof t.rankOverride==='number')tags.push('PINNED');
+  var now=Date.now(),tags=[],due=rankDue(t),late=due?-rankDays(due,ckToday()):0;
+  if(t.importance==='money')tags.push('MONEY');if(rankPinned(t,now))tags.push('PINNED');
+  if(late>=1&&late<=RANK_STALE_DAYS)tags.push('LATE');
   if(t.needsPlace||t.date&&!(t.when&&t.when.start))tags.push('NEEDS A BLOCK');
   if(t.when&&t.when.start)tags.push(dayLabel(t.date)+' '+timeLabelIso(t.when.start));else if(t.date)tags.push(dayLabel(t.date));
   return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';
 }
 function rankListHtml(){
-  var s=hubLoad(),ranked=rankTasks(s.tasks),done=s.tasks.length-ranked.length,shown=cockpitShowAll?ranked:ranked.slice(0,7);
-  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+ranked.length+'</div><div class="input-sub ck-list-note">Ranked: money first, then due day, then age. Drag ≡ to override.</div><div id="ck-rank-list">';
-  if(!s.tasks.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">All BTH tasks done</div>';
+  var v=rankView(),s=v.s,ranked=v.ranked,fresh=v.fresh,done=s.tasks.length-ranked.length,shown=v.shown;
+  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+fresh.length+'</div><div class="input-sub ck-list-note">Ranked: money first, then due day, then age. A drag on ≡ holds 14 days. Over a week late drops to OLD.</div><div id="ck-rank-list">';
+  if(!s.tasks.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">All BTH tasks done</div>';else if(!fresh.length)h+='<div class="no-data">Nothing fresh. Old work is below</div>';
   shown.forEach(function(t,i){
-    var key='l:'+t.id,isOpen=cockpitOpenTask===key;
-    h+='<div class="ck-rank-row" data-id="'+t.id+'"><button class="ck-handle" data-rank-handle="'+t.id+'" aria-label="Reorder '+esc(t.title)+'. Arrow keys move it" onpointerdown="rankDragStart(event,\''+t.id+'\')" onpointermove="rankDragMove(event)" onpointerup="rankDragEnd(event)" onpointercancel="rankDragCancel(event)" onkeydown="rankKeyNav(event,\''+t.id+'\')">≡</button>'
+    var key='l:'+t.id,isOpen=cockpitOpenTask===key,isOld=v.old.indexOf(t)>=0;
+    h+='<div class="ck-rank-row'+(isOld?' ck-rank-old':'')+'" data-id="'+t.id+'"><button class="ck-handle" data-rank-handle="'+t.id+'" aria-label="Reorder '+esc(t.title)+'. Arrow keys move it" onpointerdown="rankDragStart(event,\''+t.id+'\')" onpointermove="rankDragMove(event)" onpointerup="rankDragEnd(event)" onpointercancel="rankDragCancel(event)" onkeydown="rankKeyNav(event,\''+t.id+'\')">≡</button>'
       +'<button class="ck-rank-main" aria-expanded="'+isOpen+'" onclick="ckListTask(\''+t.id+'\')"><span class="ck-rank-n">'+(i+1)+'</span><span class="ck-rank-title">'+esc(t.title)+'</span>'+rankTagsHtml(t)+'</button></div>'+(isOpen?taskDetailHtml(t,'l'):'');
   });
   h+='</div>';
-  if(ranked.length>7)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW TOP 7':'SHOW ALL '+ranked.length)+'</button>';
+  if(fresh.length>7)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW TOP 7':'SHOW ALL '+fresh.length)+'</button>';
+  if(v.old.length)h+='<button class="tw-link ck-old-toggle" aria-expanded="'+cockpitShowOld+'" onclick="cockpitShowOld=!cockpitShowOld;renderToday()">'+(cockpitShowOld?'HIDE OLD':'OLD · '+v.old.length)+'</button>';
   if(done)h+='<div class="input-sub">'+done+' done ·<button class="ck-inline" onclick="hubClearDone()">clear</button></div>';
   h+='<div class="ck-row ck-list-tools"><button class="btn-secondary" aria-expanded="'+(hubForm==='add')+'" onclick="hubOpenForm(\'add\')">+ DETAILS</button><button class="btn-secondary" aria-expanded="'+(hubForm==='paste')+'" onclick="hubOpenForm(\'paste\')">PASTE LINK</button></div>';
   return h+hubFormHtml()+(hubSyncKey()?hubSyncLine():'')+'</div>';

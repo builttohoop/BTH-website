@@ -200,7 +200,7 @@ test('U8 ranking: the list is ranked, MOVE TO TOP pins it and tells the server; 
     {id:'hub-logo',title:'Logo <x>',importance:'low',when:{start:'',end:''},steps:[],links:[],status:'open',addedAt:'2026-11-22T12:00:00.000Z'}]}});
   c.srv.routes['POST /rank']=(b)=>[200,{ok:true,task:{...c.hub().find(x=>x.id===b.id),rankOverride:b.rankOverride,fieldsAt:{rank:'2026-11-23T15:00:05.000Z'}}}];
   let h=c.rankListHtml();assert.ok(h.indexOf('Call the lead')<h.indexOf('Film')&&h.indexOf('Film')<h.indexOf('Logo &lt;x&gt;'),'money, then normal, then low');
-  assert.match(h,/Ranked: money first, then due day, then age\. Drag ≡ to override\./);
+  assert.match(h,/Ranked: money first, then due day, then age\. A drag on ≡ holds 14 days\. Over a week late drops to OLD\./);
   assert.match(h,/aria-label="Reorder Logo &lt;x&gt;\. Arrow keys move it"/);
   assert.ok(c.rankMove('hub-logo',0));await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
   assert.equal(c.posts('/rank').length,1);assert.equal(typeof c.posts('/rank')[0].body.rankOverride,'number');

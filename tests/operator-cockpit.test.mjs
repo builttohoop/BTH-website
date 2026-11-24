@@ -49,7 +49,7 @@ test('C2 hubLoad upgrades a v1 store in place: no task or field lost, version st
   const bad=app({bth_hub_tasks_v1:{version:1,tasks:[null,{nope:1},v1.tasks[0]]}});assert.equal(bad.hubLoad().tasks.length,1);
 });
 
-test('C3 rankTasks: money first, then due day, then age; undated after dated; done left out; ties by id',()=>{
+test('C3 rankTasks: money first, then due day, then age; undated after dated; done left out; ties by id; over a week late or a month idle sinks to OLD',()=>{
   const c=app(),now=c.now();
   const list=[
     task('n-undated'),task('n-due-fri',{date:'2026-11-20'}),task('n-due-thu',{date:'2026-11-19'}),
@@ -58,7 +58,7 @@ test('C3 rankTasks: money first, then due day, then age; undated after dated; do
     task('n-old',{addedAt:'2026-10-01T12:00:00.000Z'}),task('n-overdue',{date:'2026-11-10'}),
     task('b-tie'),task('a-tie'),
   ].map(t=>c.hubV2(t,t));
-  assert.deepEqual(c.rankTasks(list,now).map(t=>t.id),['m-due-mon','m-undated','n-overdue','n-due-thu','n-due-fri','n-old','a-tie','b-tie','n-undated','l-due-today']);
+  assert.deepEqual(c.rankTasks(list,now).map(t=>t.id),['m-due-mon','m-undated','n-due-thu','n-due-fri','a-tie','b-tie','n-undated','l-due-today','n-overdue','n-old']);
   assert.deepEqual(c.rankTasks(list,now).map(t=>t.id),c.rankTasks([...list].reverse(),now).map(t=>t.id),'input order never matters');
 });
 
@@ -66,11 +66,12 @@ test('C4 a drag to #1 survives Claude re-ranking and a second device',()=>{
   const c=app(),now=c.now();
   let list=[task('lead-call',{importance:'money',date:'2026-11-18'}),task('invoice',{importance:'money'}),task('film'),task('logo',{importance:'low'})].map(t=>c.hubV2(t,t));
   const ranked=c.rankTasks(list,now);assert.equal(ranked[0].id,'lead-call');
-  const top=c.rankDropKey(ranked,'logo',0,now);list.find(t=>t.id==='logo').rankOverride=top;
+  const pin=(id,k)=>{const t=list.find(x=>x.id===id);t.rankOverride=k;t.fieldsAt={...t.fieldsAt,rank:new Date(now).toISOString()};};
+  const top=c.rankDropKey(ranked,'logo',0,now);pin('logo',top);
   assert.equal(c.rankTasks(list,now)[0].id,'logo','dragged to the top');
   list.forEach(t=>{if(t.id!=='logo')t.importance='money';});list.push(c.hubV2(task('overdue-money',{importance:'money',date:'2026-10-01'})));
   assert.equal(c.rankTasks(list,now)[0].id,'logo','still #1 after Claude marks everything money and adds an overdue money task');
-  const mid=c.rankDropKey(c.rankTasks(list,now),'film',1,now);list.find(t=>t.id==='film').rankOverride=mid;
+  const mid=c.rankDropKey(c.rankTasks(list,now),'film',1,now);pin('film',mid);
   assert.equal(c.rankTasks(list,now)[1].id,'film','a middle drop lands between its neighbours');
   const bottom=c.rankDropKey(c.rankTasks(list,now),'lead-call',99,now);assert.ok(bottom>=3000);
   assert.equal(c.rankDropKey([list[0]],list[0].id,0,now),null,'nothing to rank against');
@@ -174,6 +175,19 @@ const phrases=[
   ['Hey Claude, can you add a reminder to batch film this weekend',{title:'Batch film',date:'2026-11-21'}],
   ['!! send the coaching follow-up',{title:'Send the coaching follow-up',importance:'money'}],
   ['next Friday at 14:00 record the podcast intro',{title:'Record the podcast intro',date:'2026-11-27',time:'14:00'}],
+  // Year trials TR-20261124: named days stay in the title, explicit dates win, "5pm:" is a time.
+  ['write 3 hooks for Friday carousel',{title:'Write 3 hooks for Friday carousel',date:null}],
+  ['Mon: post the Black Friday recap',{title:'Post the Black Friday recap',date:'2026-11-23'}],
+  ['money: black friday 2027 offer draft',{title:'Black friday 2027 offer draft',date:null,importance:'money'}],
+  ['Nov 30: black friday email 1',{title:'Black friday email 1',date:'2026-11-30'}],
+  ['$ black friday plan',{title:'Black friday plan',date:null,importance:'money'}],
+  ['check Black Friday sales numbers',{title:'Check Black Friday sales numbers',date:null}],
+  ['Thu: film Black Friday promo',{title:'Film Black Friday promo',date:'2026-11-19'}],
+  ['Thu at 5pm: call with the web guy',{title:'Call with the web guy',date:'2026-11-19',time:'17:00'}],
+  ['Thu 9pm: call the web guy back',{title:'Call the web guy back',date:'2026-11-19',time:'21:00'}],
+  ['post Cyber Monday deal reminder',{title:'Post Cyber Monday deal reminder',date:null}],
+  ['Monday motivation post',{title:'Monday motivation post',date:null}],
+  ['call mom friday',{title:'Call mom',date:'2026-11-20'}],
 ];
 test('C9 parseQuickAdd reads '+phrases.length+' typed and spoken phrasings',()=>{
   const c=app({},NOW);
@@ -203,4 +217,33 @@ test('C11 the migration copies open plain tasks once, upgrades the hub, and dele
   assert.ok(s.tasks.find(x=>x.id==='hub-old'),'the v1 task is still there');
   assert.equal(c.storage.get('bth_operator_state_v3'),dayBefore,'the day arrays are untouched');
   assert.equal(c.cockpitMigrate(),null,'runs once');assert.equal(JSON.parse(c.storage.get('bth_hub_tasks_v1')).tasks.length,2);
+});
+
+test('C12 year trials: late work sinks to OLD, a drag holds 14 days, a pin made on old work holds, a task added today always shows',()=>{
+  // NOW = Wed 2026-11-18 10:00 ET. 'late' is due Nov 10 (8 days, past the 7-day line); 'slip' is due Nov 15 (3 days: LATE, still fresh).
+  const pinAt='2026-11-18T15:00:00.000Z';
+  const tasks=[task('late',{date:'2026-11-10'}),task('slip',{date:'2026-11-15'}),task('fresh-a'),task('fresh-b'),
+    task('held',{importance:'low',rankOverride:-5,fieldsAt:{rank:pinAt}}),
+    task('stale-pin',{importance:'low',rankOverride:-9,fieldsAt:{rank:'2026-10-20T15:00:00.000Z'}}),
+    ...Array.from({length:8},(_,i)=>task('filler-'+i,{importance:'money',addedAt:'2026-11-17T12:00:00.000Z'})),
+    task('added-today',{importance:'low',addedAt:'2026-11-18T14:30:00.000Z'})].map(t=>t.id==='added-today'||t.id.startsWith('filler')?t:{...t,addedAt:'2026-11-16T12:00:00.000Z'});
+  const c=app({bth_hub_tasks_v1:{version:1,schema:2,tasks}}),now=c.now(),L=c.hubLoad().tasks,get=id=>L.find(t=>t.id===id);
+  assert.equal(c.rankIsOld(get('late'),now),true,'8 days late is OLD');assert.equal(c.rankIsOld(get('slip'),now),false,'3 days late is not');
+  const ids=c.rankTasks(L,now).map(t=>t.id);assert.equal(ids.at(-1),'late','OLD sorts under all fresh work');assert.equal(ids[0],'held','a fresh drag holds');
+  assert.equal(c.rankPinned(get('stale-pin'),now),false,'a drag from 29 days ago no longer holds');assert.ok(ids.indexOf('stale-pin')>ids.indexOf('fresh-b'),'it ranks itself again (low)');
+  // Pin the OLD task to the top now: it went old before the pin, so the pin holds and the task leaves OLD.
+  const lateT=get('late');lateT.rankOverride=-20;lateT.fieldsAt={rank:new Date(now).toISOString()};
+  assert.equal(c.rankPinned(lateT,now),true);assert.equal(c.rankTasks(L,now)[0].id,'late');assert.equal(c.rankIsOld(lateT,now),false);
+  // ...and 14 days on, the pin lapses and it sinks again.
+  c.setNow('2026-12-02T10:00:00-05:00');assert.equal(c.rankPinned(lateT,c.now()),false);assert.equal(c.rankIsOld(lateT,c.now()),true);
+  // The view: top 7 fresh plus the task added today (it ranks low, 14th), OLD behind its toggle.
+  c.setNow('2026-11-18T10:00:00-05:00');
+  const v=c.rankView(c.now());assert.ok(v.shown.some(t=>t.id==='added-today'),'a task added today is on screen even below the top 7');
+  assert.equal(v.shown.length,8);assert.deepEqual(plain(v.old.map(t=>t.id)),['late']);assert.ok(!v.shown.some(t=>t.id==='late'),'OLD is hidden until opened');
+  let h=c.rankListHtml();assert.match(h,/RUNNING LIST · 14/);assert.match(h,/OLD · 1/);assert.match(h,/SHOW ALL 14/);
+  assert.match(c.rankTagsHtml(get('slip')),/LATE/);assert.doesNotMatch(c.rankTagsHtml(get('fresh-a')),/LATE/);
+  assert.doesNotMatch(c.rankTagsHtml(get('stale-pin')),/PINNED/,'a lapsed drag is not called pinned');
+  c.cockpitShowOld=true;h=c.rankListHtml();assert.match(h,/ck-rank-row ck-rank-old" data-id="late"/);assert.match(h,/HIDE OLD/);
+  assert.match(h,/data-id="late"[\s\S]*?Tue, Nov 10/,'same-year dates carry no year');
+  c.setNow('2027-01-05T10:00:00-05:00');assert.match(c.dayLabel('2026-11-10'),/2026/,'a date from another year says which');
 });
