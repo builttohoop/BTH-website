@@ -268,7 +268,12 @@
     .ck-sheet .btn-primary,.ck-sheet .btn-secondary{margin-top:10px;}
     .ck-list-note{margin:-4px 0 8px;}
     .ck-rank-row{display:flex;gap:6px;align-items:stretch;margin-top:6px;}
-    .ck-rank-row.dragging{position:relative;z-index:2;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.35);}
+    .ck-rank-row.dragging{position:relative;z-index:2;box-shadow:0 10px 24px rgba(0,0,0,.45);}
+    .ck-rank-row.dragging .ck-handle,.ck-rank-row.dragging .ck-rank-main{border-color:var(--gold);background:var(--mid);}
+    .ck-rank-row.dragging .ck-handle{color:var(--gold-text);cursor:grabbing;}
+    #ck-rank-list.ck-sorting .ck-rank-row:not(.dragging){transition:transform .16s ease;}
+    .ck-rank-row.landed .ck-rank-main,.ck-rank-row.landed .ck-handle{animation:ckLand .7s ease;}
+    @keyframes ckLand{0%{border-color:var(--gold);background:var(--gold-bg);}100%{}}
     .ck-handle{width:44px;min-height:44px;flex:none;border:1px solid var(--gray);background:var(--dark);color:var(--muted);border-radius:2px;font-size:20px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
     .tab.ck-dragging{overflow:hidden;touch-action:none;}
     .ck-move{margin-top:8px;}
@@ -1294,16 +1299,36 @@ function rankClear(id){var at=new Date().toISOString();hubEdit(id,function(s,i){
 // touchstart stops the page scroll and the long-press callout before either starts (round 1: holding
 // ≡ scrolled the page). A mouse or pen drives it with pointer events. While a drag is on, .tab is
 // locked (ck-dragging) and the list scrolls itself when the row nears the top or bottom edge.
+// Live reorder (Ty, round 2): the held row locks to the finger and every row it passes slides one
+// slot out of the way while it hovers, with the numbers updated live, so the drop spot is always
+// visible. Row geometry is read once at pickup: shifted rows would lie about where their slot is.
 var rankDrag=null;
-function rankDropIndex(d,y){var to=0;d.rows.forEach(function(r){if(r===d.row)return;var b=r.getBoundingClientRect();if(b.top+b.height/2<y)to++;});return to;}
+function rankDropIndex(d,y){
+  var ds=(d.tab?d.tab.scrollTop:0)-d.st0,c=d.geo[d.from].mid+y-d.y0,to=0;
+  d.rows.forEach(function(r,i){if(r!==d.row&&d.geo[i].mid-ds<c)to++;});return to;
+}
 function rankTab(){return document.getElementById('tab-today');}
 function rankBegin(handle,id,y,pid){
   var row=handle&&handle.closest&&handle.closest('.ck-rank-row'),list=document.getElementById('ck-rank-list');if(!row||!list||!id)return false;
-  var rows=[].slice.call(list.querySelectorAll('.ck-rank-row')),tab=rankTab();
-  rankDrag={id:id,row:row,y0:y,y:y,rows:rows,from:rows.indexOf(row),pid:pid,tab:tab,st0:tab?tab.scrollTop:0,raf:0};
-  row.classList.add('dragging');if(tab&&tab.classList)tab.classList.add('ck-dragging');return true;
+  var rows=[].slice.call(list.querySelectorAll('.ck-rank-row')),tab=rankTab(),from=rows.indexOf(row);if(from<0)return false;
+  var geo=rows.map(function(r){var b=r.getBoundingClientRect();return{mid:b.top+b.height/2,h:b.height};});
+  rankDrag={id:id,row:row,y0:y,y:y,rows:rows,from:from,to:from,geo:geo,shift:geo[from].h+6,list:list,pid:pid,tab:tab,st0:tab?tab.scrollTop:0,raf:0};
+  row.classList.add('dragging');if(list.classList)list.classList.add('ck-sorting');if(tab&&tab.classList)tab.classList.add('ck-dragging');rankBuzz();return true;
 }
-function rankPaint(d){var st=d.tab?d.tab.scrollTop:0;d.row.style.transform='translateY('+(d.y-d.y0+st-d.st0)+'px)';}
+function rankBuzz(){try{if(typeof navigator!=='undefined'&&navigator.vibrate)navigator.vibrate(8);}catch(x){}}
+function rankNum(r,n){var s=r.querySelector&&r.querySelector('.ck-rank-n');if(s)s.textContent=String(n);}
+// Rows between the old and the new slot move one slot toward the gap; everything else sits still.
+function rankShuffle(d){
+  var to=d.to;d.rows.forEach(function(r,i){
+    if(r===d.row){rankNum(r,to+1);return;}
+    var s=d.from<to&&i>d.from&&i<=to?-1:to<d.from&&i>=to&&i<d.from?1:0;
+    r.style.transform=s?'translateY('+(s*d.shift)+'px)':'';rankNum(r,i+s+1);
+  });
+}
+function rankPaint(d){
+  var st=d.tab?d.tab.scrollTop:0;d.row.style.transform='translateY('+(d.y-d.y0+st-d.st0)+'px)';
+  var to=rankDropIndex(d,d.y);if(to!==d.to){d.to=to;rankShuffle(d);rankBuzz();}
+}
 function rankEdge(d){
   var tab=d.tab;if(!tab||!tab.getBoundingClientRect)return 0;var b=tab.getBoundingClientRect(),zone=64;
   if(d.y<b.top+zone)return -Math.ceil((b.top+zone-d.y)/6);if(d.y>b.bottom-zone)return Math.ceil((d.y-(b.bottom-zone))/6);return 0;
@@ -1315,8 +1340,14 @@ function rankAutoScroll(){
 function rankMoveTo(y){var d=rankDrag;if(!d)return;d.y=y;rankPaint(d);if(!d.raf&&rankEdge(d)&&typeof requestAnimationFrame==='function')d.raf=requestAnimationFrame(rankAutoScroll);}
 function rankFinish(drop){
   var d=rankDrag;if(!d)return;rankDrag=null;if(d.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(d.raf);
-  var to=drop?rankDropIndex(d,d.y):d.from;d.row.style.transform='';d.row.classList.remove('dragging');if(d.tab&&d.tab.classList)d.tab.classList.remove('ck-dragging');
-  if(drop&&to!==d.from)rankMove(d.id,to);
+  var to=drop?rankDropIndex(d,d.y):d.from;
+  d.rows.forEach(function(r,i){r.style.transform='';rankNum(r,i+1);});d.row.classList.remove('dragging');
+  if(d.list.classList)d.list.classList.remove('ck-sorting');if(d.tab&&d.tab.classList)d.tab.classList.remove('ck-dragging');
+  if(drop&&to!==d.from&&rankMove(d.id,to)!==false){
+    // Lock-in: the moved row flashes gold in its new slot after the list re-renders.
+    var nr=typeof document.querySelector==='function'&&document.querySelector('.ck-rank-row[data-id="'+d.id+'"]');
+    if(nr&&nr.classList){nr.classList.add('landed');setTimeout(function(){nr.classList.remove('landed');},700);}rankBuzz();
+  }
 }
 function rankDragStart(e,id){
   if(e.pointerType==='touch')return;if(e.button!==undefined&&e.button!==0)return;

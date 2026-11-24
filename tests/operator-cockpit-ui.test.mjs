@@ -228,8 +228,13 @@ test('U8b touch drag (round 1 FAIL): holding ≡ never scrolls the page, the row
   assert.equal(prevented,1,'touchstart is cancelled, so the phone never starts a page scroll or the long-press menu');
   assert.ok(tab.classList.contains('ck-dragging'),'the page is locked while the finger is down');assert.ok(rows[2].classList.contains('dragging'));
   c.rankTouchMove(ev('touchmove',110));assert.equal(prevented,2,'every move is cancelled too');assert.equal(rows[2].style.transform,'translateY(-115px)','the row follows the finger');
+  assert.equal(c.rankDrag.to,0,'hovering above #1 targets slot 1');
+  assert.deepEqual([rows[0].style.transform,rows[1].style.transform],['translateY(56px)','translateY(56px)'],'the rows it passed slide down one slot while it hovers (round 2 ask)');
+  c.rankTouchMove(ev('touchmove',150));assert.equal(c.rankDrag.to,1,'back between #1 and #2 targets slot 2');
+  assert.deepEqual([rows[0].style.transform,rows[1].style.transform],['','translateY(56px)'],'#1 slides back home, only the passed row stays shifted');
+  c.rankTouchMove(ev('touchmove',110));
   c.rankTouchEnd(ev('touchend',110));await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
-  assert.ok(!tab.classList.contains('ck-dragging'),'the page unlocks on release');assert.equal(rows[2].style.transform,'');
+  assert.ok(!tab.classList.contains('ck-dragging'),'the page unlocks on release');assert.deepEqual(rows.map(r=>r.style.transform),['','',''],'every shift is cleared on release');
   assert.equal(c.rankTasks(c.hub())[0].id,'hub-logo','dropped above #1 is #1');assert.equal(c.posts('/rank').length,1);
   const before=prevented;c.rankTouchStart(ev('touchstart',300,{closest:()=>null}));assert.equal(prevented,before,'a touch anywhere else still scrolls the page');assert.equal(c.rankDrag,null);
   c.rankDragStart({pointerType:'touch',button:0,clientY:200,pointerId:1,currentTarget:handle,preventDefault(){}});assert.equal(c.rankDrag,null,'touch pointers belong to the touch path, never two drags at once');
