@@ -82,9 +82,10 @@ test('O1 Off works on a viewed past day and the Off box stays enabled there',()=
   c.originalToday();const h=c.el('tab-today').innerHTML;assert.match(h,/<input type="checkbox" data-keep checked onchange="toggleOffDay\(\)">/);assert.match(h,/<input disabled/);
   assert.notEqual(c.OPERATOR_STATE.activeDayId,c.findOperatorDay(y).id);
 });
-test('O1 off-range setter marks past days off, keeps their data, and stops at the open day',()=>{
+test('O1 off-range setter marks past days off, keeps their data, and keeps the coming ones for later',()=>{
   const c=app();const kept=c.ensureOperatorDay('2026-11-11');kept.submitted=true;c.setLog(kept.id,{sleep:'7'});
-  assert.equal(c.setOffRange('2026-11-10','2026-11-20'),7);
+  assert.equal(c.setOffRange('2026-11-10','2026-11-20'),11);
+  assert.deepEqual([...c.offPlanned()],['2026-11-17','2026-11-18','2026-11-19','2026-11-20'],'coming days wait for their day');
   for(const k of ['2026-11-10','2026-11-11','2026-11-12','2026-11-13','2026-11-14','2026-11-15','2026-11-16'])assert.equal(c.getLog(k).off,true,k);
   assert.equal(c.getLog('2026-11-11').sleep,'7');assert.equal(c.findOperatorDay('2026-11-17'),null);
   c.confirm=()=>false;assert.equal(c.setOffRange('2026-11-01','2026-11-02'),0);assert.equal(c.findOperatorDay('2026-11-01'),null);

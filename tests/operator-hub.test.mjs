@@ -54,11 +54,12 @@ test('H4 the day task state is byte-identical after an import',()=>{
   assert.equal(c.storage.get('bth_operator_state_v3'),before);
 });
 
-test('H5 titles and steps are escaped; done tasks collapse into a count; clear removes them',()=>{
+test('H5 titles and steps are escaped; done tasks collapse into a count; clear hides them and keeps the record',()=>{
   const c=app();c.importHubFromHash(enc({...task,title:'<img src=x onerror=alert(1)>',steps:[{text:'<b>x</b>',min:1}]}));
   let h=c.renderHubHtml();assert.doesNotMatch(h,/<img|<b>x/);assert.match(h,/&lt;img/);
   c.hubDone(task.id);h=c.renderHubHtml();assert.match(h,/All BTH tasks done/);assert.match(h,/1 done/);
   c.hubClearDone();assert.match(c.renderHubHtml(),/No BTH tasks yet/);
+  assert.equal(c.hubLoad().tasks.length,1,'the finished task stays as the day record');
 });
 
 test('H6 an array link adds several tasks; an overdue task is tagged; the card shows add + paste even when empty',()=>{
@@ -144,7 +145,9 @@ test('H13 ticks, done, remove and new local tasks go up to the server',async()=>
   c.hubOpenForm('add');Object.assign(c.hubDraft,{title:'Film 3 clips',date:'2026-11-23',time:'15:00'});const t=c.hubAddSave();await settle();
   assert.ok(srv.rows.has(t.id),'a typed task is pushed');
   c.hubRemove(t.id);await settle();assert.ok(srv.removed.has(t.id));
-  c.hubClearDone();await settle();assert.ok(srv.removed.has(task.id));
+  c.hubClearDone();await settle();assert.ok(!srv.removed.has(task.id),'a task finished recently is only hidden');
+  const s=c.hubLoad();s.tasks.forEach(x=>{if(x.id===task.id)x.doneAt='2026-01-02T12:00:00Z';});c.save('bth_hub_tasks_v1',s);c.save('bth_hub_cleared',[]);
+  assert.equal(c.hubClearDone(),1);await settle();assert.ok(srv.removed.has(task.id),'a task finished over 90 days ago leaves the server');
 });
 
 test('H14 merge: server removal drops the local copy; local ticks and done survive; local-only tasks are sent up',async()=>{
