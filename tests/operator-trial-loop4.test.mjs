@@ -49,7 +49,7 @@ test('Y3 a viewed day lists what the running list finished that day',()=>{
 test('Y4 back after days away: one offer to mark them off, gone once answered',()=>{
   const c=app();c.setLog('2026-11-16',{sleep:'7'});c.clock('2026-11-20T21:00:00-05:00');c.autoRollover();
   assert.deepEqual([...c.awayGap()],['2026-11-17','2026-11-18','2026-11-19']);
-  assert.match(c.welcomeBackHtml(),/Away 3 days/);assert.match(c.originalToday(),/WELCOME BACK/);
+  assert.match(c.welcomeBackHtml(),/\(3 days\)\. Were they days off\?/);assert.match(c.originalToday(),/NOT LOGGED/);assert.doesNotMatch(c.welcomeBackHtml(),/Away|count as missed/);
   c.setOffRange('2026-11-17','2026-11-19');assert.equal(c.welcomeBackHtml(),'');assert.equal(c.getLog('2026-11-18').off,true);
   const d=app();d.setLog('2026-11-16',{sleep:'7'});d.clock('2026-11-20T21:00:00-05:00');d.autoRollover();d.dismissGap('2026-11-17_2026-11-19');assert.equal(d.welcomeBackHtml(),'');
   const one=app();one.setLog('2026-11-16',{sleep:'7'});one.clock('2026-11-18T21:00:00-05:00');one.autoRollover();assert.equal(one.welcomeBackHtml(),'','one missed day is not an absence');

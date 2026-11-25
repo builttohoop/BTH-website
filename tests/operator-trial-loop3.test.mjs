@@ -67,7 +67,7 @@ test('L3-O5 every BTH tick refreshes streak text and best; zero explains the all
 test('L3-O6 reminder toasts and notifications use item-specific copy; move is reserved for training',()=>{
   for(const [label,action] of [['Lights out','wind down'],['Reading','read'],['Wake up','get up'],['Kid bedtime','wind down'],['Gym','move'],['Mobility','move'],['Plan next week',null],['Prep lunch',null]]){
     const c=app({bth_schedule:[{id:'custom',label,time:'21:00'}]});c.reminderTick();
-    const expected=label+' — '+(action?'time to '+action:'time for this item')+'.';assert.equal(c.lastToast,expected);
+    const expected=label+' — '+(action?'time to '+action:'starts now')+'.';assert.equal(c.lastToast,expected);
     let body;c.notify=(_title,msg)=>{body=msg;return true;};c.reminderTick();assert.equal(body,expected);
   }
 });

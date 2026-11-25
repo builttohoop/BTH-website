@@ -35,7 +35,7 @@ try{
   await qa.press('Enter');
   await qa.fill('Scratch');
   await page.getByRole('button',{name:'ADD TASK',exact:true}).click();
-  await qa.fill('Email the leads');
+  await qa.fill('$ Email the leads');
   await qa.press('Enter');
   const titles=()=>page.locator('#ck-rank-list .ck-rank-title').allTextContents();
   let list=await titles();
@@ -59,7 +59,8 @@ try{
   await page.getByText('View Yesterday',{exact:true}).click();
   assert.equal(await page.locator('#tab-today input:not(:disabled):not([data-keep])').count(),0);
   assert.equal(await page.locator('#tab-today input[data-keep]').count(),1);
-  assert.equal(await page.locator('#tab-today button:not(:disabled)').count(),0);
+  assert.equal(await page.locator('#tab-today button:not(:disabled):not(#catch-up-here)').count(),0);
+  assert.match(await page.locator('#catch-up-here:not(:disabled)').textContent(),/^(LOG|EDIT) THIS DAY$/,'the one live button on a past day (round 3)');
   await page.getByText('← Active Day',{exact:true}).click();
   await page.getByLabel('Off (sick / vacation / rest)').check();
   await page.evaluate(()=>{twView='review';renderWeek();});

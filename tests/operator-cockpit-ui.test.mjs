@@ -123,7 +123,7 @@ test('U4 quick add with a day places it in that day\'s block through /place and 
   const c=app(migrated);
   c.srv.routes['POST /place']=(b)=>[200,{ok:true,task:{...b.task,date:'2026-11-24',when:{start:'2026-11-24T09:00:00-05:00',end:'2026-11-24T09:30:00-05:00'},blockEventId:'blk-tue',calEventId:'evt-1',fieldsAt:{place:'2026-11-23T15:00:01.000Z'}},block:{id:'blk-tue',title:'BTH block'}}];
   c.el('qa-input').value='Tue BTH block email the leads';
-  const t=c.quickAdd();assert.equal(t.title,'Email the leads');assert.equal(t.importance,'money');assert.equal(t.source,'app');
+  const t=c.quickAdd();assert.equal(t.title,'Email the leads');assert.equal(t.importance,'normal','"leads" alone is not money work (round 3)');assert.equal(t.source,'app');
   assert.match(t.id,/^hub-20261124-email-the-leads-[a-z0-9]{1,4}$/);
   await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
   const p=c.posts('/place');assert.equal(p.length,1);assert.equal(p[0].body.date,'2026-11-24');assert.equal(p[0].body.task.id,t.id,'a brand-new task goes up with the place (upsert)');
@@ -200,7 +200,7 @@ test('U8 ranking: the list is ranked, MOVE TO TOP pins it and tells the server; 
     {id:'hub-logo',title:'Logo <x>',importance:'low',when:{start:'',end:''},steps:[],links:[],status:'open',addedAt:'2026-11-22T12:00:00.000Z'}]}});
   c.srv.routes['POST /rank']=(b)=>[200,{ok:true,task:{...c.hub().find(x=>x.id===b.id),rankOverride:b.rankOverride,fieldsAt:{rank:'2026-11-23T15:00:05.000Z'}}}];
   let h=c.rankListHtml();assert.ok(h.indexOf('Call the lead')<h.indexOf('Film')&&h.indexOf('Film')<h.indexOf('Logo &lt;x&gt;'),'money, then normal, then low');
-  assert.match(h,/Ranked: money first, then due day, then age\. A drag on ≡ holds 14 days\. Over a week late drops to OLD \(money work never does\)\./);
+  assert.match(h,/Ranked: money first, then due day, then age\. A drag on ≡ holds 14 days\. A task over a week past its day drops to OLD\. Money work and tasks with no day never do\./);
   assert.match(h,/aria-label="Reorder Logo &lt;x&gt;\. Arrow keys move it"/);
   assert.ok(c.rankMove('hub-logo',0));await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
   assert.equal(c.posts('/rank').length,1);assert.equal(typeof c.posts('/rank')[0].body.rankOverride,'number');
@@ -329,4 +329,40 @@ test('U15 the yesterday view keeps its read-only shape: no cockpit, habits disab
   assert.doesNotMatch(h,/id="cockpit"/);assert.doesNotMatch(h,/HEALTH \+ LOG/);
   assert.doesNotMatch(h,/onclick="toggleHabit/,'handlers are stripped on another day');
   c.activeLogKey=prev;
+});
+
+// Round 3 year trials (TR-20261125-01..05): a full hub and a typed time.
+const tick=()=>new Promise(r=>setImmediate(r));
+
+test('U16 a full task hub says so in plain words, on the toast and the sync line, and the task stays on the phone',async()=>{
+  const c=app(migrated);
+  c.srv.routes['POST /place']=()=>[409,{error:'hub_full',max:500}];
+  c.el('qa-input').value='Tue: film the drill';const t=c.quickAdd();
+  await tick();await tick();
+  assert.equal(c.lastToast,'Task hub is full (500 tasks). Clear finished tasks or remove old ones to make room. This task is saved on this phone only.');
+  assert.equal(c.hubSyncState,'full');
+  assert.match(c.hubSyncLine(),/Task hub is full\. Clear finished tasks or remove old ones to make room/);
+  assert.ok(c.hub().find(x=>x.id===t.id),'the task is not lost');
+});
+
+test('U17 a refused upload sets the full state only for a full hub; any other refusal reads as a retry',async()=>{
+  const c=app(migrated);
+  c.srv.routes['PUT /tasks']=()=>[409,{error:'hub_full',max:500}];
+  assert.equal(await c.hubFetch('PUT','',{tasks:[]}),null);assert.equal(c.hubSyncState,'full');
+  c.srv.routes['PUT /tasks']=()=>[409,{error:'conflict'}];
+  assert.equal(await c.hubFetch('PUT','',{tasks:[]}),null);assert.equal(c.hubSyncState,'error');
+  assert.match(c.hubSyncLine(),/Sync failed, will retry/);
+});
+
+test('U18 a typed time goes up with the task: the place call carries the time and the task its start',async()=>{
+  const c=app(migrated);
+  c.srv.routes['POST /place']=(b)=>[200,{ok:true,task:{...b.task,calEventId:'evt-9',fieldsAt:{place:'2026-11-23T15:00:01.000Z'}}}];
+  c.el('qa-input').value='call Dre at 9am';const t=c.quickAdd();
+  assert.equal(t.title,'Call Dre');
+  await tick();await tick();
+  const p=c.posts('/place');assert.equal(p.length,1);
+  assert.equal(p[0].body.time,'09:00');assert.equal(p[0].body.date,'2026-11-24','9 AM has passed on Monday, so Tuesday');
+  assert.equal(p[0].body.task.when.start,'2026-11-24T09:00:00-05:00');assert.equal(p[0].body.task.when.end,'2026-11-24T09:30:00-05:00');
+  const s=c.hub().find(x=>x.id===t.id);assert.equal(s.when.start,'2026-11-24T09:00:00-05:00','the time is still on the task after the server answers');
+  assert.equal(s.date,'2026-11-24');
 });

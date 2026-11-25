@@ -88,15 +88,16 @@ test('O2 an opened day with nothing logged counts as away; one missed day asks o
   const c=app();['2026-11-13','2026-11-14','2026-11-15'].forEach(k=>c.setLog(k,{sleep:'7'}));
   c.clock('2026-11-17T21:00:00-05:00');c.autoRollover();
   assert.deepEqual([...c.awayGap()],['2026-11-16'],'Monday was opened but never logged');
-  assert.match(c.welcomeBackHtml(),/Away 1 day/);
+  assert.match(c.welcomeBackHtml(),/\(1 day\)\. Was it a day off\?/);
   const d=app();d.clock('2026-11-17T21:00:00-05:00');d.autoRollover();
   assert.equal(d.welcomeBackHtml(),'','no streak behind one missed day, so no card');
 });
 
-test('O3 three LEAVE AS MISSED answers stop short gaps asking',()=>{
+test('O3 answers no longer silence the card (round 3): three NO, MISSED answers and a streak-backed gap still asks',()=>{
   const c=app({bth_gap_missed:3});['2026-11-13','2026-11-14','2026-11-15'].forEach(k=>c.setLog(k,{sleep:'7'}));
   c.clock('2026-11-17T21:00:00-05:00');c.autoRollover();
-  assert.equal(c.awayGap().length,1);assert.equal(c.welcomeBackHtml(),'');
+  assert.equal(c.awayGap().length,1);assert.match(c.welcomeBackHtml(),/NOT LOGGED/);
+  c.dismissGap('2026-11-16');assert.equal(c.welcomeBackHtml(),'','the answered gap stays answered');
 });
 
 test('O4 a missed day in the last 7 can be logged; older ones are refused',()=>{
