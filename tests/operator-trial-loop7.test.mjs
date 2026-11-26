@@ -454,3 +454,25 @@ test('V24 days the app asked about stay in the question for 7 days from the ask,
   c.clock('2026-11-27T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'missed');
 });
+
+test('V25 round-5 minors: money words, trailing due, empty workouts, hours note, past-week wording, duplicate adds',()=>{
+  const c=app(hub([])),p=t=>c.parseQuickAdd(t);
+  // Money: $0 and sales-page work are not money; real amounts and sales numbers are.
+  for(const t of ['film the $0 promo','write the sales page','fix the sales copy','record the sales video'])assert.equal(p(t).importance,'normal',t);
+  for(const t of ['pay $40 for the gym','$5 tip','$0.50 fee','review sales numbers Wed'])assert.equal(p(t).importance,'money',t);
+  // Title: no leftover "due".
+  assert.equal(p('Pay the quarterly tax estimate due Jan 15').title,'Pay the quarterly tax estimate');
+  // Workout: a typed, un-added exercise is saved with the workout; an empty workout is refused.
+  c.el('creator-name').value='Leg day';c.saveCreatorWorkout();assert.equal(c.lastToast,'Add at least one exercise');assert.equal((c.load('bth_custom_workouts')||[]).length,0);
+  c.el('ex-name').value='Split squat';c.el('ex-sets').value='4';c.el('creator-name').value='Leg day';c.saveCreatorWorkout();
+  const w=plain(c.load('bth_custom_workouts'));assert.equal(w.length,1);assert.deepEqual(w[0].exercises.map(e=>[e.name,e.sets]),[['Split squat','4']]);
+  // Hours worked says where it fills from.
+  assert.match(text(c.twWeekHtml()),/Hours worked\s*Type your hours here\. Week A 60, Week B 48\./);
+  // A finished week with one logged day says so.
+  const r=app();r.clock('2026-11-24T21:00:00-05:00');r.autoRollover();r.reviewOffset=-1;
+  assert.match(text(r.renderWeekReview()),/No grade for this week\s*(Only 1 day logged\. A grade needs 2\.|No days logged\.)/);
+  // The same open task on the same day is not added twice; a different day is fine.
+  c.el('qa-input').value='call the editor';assert.ok(c.quickAdd());c.el('qa-input').value='Call the  editor';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Already on your list');
+  c.el('qa-input').value='Fri: call the editor';assert.ok(c.quickAdd());
+  assert.equal(plain(c.hubLoad().tasks).filter(t=>/call the editor/i.test(t.title)).length,2);
+});
