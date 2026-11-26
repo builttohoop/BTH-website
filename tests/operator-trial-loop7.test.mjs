@@ -560,3 +560,30 @@ test('V31 four routine times typed one after another with Tab all save; the card
   c.schedTimeFocus(g);c.updateSchedTime(4,'05:10',g);g.value='05:10';c.schedTimeBlur(g,{relatedTarget:fields[1]});
   c.schedSetEditing(false);assert.ok(redraws>=3);assert.equal(c.getSchedule()[4].time,'05:10');
 });
+
+test('V32 kid time and food prep stay on their day, out of BTH blocks; work still goes in a block (heavy round 6 C2)',()=>{
+  const c=app(hub([]),'2026-11-30T21:00:00-05:00');const placed=[];c.placeTask=id=>{placed.push(id);return Promise.resolve(true);};
+  const add=line=>{c.el('qa-input').value=line;c.lastToast='';return c.quickAdd();};
+  for(const line of ['Wed: kid time park','Wed: kid time movie night','Thu: food prep turkey bowls','Tue: food prep','dentist at 3pm','Sat: family dinner']){
+    const t=add(line);assert.ok(t,line);assert.ok(t.date,line+' keeps its day');
+    assert.match(c.lastToast,/Personal, so it stays out of your BTH blocks/,line);
+    assert.doesNotMatch(c.rankTagsHtml(c.hubFind(t.id)),/NEEDS A BLOCK/,line+' is not asked to be placed');
+  }
+  assert.equal(placed.length,0,'no personal item was sent to a BTH block');
+  assert.match(c.rankTagsHtml(c.hubLoad().tasks.find(x=>/dentist/i.test(x.title))),/3:00 PM|3 PM|3:00/,'a timed one shows its time');
+  for(const line of ['Wed: film the drill','Thu: edit the family testimonial for BTH','Fri: invoice the school camp $300','email the leads'])assert.ok(add(line),line);
+  assert.equal(placed.length,4,'BTH work, money and anything naming BTH still go in a block');
+  assert.equal(c.ckPersonal({title:'Season recap video'}),false);assert.equal(c.ckPersonal({title:'Pick up the kids'}),true);
+});
+
+test('V33 launch day: months-old money from last fall waits as STILL OWED?; the launch and a fresh dispute lead (heavy round 6 C3)',()=>{
+  const old=[...Array(11)].map((_,i)=>({id:'old-'+i,title:'Old invoice '+i+' $'+(50+i),status:'open',importance:'money',date:'2026-12-'+String(1+i).padStart(2,'0'),when:{start:'',end:''},addedAt:'2026-11-27T10:00:00-05:00',fieldsAt:{place:'2026-11-27T15:00:00Z'},steps:[],links:[],source:'app',estimateMin:30,rankOverride:null}));
+  const mk=(id,x)=>Object.assign({id,title:id,status:'open',importance:'normal',when:{start:'',end:''},addedAt:'2027-06-08T10:00:00-04:00',fieldsAt:{},steps:[],links:[],source:'app',estimateMin:30,rankOverride:null},x);
+  const fresh=[mk('dispute',{title:'urgent Stripe dispute $97',importance:'money'}),mk('launch-email',{date:'2027-06-10'}),mk('launch-post',{date:'2027-06-10'}),mk('launch-page',{date:'2027-06-10'})];
+  const c=app(hub([...old,...fresh]),'2027-06-10T09:00:00-04:00');
+  const order=[...c.rankTasks(c.hubLoad().tasks,c.Date.now()).map(t=>t.id)];
+  assert.equal(order[0],'dispute','the fresh money is first');
+  assert.deepEqual(order.slice(1,4).sort(),['launch-email','launch-page','launch-post'],'the launch is next');
+  assert.ok(order.slice(4).every(id=>id.startsWith('old-')),'last fall\'s money waits behind them');
+  assert.match(c.rankTagsHtml(c.hubFind('old-0')),/STILL OWED\?/);
+});

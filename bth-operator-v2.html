@@ -1448,6 +1448,10 @@ function quickAddHtml(){
     +'<button class="ck-mic'+(qaRec?' on':'')+'" id="qa-mic" aria-label="Say a task" aria-pressed="'+!!qaRec+'" onclick="qaMic()"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>'
     +'<div class="input-sub ck-qa-preview" id="qa-preview" aria-live="polite">'+esc(p)+'</div><button class="btn-primary" onclick="quickAdd()">ADD TASK</button></div>';
 }
+// Personal items (family, kids, food prep, appointments) are not BTH work: a quick add keeps them on their
+// day and never drops them into a BTH block. PLACE in the task detail still puts one in a block if he asks.
+var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party)\b/i;
+function ckPersonal(t){return !!(t&&t.importance!=='money'&&!/\bbth\b/i.test(t.title||'')&&CK_PERSONAL.test(t.title||''));}
 function quickAdd(){
   var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
   if(!p.title){toast('Type the task first');return null;}
@@ -1458,6 +1462,7 @@ function quickAdd(){
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
+  if(ckPersonal(t)){toast('On '+dayLabel(date)+(p.time?' '+timeLabelIso(t.when.start):'')+'. Personal, so it stays out of your BTH blocks',3200);return t;}
   placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time});
   return t;
 }
@@ -1720,7 +1725,7 @@ function rankTagsHtml(t){
   var now=Date.now(),tags=[],due=rankDue(t),late=due?-rankDays(due,ckToday()):0;
   if(t.importance==='money')tags.push(rankMoneyIdle(t,now)?'STILL OWED?':'MONEY');if(rankPinned(t,now))tags.push('PINNED');
   if(late>=1&&!rankIsOld(t,now)&&!(t.when&&Date.parse(t.when.start)>now))tags.push('LATE');
-  if(t.needsPlace||t.date&&!(t.when&&t.when.start))tags.push('NEEDS A BLOCK');
+  if(t.needsPlace||t.date&&!(t.when&&t.when.start)&&!ckPersonal(t))tags.push('NEEDS A BLOCK');
   if(t.when&&t.when.start)tags.push(dayLabel(whenDay(t))+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start)));else if(t.date)tags.push(dayLabel(t.date));
   return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';
 }
