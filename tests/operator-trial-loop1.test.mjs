@@ -32,7 +32,7 @@ test('O1 100 consecutive full-BTH days with today empty: bthStreak is 100 (no 90
   assert.equal(c.bthStreak(),100);
   c.setLog(c.activeLogKey,FULL);assert.equal(c.bthStreak(),101,'an in-progress day that qualifies adds');
 });
-test('O1 streak still breaks on a past empty day',()=>{const c=app();seedDays(c,5,FULL);c.setLog(c.ensureOperatorDay(back(c,3)).id,{});assert.equal(c.bthStreak(),2);});
+test('O1 streak still breaks on a past empty day once he says missed',()=>{const c=app();seedDays(c,5,FULL);c.setLog(c.ensureOperatorDay(back(c,3)).id,{});assert.equal(c.bthStreak(),4,'round 5: not answered yet, so held');c.holdMissed();assert.equal(c.bthStreak(),2);});
 test('O1 gym scheduled Mon/Wed/Fri and ticked on those days: gymStreak counts them',()=>{
   const c=app({bth_schedule:[{id:'gym',label:'Gym',time:'06:00',days:[1,3,5]}]});
   for(let i=1;i<=28;i++){const k=back(c,i),dow=new c.Date(k+'T12:00:00').getDay();const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(dow)?{gym:true}:{});}

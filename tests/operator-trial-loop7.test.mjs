@@ -46,9 +46,10 @@ test('V2 a task due today or late is on the first screen, even behind seven mone
   const c=app(hub(tasks)),v=c.rankView(),ids=Array.from(v.shown,t=>t.id);
   assert.deepEqual(ids.slice(0,7),['m0','m1','m2','m3','m4','m5','m6'],'the rank is unchanged: money first');
   assert.ok(ids.includes('today'),'due today shows without SHOW ALL');assert.ok(ids.includes('late'),'three days late shows too');
-  assert.ok(!ids.includes('later')&&!ids.includes('none')&&!ids.includes('m7'),'future, undated and the eighth money row stay behind SHOW ALL');
+  assert.ok(!ids.includes('later')&&!ids.includes('none'),'future and undated plain work stay behind SHOW ALL');
+  assert.ok(ids.includes('m7'),'round 5 (breaks C1): the eighth money row is on the first screen too');
   assert.ok(!ids.includes('gone'),'over a week late is OLD, behind its own toggle');
-  assert.equal(v.hidden,3,'SHOW ALL still counts what is hidden');
+  assert.equal(v.hidden,2,'SHOW ALL still counts what is hidden (the future and the undated row)');
   const h=text(c.rankListHtml());assert.match(h,/Go live with the launch/);assert.match(h,/Renew the domain .*LATE/);assert.match(h,/SHOW ALL 12/);
   c.clock('2026-11-17T21:00:00-05:00');
   assert.ok(Array.from(c.rankView().shown,t=>t.id).includes('today'),'the next night it is late and still on screen');
@@ -196,9 +197,11 @@ test('V9 "ask me first, then count": an unanswered gap holds the streak and does
   assert.doesNotMatch(c.todayStreakText(s),/held/);
   // He says YES, DAYS OFF: the streak carries on as if the gap were not there.
   c=afterGap('2026-11-16');assert.equal(c.gapOff(),3);s=c.updateBests();assert.equal(s.cur.bth,4);assert.doesNotMatch(c.todayStreakText(s),/held/);
-  // He logs today without answering a short gap: the question is dropped, so the days count as missed.
-  c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});assert.deepEqual(plain(c.gapPending()),{});
-  assert.equal(c.updateBests().cur.bth,0);assert.equal(c.dayState('2026-11-14'),'missed');
+  // Round 5: he logs today without answering a short gap. The card steps aside, but the days stay not answered
+  // (held) and the line under the streaks still asks.
+  c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});assert.equal(Object.keys(plain(c.gapPending())).length,3);
+  assert.equal(c.updateBests().cur.bth,4);assert.equal(c.dayState('2026-11-14'),'pending');assert.equal(c.welcomeBackHtml(),'');
+  assert.match(text(c.todayHoldHtml()),/Nov 13.*Nov 15.*are not answered\. Days left unanswered count as missed 7 days after the app first asks..*LOG .* FIRST DAYS OFF MISSED/);
   // A week or more away is still asked about after he logs today, so it is still held.
   c=afterGap('2026-11-21');c.setLog('2026-11-21',{sleep:'7'});
   assert.equal(c.awayGap().length,8);assert.equal(Object.keys(plain(c.gapPending())).length,8);assert.equal(c.updateBests().cur.read,4);
@@ -308,4 +311,146 @@ test('V17 removals name what goes and ask first; the workout creator keeps the n
   c.addCreatorEx();assert.equal(c.creatorDraft.name,'Hill sprints');assert.equal(c.creatorDraft.type,'lower');
   c.el('creator-name').value='';c.el('creator-type').value='';c.renderTrain();
   assert.equal(c.el('creator-name').value,'Hill sprints','the name comes back after a redraw');assert.equal(c.el('creator-type').value,'lower');
+});
+
+test('V18 days he did not answer stay asked about after he logs today, until he answers or a week passes',()=>{
+  // MISSED from the line under the streaks counts them.
+  let c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});
+  assert.equal(c.holdMissed(),true);assert.deepEqual(plain(c.gapPending()),{});assert.equal(c.dayState('2026-11-14'),'missed');
+  assert.equal(c.updateBests().cur.bth,0);assert.equal(c.todayHoldHtml(),'');
+  // DAYS OFF from the same line keeps the streak.
+  c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});assert.equal(c.holdOff(),3);
+  assert.deepEqual(plain(c.gapPending()),{});assert.equal(c.updateBests().cur.bth,4);assert.equal(c.todayHoldHtml(),'');
+  // Sick week (quick C3): he logs Friday from the line, comes back to today, and Sat and Sun are still asked about.
+  c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});
+  assert.equal(c.catchUpDay('2026-11-13'),true);c.setLog(c.activeLogKey,{...FULL,reading:true});c.returnToToday();
+  const left=Object.keys(plain(c.gapPending())).sort();assert.deepEqual(left,['2026-11-14','2026-11-15']);
+  const h=text(c.todayHoldHtml()||c.welcomeBackHtml());assert.match(h,/Nov 14/);assert.match(h,/Nov 15/);
+  // Left alone for more than a week while he logs every day: the old days count as missed, as the line said.
+  c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});
+  for(let d=17;d<=24;d++){c.clock('2026-11-'+d+'T21:00:00-05:00');c.autoRollover();c.setLog('2026-11-'+d,{sleep:'7'});}
+  c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.deepEqual(plain(c.gapPending()),{});assert.equal(c.dayState('2026-11-14'),'missed');assert.equal(c.todayHoldHtml(),'');
+});
+
+test('V19 the Sunday review counts today once today has a log (quick C4)',()=>{
+  const c=app({},'2026-11-14T21:00:00-05:00');c.autoRollover();c.setLog('2026-11-14',{...FULL,reading:true});
+  c.clock('2026-11-15T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  const before=text(c.renderWeekReview());
+  c.setLog('2026-11-15',{...FULL,reading:true});
+  const after=text(c.renderWeekReview());
+  assert.match(before,/No grade yet/,'Sunday with nothing logged yet: one day, no grade');
+  assert.doesNotMatch(after,/No grade yet/,'two logged days, today one of them: graded');
+});
+
+test('V20 a routine time saves what the field shows; a past day keeps the routine it had (quick C1, change C1+C2)',()=>{
+  const c=app({},'2026-11-16T21:00:00-05:00');c.autoRollover();c.setLog('2026-11-16',{sleep:'7'});
+  c.clock('2026-11-17T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  const was=c.getSchedule()[2].time;assert.equal(was,'08:00');
+  assert.match(c.renderScheduleHtml(),/data-sidx="2" onfocus="schedTimeFocus\(this\)" onblur="schedTimeBlur\(this\)"/,'the field saves on blur');
+  // Typed digit by digit, only the half-typed value fired a change; leaving the field saves the final one.
+  const field={value:'08:45',getAttribute:k=>k==='data-sidx'?'2':null};
+  assert.equal(c.schedTimeBlur(field),true);assert.equal(c.getSchedule()[2].time,'08:45');
+  // A half-typed or blank field is put back to the saved time.
+  const bad={value:'0',getAttribute:()=>'2'};assert.equal(c.schedTimeBlur(bad),false);assert.equal(bad.value,'08:45');
+  // DONE saves every field it can see, even one that never lost focus.
+  const open={value:'09:15',getAttribute:()=>'2'};c.document.querySelectorAll=sel=>sel.indexOf('sched-time')>=0?[open]:[];
+  c.schedSetEditing(true);c.schedSetEditing(false);assert.equal(c.getSchedule()[2].time,'09:15');
+  c.document.querySelectorAll=()=>[];
+  // Yesterday was drawn with the routine it had, read-only.
+  const y=c.findOperatorDay('2026-11-16');assert.equal(c.schedSnap(y.id)[2].time,was,'Monday kept the old work time');
+  // A day first opened after the change (a catch-up of Sunday) still draws the routine it had.
+  assert.equal(c.catchUpDay('2026-11-15'),true);assert.equal(c.schedSnap(c.activeLogKey)[2].time,was);c.returnToToday();
+  // A second change the same day does not move the line: the history still holds the routine that ran until yesterday.
+  assert.equal(c.updateSchedTime(2,'10:00'),true);assert.equal(c.schedSnap(y.id)[2].time,was);assert.equal(c.load('bth_sched_hist').length,1);
+  assert.equal(c.updateSchedTime(2,'09:15'),true);
+  c.activeLogKey=y.id;const past=c.renderScheduleHtml();
+  assert.match(past,/id="sched-past"/);assert.match(past,/disabled/);assert.doesNotMatch(past,/EDIT ROUTINE/);assert.match(past,new RegExp('value="'+was+'"'));
+  c.activeLogKey=c.OPERATOR_STATE.activeDayId;const now=c.renderScheduleHtml();
+  assert.match(now,/EDIT ROUTINE/);assert.match(now,/value="09:15"/);assert.doesNotMatch(now,/sched-past/);
+});
+
+test('V21 typing a routine time key by key stores quietly and confirms once he leaves the field (heavy C1)',()=>{
+  const c=app({},'2026-11-17T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.equal(c.getSchedule()[2].time,'08:00');
+  const field={value:'08:00',getAttribute:k=>k==='data-sidx'?'2':null};
+  c.schedTimeFocus(field);assert.equal(field._schedOrig,'08:00');
+  // Chrome fires a change on every segment: blank, then 12:00, 08:01, 08:15. None of them redraws or toasts.
+  c.lastToast='';
+  assert.equal(c.updateSchedTime(2,'',field),false);
+  for(const v of ['12:00','08:01','08:15'])assert.equal(c.updateSchedTime(2,v,field),true);
+  assert.equal(c.lastToast,'','no toast while typing');assert.equal(c.getSchedule()[2].time,'08:15');
+  // Leaving the field confirms once.
+  field.value='08:15';assert.equal(c.schedTimeBlur(field),true);assert.match(c.lastToast,/Schedule updated/);assert.equal(field._schedOrig,null);
+  // Focus and leave with no change: nothing happens.
+  c.lastToast='';c.schedTimeFocus(field);assert.equal(c.schedTimeBlur(field),false);assert.equal(c.lastToast,'');
+  // He starts typing, then clears the field and leaves: the time he had before goes back.
+  c.schedTimeFocus(field);assert.equal(c.updateSchedTime(2,'12:15',field),true);field.value='';
+  c.schedTimeBlur(field);assert.equal(field.value,'08:15');assert.equal(c.getSchedule()[2].time,'08:15');
+  // A change with no field (a script, a test) still confirms at once.
+  c.lastToast='';assert.equal(c.updateSchedTime(2,'08:30'),true);assert.match(c.lastToast,/Schedule updated/);
+});
+
+test('V22 Content is owed only on the routine post days, like Training on gym days (heavy C2)',()=>{
+  const sched=[{id:'post',label:'Post content',time:'23:00',days:[1,3,6]},{id:'gym',label:'Gym · Legs',time:'14:30',days:[1,4]},{id:'read',label:'Reading',time:'21:00'}];
+  const c=app({bth_schedule:sched,bth_schedule_mine:true},'2026-11-17T21:00:00-05:00');
+  const D=k=>new c.Date(k+'T12:00:00-05:00'),work={habitsV:2,habits:{bthBlock:true}};
+  assert.equal(c.isPostDay(D('2026-11-16')),true,'Monday is a post day');assert.equal(c.isPostDay(D('2026-11-17')),false,'Tuesday is not');
+  // Tue: no gym, no post. BTH work alone is a full day.
+  assert.equal(c.fullBthDay(work,D('2026-11-17')),true);
+  // Mon: gym and post both owed.
+  assert.equal(c.fullBthDay({...work,gym:true},D('2026-11-16')),false);assert.equal(c.fullBthDay({...work,gym:true,posted:true},D('2026-11-16')),true);
+  // Wed: post owed, gym is not. Thu: gym owed, post is not.
+  assert.equal(c.fullBthDay(work,D('2026-11-18')),false);assert.equal(c.fullBthDay({...work,posted:true},D('2026-11-18')),true);
+  assert.equal(c.fullBthDay({...work,gym:true},D('2026-11-19')),true);
+  // A frozen answer wins over the routine.
+  assert.equal(c.fullBthDay({...work,postDay:true},D('2026-11-17')),false);
+  // Today (Tue): the habit card counts 1 of 1 and labels Content.
+  c.activeLogKey='2026-11-17';c.setLog('2026-11-17',{habitsV:2,gymDay:false,habits:{bthBlock:true}});
+  const h=text(c.habitsHtml(c.getLog('2026-11-17')));assert.match(h,/HABITS · 1\/1/);assert.match(h,/Content \(no post today\)/);assert.match(h,/FULL BTH DAY/);
+  assert.match(c.todayStreakText({cur:{bth:0,gym:0,read:0}}),/needs BTH work \(rest day, no post\)$/);
+  // Posting anyway on a no-post day still counts and shows as done.
+  c.setLog('2026-11-17',{habitsV:2,gymDay:false,habits:{bthBlock:true},posted:true});assert.match(text(c.habitsHtml(c.getLog('2026-11-17'))),/HABITS · 2\/2 .*✓ Content FULL BTH DAY/);
+  // The closed day keeps its answer: a no-post day is stamped false, a post day gets no new field.
+  const w=app({bth_schedule:sched,bth_schedule_mine:true},'2026-11-18T21:00:00-05:00');
+  w.setLog('2026-11-18',{habitsV:2});w.activeLogKey='2026-11-18';assert.match(w.todayStreakText({cur:{bth:0,gym:0,read:0}}),/needs both habits \(rest day\)$/);
+  const t=app({bth_schedule:sched,bth_schedule_mine:true},'2026-11-19T21:00:00-05:00');
+  t.setLog('2026-11-19',{habitsV:2});t.activeLogKey='2026-11-19';assert.match(t.todayStreakText({cur:{bth:0,gym:0,read:0}}),/needs both habits \(no post today\)$/);
+  // No post item in the routine: Content is owed every day, as before.
+  const n=app({bth_schedule:[{id:'gym',label:'Gym',time:'17:00',days:[1]}],bth_schedule_mine:true},'2026-11-17T21:00:00-05:00');
+  assert.equal(n.isPostDay(D('2026-11-17')),true);assert.equal(n.fullBthDay(work,D('2026-11-17')),false);
+});
+
+test('V23 a task with a time reminds at that time, once; done or untimed tasks do not (heavy C3, nights C10)',()=>{
+  const at='2026-11-16T10:00:00-05:00',T=(id,start,extra)=>Object.assign({id,title:'Call '+id,status:'open',addedAt:at,fieldsAt:{},date:'2026-11-16',when:{start,end:''}},extra);
+  const c=app({...hub([T('editor','2026-11-16T15:00:00-05:00'),T('bank','2026-11-16T15:00:00-05:00',{status:'done'}),T('ref','',{}),T('late','2026-11-16T14:00:00-05:00')]),bth_schedule:[{id:'read',label:'Reading',time:'21:00'}],bth_schedule_mine:true},'2026-11-16T14:59:00-05:00');
+  c.notify=()=>false;c.lastToast='';c.reminderTick();assert.equal(c.lastToast,'','nothing before the time; 14:00 is over 15 minutes past');
+  c.clock('2026-11-16T15:03:00-05:00');c.reminderTick();assert.equal(c.lastToast,'Call editor — starts now.');
+  c.lastToast='';c.reminderTick();assert.equal(c.lastToast,'','once per open app');
+  // With notifications on it fires once and is remembered.
+  const n=app(hub([T('film','2026-11-16T15:00:00-05:00')]),'2026-11-16T15:01:00-05:00');let sent=[];n.notify=(a,b,k)=>{sent.push(b);return true;};
+  n.reminderTick();n.reminderTick();assert.deepEqual(sent,['Call film — starts now.']);
+});
+
+test('V24 days the app asked about stay in the question for 7 days from the ask, whatever he logs in between (nights C1, C2)',()=>{
+  // C1: 12 days sick. He logs one of them through LOG THEM; the older five stay on the card.
+  let c=afterGap('2026-11-25'),h=text(c.welcomeBackHtml());assert.match(h,/\(12 days\)/);
+  c.setLog('2026-11-18',{sleep:'7'});h=text(c.welcomeBackHtml());
+  assert.match(h,/Friday, Nov 13 – Tuesday, Nov 17, Thursday, Nov 19 – Tuesday, Nov 24 \(11 days\)\. Were they days off\?.*Only the last 7 days can still be logged\./);
+  assert.equal(c.dayState('2026-11-14'),'pending');
+  assert.equal(c.gapOff(),11);for(const k of ['2026-11-13','2026-11-17','2026-11-24'])assert.equal(c.getLog(k).off,true,k);assert.equal(c.welcomeBackHtml(),'');
+  // C2: a 7-day gap he does not answer. He logs today and the day closes; next day the question is still there, all 7 days.
+  c=afterGap('2026-11-20');assert.match(text(c.welcomeBackHtml()),/\(7 days\)/);c.setLog('2026-11-20',{...FULL,reading:true});
+  c.clock('2026-11-21T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),['2026-11-13','2026-11-14','2026-11-15','2026-11-16','2026-11-17','2026-11-18','2026-11-19']);
+  assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/held while 7 days are not answered$/);
+  assert.match(text(c.todayHoldHtml()),/Nov 13 – .*Nov 19 are not answered/);
+  // MISSED answers it for good.
+  assert.equal(c.holdMissed(),true);assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'missed');
+  // Left alone, the ask runs out 7 days after it was made (asked Nov 20, missed from Nov 27).
+  c=afterGap('2026-11-20');c.welcomeBackHtml();c.setLog('2026-11-20',{...FULL,reading:true});
+  for(const d of ['21','22','23','24','25','26']){c.clock('2026-11-'+d+'T21:00:00-05:00');c.autoRollover();c.setLog('2026-11-'+d,{...FULL,reading:true});}
+  c.activeLogKey=c.OPERATOR_STATE.activeDayId;assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'still held on Nov 26');
+  c.clock('2026-11-27T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'missed');
 });

@@ -240,7 +240,7 @@ test('C12 year trials: late work sinks to OLD, a drag holds 14 days, a pin made 
   c.setNow('2026-11-18T10:00:00-05:00');
   const v=c.rankView(c.now());assert.ok(v.shown.some(t=>t.id==='added-today'),'a task added today is on screen even below the top 7');
   assert.ok(v.shown.some(t=>t.id==='slip'),'a task 3 days late is on screen behind eight money rows');
-  assert.equal(v.shown.length,9);assert.deepEqual(plain(v.old.map(t=>t.id)),['late']);assert.ok(!v.shown.some(t=>t.id==='late'),'OLD is hidden until opened');
+  assert.equal(v.shown.length,11,'round 5 (breaks C1): the pin, all eight money rows, the task added today and the late one');assert.deepEqual(plain(v.old.map(t=>t.id)),['late']);assert.ok(!v.shown.some(t=>t.id==='late'),'OLD is hidden until opened');
   let h=c.rankListHtml();assert.match(h,/RUNNING LIST · 14/,'the title counts the rows the list can show; OLD carries its own count');assert.match(h,/OLD · 1/);assert.match(h,/SHOW ALL 14/);
   assert.match(c.rankTagsHtml(get('slip')),/LATE/);assert.doesNotMatch(c.rankTagsHtml(get('fresh-a')),/LATE/);
   assert.doesNotMatch(c.rankTagsHtml(get('stale-pin')),/PINNED/,'a lapsed drag is not called pinned');
