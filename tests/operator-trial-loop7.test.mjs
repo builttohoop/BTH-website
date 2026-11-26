@@ -587,3 +587,20 @@ test('V33 launch day: months-old money from last fall waits as STILL OWED?; the 
   assert.ok(order.slice(4).every(id=>id.startsWith('old-')),'last fall\'s money waits behind them');
   assert.match(c.rankTagsHtml(c.hubFind('old-0')),/STILL OWED\?/);
 });
+
+test('V34 catch-up says it is not today, steps to the next missed day, and BACK TO TODAY puts the log on today (change round 7 C2)',()=>{
+  const c=afterGap('2026-11-16');const open=c.OPERATOR_STATE.activeDayId;
+  assert.equal(c.catchUpDay('2026-11-13'),true);
+  let h=c.originalToday();
+  assert.match(h,/id="late-banner"/);assert.match(text(h),/Logging to .*Nov 13.*, not today/);
+  assert.match(h,/id="late-next"[^>]*onclick="catchUpDay\('2026-11-14'\)"/,'NEXT opens the next missed day');
+  assert.match(h,/id="late-back"[^>]*>BACK TO TODAY</);
+  c.db('sleep','9');c.flushFieldSaves();
+  assert.match(c.lastToast,/Saved to .*Nov 13.*, not today/,'the first save on a past day says where it went');
+  assert.equal(c.getLog('2026-11-13').sleep,'9');
+  assert.equal(c.catchUpDay('2026-11-14'),true);assert.match(c.originalToday(),/id="late-next"[^>]*catchUpDay\('2026-11-15'\)/);
+  assert.equal(c.catchUpDay('2026-11-15'),true);assert.doesNotMatch(c.originalToday(),/id="late-next"/,'the last missed day has no NEXT');
+  c.returnToToday();c.lastToast='';c.db('sleep','8');c.flushFieldSaves();
+  assert.equal(c.getLog(open).sleep,'8','back on today the sleep saves to today');
+  assert.doesNotMatch(c.lastToast||'',/not today/);
+});
