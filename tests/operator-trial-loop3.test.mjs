@@ -31,7 +31,7 @@ test('L3-O1 ADD ITEM focuses its stored row index, even when time sorting puts i
 
 test('L3-O2 audit: editor offers weekdays only, with no single-date / one-off option (SKIPPED fix)',()=>{
   const c=app();c.schedEditing=true;const h=c.renderScheduleHtml();
-  assert.match(h,/no days picked = every day/);assert.doesNotMatch(h,/type="date"|one.off|single.date/i);
+  assert.match(h,/all seven lit = every day/);assert.doesNotMatch(h,/type="date"|one.off|single.date/i);
   const item={id:'dentist',label:'Dentist (one-off)',time:'10:00',days:[2]};
   assert.equal(c.schedOnDay(item,2),true,'a label does not change recurrence');
 });

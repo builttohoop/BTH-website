@@ -145,8 +145,9 @@ test('U5 a full block asks, with the next free slot as the answer; accepting pla
   assert.equal(c.hub().find(x=>x.id===t.id).when.start,sug.start);assert.doesNotMatch(c.cockpit(),/role="dialog"/);
   c.srv.routes['POST /place']=(b)=>[200,{ok:false,id:b.id,reason:'no_block',date:'2026-11-29',suggestion:null}];
   await c.placeTask(t.id,{date:'2026-11-29'});
-  h=c.cockpit();assert.match(h,/No BTH block that day/);assert.match(h,/No free BTH block in the next 14 days\. It's on your list\./);
-  c.placeSheetClose();assert.doesNotMatch(c.cockpit(),/role="dialog"/);assert.ok(c.hub().find(x=>x.id===t.id),'the task stays');
+  // Round 4: with no block to suggest there is nothing to choose, so it is one line, not a one-button sheet.
+  assert.doesNotMatch(c.cockpit(),/role="dialog"/);assert.equal(c.lastToast,"No free BTH block in the next 14 days. It's on your list.");
+  assert.ok(c.hub().find(x=>x.id===t.id),'the task stays');
 });
 
 test('U6 offline adds wait in the outbox and go out exactly once on the next sync',async()=>{
@@ -200,7 +201,7 @@ test('U8 ranking: the list is ranked, MOVE TO TOP pins it and tells the server; 
     {id:'hub-logo',title:'Logo <x>',importance:'low',when:{start:'',end:''},steps:[],links:[],status:'open',addedAt:'2026-11-22T12:00:00.000Z'}]}});
   c.srv.routes['POST /rank']=(b)=>[200,{ok:true,task:{...c.hub().find(x=>x.id===b.id),rankOverride:b.rankOverride,fieldsAt:{rank:'2026-11-23T15:00:05.000Z'}}}];
   let h=c.rankListHtml();assert.ok(h.indexOf('Call the lead')<h.indexOf('Film')&&h.indexOf('Film')<h.indexOf('Logo &lt;x&gt;'),'money, then normal, then low');
-  assert.match(h,/Ranked: money first, then due day, then age\. A drag on ≡ holds 14 days\. A task over a week past its day drops to OLD\. Money work and tasks with no day never do\./);
+  assert.match(h,/Ranked: money first, then due day, then age\. Money due over 2 weeks out waits with the rest\. A drag on ≡ holds 14 days\. Over a week past its day, a task drops to OLD; money and no-day tasks never do\./);
   assert.match(h,/aria-label="Reorder Logo &lt;x&gt;\. Arrow keys move it"/);
   assert.ok(c.rankMove('hub-logo',0));await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
   assert.equal(c.posts('/rank').length,1);assert.equal(typeof c.posts('/rank')[0].body.rankOverride,'number');
