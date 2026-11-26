@@ -604,3 +604,20 @@ test('V34 catch-up says it is not today, steps to the next missed day, and BACK 
   assert.equal(c.getLog(open).sleep,'8','back on today the sleep saves to today');
   assert.doesNotMatch(c.lastToast||'',/not today/);
 });
+
+test('V35 the weekly grade counts a missed day as 0 and says so; a day not answered yet is left out (nights round 7 C1)',()=>{
+  const c=afterGap('2026-11-16');
+  const per=['09','10','11','12'].map(d=>c.scoreDay(c.getLog('2026-11-'+d),'2026-11-'+d));
+  const sum=per.reduce((a,b)=>a+b,0);
+  assert.equal(c.reviewShift(-1),true);
+  let w=text(c.renderWeekReview());
+  assert.match(w,new RegExp(Math.round(sum/4)+'/100 AVG · 4 days logged · 3 not answered yet'),'held days are not graded yet');
+  c.dismissGap('2026-11-15');
+  w=text(c.renderWeekReview());
+  assert.match(w,new RegExp(Math.round(sum/7)+'/100 AVG · 4 days logged · 3 missed'),'missed days pull the grade down');
+  assert.doesNotMatch(w,/not answered yet/);
+  assert.match(w,/Missed days score 0\. Avg points per logged day:/,'the points line says it is per logged day, so it does not read against the grade');
+  // Days off are not graded at all.
+  const d=afterGap('2026-11-16');d.gapOff();assert.equal(d.reviewShift(-1),true);
+  const w2=text(d.renderWeekReview());assert.match(w2,new RegExp(Math.round(sum/4)+'/100 AVG · 4 days logged'));assert.doesNotMatch(w2,/missed|not answered/);
+});
