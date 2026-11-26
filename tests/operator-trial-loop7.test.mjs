@@ -186,7 +186,7 @@ test('V9 "ask me first, then count": an unanswered gap holds the streak and does
   assert.deepEqual([...c.awayGap()],['2026-11-13','2026-11-14','2026-11-15']);
   assert.deepEqual(Object.keys(plain(c.gapPending())),['2026-11-13','2026-11-14','2026-11-15']);
   let s=c.updateBests();assert.equal(s.cur.bth,4,'the BTH streak is held');assert.equal(s.cur.read,4);assert.equal(s.cur.gym,2,'Mon and Wed, held too');
-  assert.match(c.todayStreakText(s),/^Streaks · BTH 4 · Gym 2 · Read 4 · held while 3 days are not answered$/);
+  assert.match(c.todayStreakText(s),/^Streaks · BTH 4 · Gym 2 · Read 4 · held while 3 days are not answered \(BTH 0 · Gym 0 · Read 0 if they count as missed\)$/);
   assert.equal(c.dayState('2026-11-14'),'pending');
   assert.equal(c.reviewShift(-1),true);let w=text(c.renderWeekReview());
   assert.match(w,/Not answered yet/);assert.doesNotMatch(w,/Missed/);assert.match(w,/THAT WEEK — BTH PIPELINE/);assert.match(w,/STREAKS · AS OF TODAY/);
@@ -202,13 +202,13 @@ test('V9 "ask me first, then count": an unanswered gap holds the streak and does
   // (held) and the line under the streaks still asks.
   c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});assert.equal(Object.keys(plain(c.gapPending())).length,3);
   assert.equal(c.updateBests().cur.bth,4);assert.equal(c.dayState('2026-11-14'),'pending');assert.equal(c.welcomeBackHtml(),'');
-  assert.match(text(c.todayHoldHtml()),/Nov 13.*Nov 15.*are not answered\. Days left unanswered count as missed after you open the app on 7 more days..*LOG .* FIRST DAYS OFF MISSED/);
+  assert.match(text(c.todayHoldHtml()),/Nov 13.*Nov 15.*are not answered\. Left unanswered, they count as missed after you open the app on 7 more days\..*LOG .* FIRST DAYS OFF MISSED/);
   // A week or more away is still asked about after he logs today, so it is still held.
   c=afterGap('2026-11-21');c.setLog('2026-11-21',{sleep:'7'});
   assert.equal(c.awayGap().length,8);assert.equal(Object.keys(plain(c.gapPending())).length,8);assert.equal(c.updateBests().cur.read,4);
-  assert.match(c.todayStreakText(c.updateBests()),/held while 8 days are not answered$/);
+  assert.match(c.todayStreakText(c.updateBests()),/held while 8 days are not answered \(BTH 0 · Gym 0 · Read 0 if they count as missed\)$/);
   // One day: singular.
-  c=afterGap('2026-11-14');assert.match(c.todayStreakText(c.updateBests()),/held while 1 day is not answered$/);
+  c=afterGap('2026-11-14');assert.match(c.todayStreakText(c.updateBests()),/held while 1 day is not answered \(BTH 0 · Gym 0 · Read 0 if they count as missed\)$/);
 });
 
 test('V10 the gap card says where LOG THEM starts and what is too old; the quiet line can log too',()=>{
@@ -447,7 +447,7 @@ test('V24 days the app asked about stay in the question for 7 days from the ask,
   c=afterGap('2026-11-20');assert.match(text(c.welcomeBackHtml()),/\(7 days\)/);c.setLog('2026-11-20',{...FULL,reading:true});
   c.clock('2026-11-21T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),['2026-11-13','2026-11-14','2026-11-15','2026-11-16','2026-11-17','2026-11-18','2026-11-19']);
-  assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/held while 7 days are not answered$/);
+  assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/held while 7 days are not answered \(BTH 1 · Gym 1 · Read 1 if they count as missed\)$/);
   // heavy round 7 C5: the line starts where the button starts; the day too old to log is a count.
   assert.match(text(c.todayHoldHtml()),/^Saturday, Nov 14 – Thursday, Nov 19 and 1 earlier day are not answered\..*LOG SAT FIRST/);
   // MISSED answers it for good.
@@ -478,8 +478,9 @@ test('V25 round-5 minors: money words, trailing due, empty workouts, hours note,
   assert.match(text(r.renderWeekReview()),/No grade for this week\s*(Only 1 day logged\. A grade needs 2\.|No days logged\.)/);
   // The same open task on the same day is not added twice; a different day is fine.
   c.el('qa-input').value='call the editor';assert.ok(c.quickAdd());c.el('qa-input').value='Call the  editor';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Already on your list');
-  c.el('qa-input').value='Fri: call the editor';assert.ok(c.quickAdd());
-  assert.equal(plain(c.hubLoad().tasks).filter(t=>/call the editor/i.test(t.title)).length,2);
+  // Round 8 (breaks C1): the same task with a day typed sets that day on the one already listed, no twin.
+  c.el('qa-input').value='Fri: call the editor';assert.ok(c.quickAdd());assert.match(c.lastToast,/^Already on your list · now set for Fri/);
+  const ed=plain(c.hubLoad().tasks).filter(t=>/call the editor/i.test(t.title));assert.equal(ed.length,1);assert.equal(ed[0].date,c.qaDate(c.parseQuickAdd('Fri: x')));
 });
 
 test('V26 round-6 quick C1: the NOT LOGGED card sits under the running list, so late money stays on the first screen',()=>{
@@ -702,7 +703,7 @@ test('V37 a part-time pattern: normal gaps are not asked about and do not break 
   // A gap longer than his normal one is asked about, and holds the streak until he answers.
   for(const k of ['2026-11-16','2026-11-18','2026-11-20'])c.setLog(c.ensureOperatorDay(k).id,{});
   const p=Object.keys(plain(c.gapPending())).sort();assert.equal(p[0],'2026-11-14');assert.equal(p[p.length-1],'2026-11-22');
-  assert.match(c.todayStreakText(c.updateBests()),/held while 9 days are not answered$/);
+  assert.match(c.todayStreakText(c.updateBests()),/held while 9 days are not answered \(BTH 0 · Read 0 if they count as missed\)$/);
   // A daily logger who skips one day (two rare skips before it) is asked, as before.
   const e=app(undefined,'2026-11-23T21:00:00-05:00');const g=new e.Date('2026-10-05T12:00:00');
   while(e.dateKey(g)<'2026-11-23'){const k=e.dateKey(g),day=e.ensureOperatorDay(k);day.submitted=true;e.setLog(day.id,['2026-10-20','2026-11-04','2026-11-19'].includes(k)?{}:{reading:true});g.setDate(g.getDate()+1);}
