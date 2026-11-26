@@ -98,7 +98,7 @@ test('V41 a held streak shows what it drops to if the days count as missed, and 
   const sb=c.updateBests();
   assert.equal(sb.held,true);assert.ok(sb.cur.read>sb.firm.read,JSON.stringify(plain(sb)));
   assert.equal(sb.best.read,sb.firm.read,'best never takes the held '+sb.cur.read);
-  assert.match(c.todayStreakText(sb),new RegExp('held while 3 days are not answered \\(BTH '+sb.firm.bth+' · Read '+sb.firm.read+' if they count as missed\\)$'));
+  assert.match(c.todayStreakText(sb),new RegExp('held while 3 days are not answered \\(BTH '+sb.firm.bth+' · Read '+sb.firm.read+' if they count as missed\\) · answer by Wednesday, Dec 2 at the latest to keep them$'));
   c.holdOff();const sb2=c.updateBests();assert.equal(sb2.held,false);assert.equal(sb2.best.read,sb2.cur.read,'answered as days off: now it is a real streak');
 });
 

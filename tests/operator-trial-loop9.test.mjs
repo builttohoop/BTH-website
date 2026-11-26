@@ -285,3 +285,55 @@ test('V67 a past day keeps the morning it had after the day end moves',()=>{
   // Today still runs on the new day end: Sleep at 07:00 is the next morning.
   c.activeLogKey=c.OPERATOR_STATE.activeDayId;assert.match(text(c.renderScheduleHtml()),/Sleep · Tue morning/);
 });
+
+// heavy C1 (round 10): BACK TO THE RUNNING LIST read like "go back" and silently took Friday off the task.
+test('V68 clearing a task day says so, names the day, and closes the panel',()=>{
+  const c=app(hub([{id:'fri',title:'Review the challenge numbers',status:'open',date:'2026-11-20',addedAt:'2026-11-16T10:00:00-05:00',fieldsAt:{}}]));
+  const h=text(c.taskDetailHtml(c.hubFind('fri'),'l'));
+  assert.match(h,/CLEAR THE DAY/);assert.doesNotMatch(h,/BACK TO THE RUNNING LIST/);
+  c.cockpitOpenTask='fri';c.ckUnplace('fri');
+  assert.equal(c.hubFind('fri').date,'');assert.equal(c.cockpitOpenTask,null,'the panel closes');
+  assert.match(c.lastToast,/Nov 20 cleared · it stays on your running list/);
+});
+
+// nights C1 (round 10): typing 1000A into the day-end box saved 01:00 on the first digit.
+test('V69 the day end saves when he leaves the box, not on the first digit',()=>{
+  const c=app({bth_schedule:[{id:'wake',label:'Wake up',time:'14:30'}]});c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  const h=c.renderScheduleHtml(),box=(h.match(/My day ends at <input[^>]*>/)||[''])[0];
+  assert.match(box,/onblur="setOpCutoff\(this\.value\)"/);assert.doesNotMatch(box,/onchange=/);assert.match(box,/onkeydown=/);
+  // Leaving the box with the same time changes nothing.
+  const before=c.localStorage.getItem('bth_sched_hist');c.setOpCutoff(c.cutoffTime());assert.equal(c.localStorage.getItem('bth_sched_hist'),before);
+});
+
+// nights C2 + C3 (round 10): a streak "held" dropped with no tap, the banner and card counted different days,
+// and YES, DAYS OFF marked older days (launch nights he worked) off along with the time away.
+test('V70 the hold line gives its deadline and the banner counts what the card lists',()=>{
+  const c=afterGap('2026-11-25');
+  assert.doesNotMatch(c.todayStreakText(c.updateBests()),/answer by/,'all held days are the time away: no deadline');
+  c.welcomeBackHtml();c.setLog('2026-11-18',{sleep:'7'});
+  assert.match(c.todayStreakText(c.updateBests()),/ · answer by Friday, Nov 27 at the latest to keep them$/);
+  assert.match(text(c.welcomeBackHtml()),/\(11 days\)/);assert.match(text(c.gapBannerHtml()),/^11 days not logged/);
+  // The day after the deadline, Nov 13 no longer holds the streak, as the line said.
+  c.clock('2026-11-28T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.ok(!c.streakHold()['2026-11-13']);
+});
+test('V71 YES, DAYS OFF says how many days it covers and ONLY THE DAYS AWAY leaves the older ones asked',()=>{
+  const c=afterGap('2026-11-25');c.welcomeBackHtml();c.setLog('2026-11-18',{sleep:'7'});
+  const h=text(c.welcomeBackHtml());
+  assert.match(h,/Friday, Nov 13 – Tuesday, Nov 17 were before this time away\./);
+  assert.match(h,/YES, ALL 11 DAYS OFF/);assert.match(h,/ONLY THE 6 DAYS AWAY/);
+  assert.equal(c.gapOff(1),6);
+  assert.equal(c.getLog('2026-11-20').off,true);assert.ok(!c.getLog('2026-11-13').off,'the older days are not marked off');
+  assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'and they are still asked about');
+  // A single stretch keeps the plain button.
+  const d=afterGap('2026-11-16');assert.match(text(d.welcomeBackHtml()),/YES, DAYS OFF/);assert.doesNotMatch(text(d.welcomeBackHtml()),/ONLY THE/);
+});
+test('V72 THEY WERE DAYS OFF over more than 7 days asks once more before rewriting them',()=>{
+  const c=afterGap('2026-11-16');const L=span(c,'2026-10-01','2026-10-10');
+  c.save('bth_gap_lapsed',L);
+  assert.equal(c.lapseOff(),0,'first tap only asks');assert.ok(!c.getLog('2026-10-01').off);
+  assert.equal(c.lapseConfirm,true);
+  assert.equal(c.lapseOff(1),10);assert.equal(c.getLog('2026-10-01').off,true);assert.equal(c.lapseConfirm,false);
+  // Up to 7 days stays one tap.
+  const d=afterGap('2026-11-16');d.save('bth_gap_lapsed',span(d,'2026-10-01','2026-10-03'));assert.equal(d.lapseOff(),3);
+});
