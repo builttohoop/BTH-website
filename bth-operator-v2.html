@@ -1003,7 +1003,10 @@ function hubMerge(data){
     if(JSON.stringify(prev)!==JSON.stringify(t))changed=true;keep[old]=t;
   });
   s.tasks=keep;if(changed)save(HUB_KEY,s);
-  return {changed:changed,up:keep.filter(function(t){return !seen[t.id]||newer[t.id];})};
+  // The Worker sends every open task and the newest finished ones. A finished task older than the keep
+  // window that it no longer lists is not sent back up on every sync (heavy round 7 C2).
+  var old=Date.now()-HUB_DONE_KEEP_DAYS*86400000;
+  return {changed:changed,up:keep.filter(function(t){if(newer[t.id])return true;if(seen[t.id])return false;var ms=Date.parse(t.doneAt||'');return !(t.status==='done'&&!isNaN(ms)&&ms<old);})};
 }
 // ---- Cockpit pure layer (no DOM). The Worker mirrors rankKey / placeInBlock / planPlacement / calKind.
 // Ranking: money work first, then the due day, then age. Lower key = higher on the list. Ty's drag
@@ -1274,7 +1277,7 @@ function hubSaveSync(){
 }
 function hubForgetSync(){try{localStorage.removeItem(HUB_SYNC_KEY);}catch(e){}hubSyncState='';hubForm=null;hubDraft={};renderToday();toast('Sync off on this device');}
 function hubSyncLine(){
-  var on=!!hubSyncKey(),label=!on?'Sync off':hubSyncState==='bad-key'?'Sync key not accepted':hubSyncState==='full'?'Task hub is full. Clear finished tasks or remove old ones to make room':hubSyncState==='error'?'Sync failed, will retry':hubSyncState==='ok'?(outboxLoad().items.length?outboxLoad().items.length+' waiting to sync':'Synced'):'Syncing';
+  var on=!!hubSyncKey(),label=!on?'Sync off':hubSyncState==='bad-key'?'Sync key not accepted':hubSyncState==='full'?'Task hub is full: 500 open tasks. Finish or remove some to make room':hubSyncState==='error'?'Sync failed, will retry':hubSyncState==='ok'?(outboxLoad().items.length?outboxLoad().items.length+' waiting to sync':'Synced'):'Syncing';
   return '<div class="input-sub" style="margin-top:8px;">'+label+' ·<button class="ck-inline" onclick="hubOpenForm(\'sync\')">'+(on?'sync settings':'turn on sync')+'</button></div>';
 }
 // ---- Cockpit UI. Today opens on Ty's BTH day: the timeline (Day / Week), one add box (typed or spoken),
@@ -1358,14 +1361,14 @@ function outboxFlush(){
   function next(){
     var it=outboxLoad().items[0];if(!it)return Promise.resolve(sent);
     // A task added offline goes up whole on the first try, built from the phone's copy as it is now.
-    var send=it.body;if(it.op==='place'&&it.body&&(it.body.upsert||it.body.autoDay)){send=Object.assign({},it.body);delete send.autoDay;if(send.upsert){delete send.upsert;var cur=hubFind(send.id);if(cur){delete send.id;send.task=cur;}}}
+    var send=it.body;if(it.op==='place'&&it.body&&(it.body.upsert||it.body.autoDay||it.body.typedDay)){send=Object.assign({},it.body);delete send.autoDay;delete send.typedDay;if(send.upsert){delete send.upsert;var cur=hubFind(send.id);if(cur){delete send.id;send.task=cur;}}}
     return hubApi('POST','/'+it.op,send).then(function(r){
       if(!r)return sent;
       var d=r.data||{},id=outboxId(it.body);
       if(r.status>=500&&!(r.status===503&&it.op==='place'))return sent;
       if(r.status===404&&it.op==='place'&&!it.body.task){var t=hubFind(id);if(t){var b=Object.assign({},it.body);delete b.id;b.task=t;outboxSwap(it.qid,b);return next();}}
       else if(r.status===404){if(hubFind(id))hubPush([id]);}
-      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='place'&&d.ok===false&&d.reason){if(it.body.autoDay)placeUndate(id);placeNoRoom(id,d,it.body,true);}}
+      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='place'&&d.ok===false&&d.reason){if(it.body.autoDay)placeUndate(id);placeNoRoom(id,d,it.body,true,it.body.typedDay);}}
       else if(it.op==='place'&&it.body.autoDay)placeUndate(id);
       outboxDrop(it.qid);sent++;return next();
     });
@@ -1385,11 +1388,13 @@ function placeUndate(id){
 // Round 4: the sheet is for a real choice. A task typed with a time keeps that time (three year-trial
 // users got a gold button that would have moved it), and with no block to suggest there is nothing to
 // pick: both get one line instead of a sheet.
-function placeNoRoom(id,d,req,quiet){
+// A day Ty typed ("pay the editor Fri") is his, even when it is today: KEEP keeps it, so it can go LATE
+// (heavy round 7 C1). Only a day the app filled in, or the picker's default, comes back off.
+function placeNoRoom(id,d,req,quiet,typed){
   var sg=d.suggestion||null,t=hubFind(id);req=req||{};
   if(req.time){toast((t&&t.when&&t.when.start?'Kept at '+dayLabel(whenDay(t))+' '+timeLabelIso(t.when.start):'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':'No BTH block covers that time.'),3600);return;}
   if(!(sg&&sg.start)){toast('No free BTH block in the next 14 days. It\'s on your list.',3600);return;}
-  var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||''};
+  var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||'',typed:!!typed};
   if(quiet)cockpitSheet=c;else ckShowSheet(c);
 }
 function placeTask(id,req,opts){
@@ -1397,15 +1402,15 @@ function placeTask(id,req,opts){
   if(!hubSyncKey()){if(opts.autoDay)placeUndate(id);toast('Saved on this phone. Turn on sync to put it on your calendar',3200);return Promise.resolve(false);}
   var body=Object.assign({},req);if(opts.upsert)body.task=t;else body.id=id;
   return hubApi('POST','/place',body).then(function(r){
-    if(!r){if(hubSyncState==='bad-key'){if(opts.autoDay)placeUndate(id);toast('Sync key not accepted. The task is on your list.',3200);return false;}outboxAdd('place',Object.assign({id:id},req,opts.upsert?{upsert:true}:{},opts.autoDay?{autoDay:true}:{}));renderToday();toast('Saved. It goes in your block when you\'re back online',3200);return false;}
+    if(!r){if(hubSyncState==='bad-key'){if(opts.autoDay)placeUndate(id);toast('Sync key not accepted. The task is on your list.',3200);return false;}outboxAdd('place',Object.assign({id:id},req,opts.upsert?{upsert:true}:{},opts.autoDay?{autoDay:true}:{},opts.typedDay?{typedDay:true}:{}));renderToday();toast('Saved. It goes in your block when you\'re back online',3200);return false;}
     var d=r.data||{};
     if(r.status===404&&!opts.upsert)return placeTask(id,req,Object.assign({},opts,{upsert:true}));
     if(r.status===200&&d.ok){hubAdopt(d.task);renderToday();var st=d.task&&d.task.when&&d.task.when.start;toast('In '+(d.block&&d.block.title||'your BTH block')+(st?' · '+dayLabel(whenDay(d.task))+' '+timeLabelIso(st):''),3200);return true;}
     if(opts.autoDay)placeUndate(id);
-    if(r.status===200&&d.ok===false&&d.reason){placeNoRoom(id,d,req);return false;}
+    if(r.status===200&&d.ok===false&&d.reason){placeNoRoom(id,d,req,false,opts.typedDay);return false;}
     if(r.status===503){toast('Calendar link is not set up yet. The task is on your list.',3200);return false;}
     if(r.status===502){toast('Calendar is not answering. The task is on your list.',3200);return false;}
-    if(r.status===409&&d.error==='hub_full'){hubSyncState='full';renderToday();toast('Task hub is full ('+(d.max||500)+' tasks). Clear finished tasks or remove old ones to make room. This task is saved on this phone only.',5200);return false;}
+    if(r.status===409&&d.error==='hub_full'){hubSyncState='full';renderToday();toast('Task hub is full ('+(d.max||500)+' open tasks). Finish or remove some to make room. This task is saved on this phone only.',5200);return false;}
     toast('Could not place it. The task is on your list.',3200);return false;
   });
 }
@@ -1470,7 +1475,7 @@ function quickAdd(){
   t.fieldsAt.place=new Date().toISOString();
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
   if(ckPersonal(t)){toast('On '+dayLabel(date)+(p.time?' '+timeLabelIso(t.when.start):'')+'. Personal, so it stays out of your BTH blocks',3200);return t;}
-  placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time});
+  placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date});
   return t;
 }
 function qaMicState(on){var b=document.getElementById('qa-mic');if(b&&b.setAttribute){b.setAttribute('aria-pressed',String(!!on));if(b.classList)b.classList.toggle('on',!!on);}}
@@ -1597,15 +1602,15 @@ function placeSheetHtml(){
   var h='<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+head+'</div><div class="input-sub">'+esc(t.title)+(c.date?' · '+esc(dayLabel(c.date)):'')+'</div>';
   if(sg&&sg.start)h+='<button class="btn-primary" onclick="placeSheetAccept()">PUT IT IN '+esc(String(sg.blockTitle||'BTH block').toUpperCase())+' · '+esc(dayLabel(sg.date||c.date))+' '+esc(timeLabelIso(sg.start))+'</button>';
   else h+='<div class="input-sub ck-why">No free BTH block in the next 14 days. It\'s on your list.</div>';
-  var keepFor=t.date&&t.date>ckToday()&&!(t.when&&t.when.start);
-  return h+'<button class="btn-secondary" onclick="placeSheetClose()">'+(keepFor?'KEEP FOR '+esc(dayLabel(t.date).toUpperCase()):'KEEP ON THE LIST')+'</button></div>';
+  var keepFor=t.date&&(t.date>ckToday()||c.typed&&t.date===ckToday())&&!(t.when&&t.when.start);
+  return h+'<button class="btn-secondary" onclick="placeSheetClose()">'+(keepFor?'KEEP FOR '+(t.date===ckToday()?'TODAY':esc(dayLabel(t.date).toUpperCase())):'KEEP ON THE LIST')+'</button></div>';
 }
 function placeSheetAccept(){
   var c=cockpitSheet;if(!c||!c.suggestion)return null;cockpitSheet=null;var sg=c.suggestion,t=hubFind(c.id);if(!t){renderToday();return null;}
   var at=new Date().toISOString();hubEdit(c.id,function(s,k){s.tasks[k].date=sg.date;s.tasks[k].needsPlace=false;s.tasks[k].fieldsAt.place=at;});
   return placeTask(c.id,{date:sg.date,slot:{blockId:sg.blockId,start:sg.start},estimateMin:t.estimateMin||30});
 }
-function placeSheetClose(){var c=cockpitSheet,t=c&&hubFind(c.id);cockpitSheet=null;if(t&&t.date&&t.date<=ckToday())placeUndate(t.id);renderToday();}
+function placeSheetClose(){var c=cockpitSheet,t=c&&hubFind(c.id);cockpitSheet=null;if(t&&t.date&&t.date<=ckToday()&&!(c.typed&&t.date===ckToday()))placeUndate(t.id);renderToday();}
 // Ranking: Ty's drag (or MOVE TO TOP, or the arrow keys on the handle) stores rankOverride.
 function rankSend(id,body){
   if(!hubSyncKey())return Promise.resolve(false);

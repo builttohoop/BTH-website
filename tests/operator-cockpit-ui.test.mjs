@@ -141,7 +141,7 @@ test('U5 a full block asks, with the next free slot as the answer; accepting pla
     :[200,{ok:false,id:b.task?.id||b.id,reason:'block_full',date:'2026-11-23',at:null,suggestion:sug}];
   c.el('qa-input').value='today BTH block film the drill';const t=c.quickAdd();
   await c.posts('/place').length;await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
-  let h=c.cockpit();assert.match(h,/role="dialog"/);assert.match(h,/Not enough room in that block/);assert.match(h,/PUT IT IN BTH BLOCK · Tue, Nov 24 9:30 AM/);assert.match(h,/KEEP ON THE LIST/);
+  let h=c.cockpit();assert.match(h,/role="dialog"/);assert.match(h,/Not enough room in that block/);assert.match(h,/PUT IT IN BTH BLOCK · Tue, Nov 24 9:30 AM/);assert.match(h,/KEEP FOR TODAY/,'he typed today, so keep keeps today (heavy round 7 C1)');
   await c.placeSheetAccept();
   const last=c.posts('/place').at(-1).body;assert.deepEqual(plain(last.slot),{blockId:'blk-tue',start:sug.start});assert.equal(last.id,t.id);
   assert.equal(c.hub().find(x=>x.id===t.id).when.start,sug.start);assert.doesNotMatch(c.cockpit(),/role="dialog"/);
@@ -342,9 +342,9 @@ test('U16 a full task hub says so in plain words, on the toast and the sync line
   c.srv.routes['POST /place']=()=>[409,{error:'hub_full',max:500}];
   c.el('qa-input').value='Tue: film the drill';const t=c.quickAdd();
   await tick();await tick();
-  assert.equal(c.lastToast,'Task hub is full (500 tasks). Clear finished tasks or remove old ones to make room. This task is saved on this phone only.');
+  assert.equal(c.lastToast,'Task hub is full (500 open tasks). Finish or remove some to make room. This task is saved on this phone only.');
   assert.equal(c.hubSyncState,'full');
-  assert.match(c.hubSyncLine(),/Task hub is full\. Clear finished tasks or remove old ones to make room/);
+  assert.match(c.hubSyncLine(),/Task hub is full: 500 open tasks\. Finish or remove some to make room/);
   assert.ok(c.hub().find(x=>x.id===t.id),'the task is not lost');
 });
 
@@ -403,4 +403,32 @@ test('U20 round-6 nights C1: PLACE on today then KEEP ON THE LIST leaves no day;
   c.el('ck-pd-list-'+t.id).value='2026-12-01';c.ckPlace('list',t.id);await tick();
   assert.match(c.cockpit(),/KEEP FOR TUE, DEC 1/i);
   c.placeSheetClose();await tick();assert.equal(mine().date,'2026-12-01','a later day Ty picked stays');
+});
+
+test('U21 heavy round 7 C1: a day Ty typed stays when he taps KEEP, even when it is today',async()=>{
+  const c=app(migrated,'2026-11-27T21:00:00-05:00');
+  const sug={blockId:'blk-thu',blockTitle:'BTH deep work',date:'2026-12-03',start:'2026-12-03T20:00:00-05:00',end:'2026-12-03T20:30:00-05:00'};
+  c.srv.routes['POST /place']=(b,srv)=>{const t={...(b.task||srv.tasks.get(b.id))};t.date=b.date||t.date;srv.tasks.set(t.id,t);return [200,{ok:false,id:t.id,reason:'no_room',date:b.date,suggestion:sug}];};
+  const tick=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));};
+  c.el('qa-input').value='pay the editor invoice Fri';const t=c.quickAdd();await tick();
+  const mine=()=>c.hub().find(x=>x.id===t.id);
+  assert.equal(mine().date,'2026-11-27','typed Fri on Friday = today');
+  assert.match(c.cockpit(),/KEEP FOR TODAY/);assert.doesNotMatch(c.cockpit(),/KEEP ON THE LIST/);
+  c.placeSheetClose();await tick();
+  assert.equal(mine().date,'2026-11-27','the typed day is kept');
+  assert.equal(c.srv.tasks.get(t.id).date,'2026-11-27','the Worker copy keeps it too');
+  await c.hubSync();await tick();assert.equal(mine().date,'2026-11-27');
+  // A no-day add on the same evening still comes back off (round 6 nights C1).
+  c.el('qa-input').value='think about merch';const u=c.quickAdd();await tick();
+  assert.match(c.cockpit(),/KEEP ON THE LIST/);c.placeSheetClose();await tick();
+  assert.equal(c.hub().find(x=>x.id===u.id).date,'');
+});
+
+test('U22 heavy round 7 C2: an old finished task the Worker no longer lists is not sent back up; a new one is',()=>{
+  const c=app(migrated,'2026-11-27T21:00:00-05:00');
+  const mk=(id,status,doneAt)=>Object.assign(c.hubClean({id,title:'Task '+id,date:'2026-08-01'}),{status,doneAt});
+  c.save('bth_hub_tasks_v1',{version:1,schema:2,tasks:[mk('hub-old-done','done','2026-07-01T12:00:00.000Z'),mk('hub-new-done','done','2026-11-26T12:00:00.000Z'),mk('hub-local-open','open','')]});
+  const up=c.hubMerge({tasks:[],removed:[]}).up.map(t=>t.id).sort();
+  assert.deepEqual(plain(up),['hub-local-open','hub-new-done']);
+  assert.equal(c.hub().length,3,'nothing is deleted on the phone');
 });
