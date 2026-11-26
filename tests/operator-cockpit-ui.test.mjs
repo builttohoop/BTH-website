@@ -139,7 +139,7 @@ test('U5 a full block asks, with the next free slot as the answer; accepting pla
     :[200,{ok:false,id:b.task?.id||b.id,reason:'block_full',date:'2026-11-23',at:null,suggestion:sug}];
   c.el('qa-input').value='today BTH block film the drill';const t=c.quickAdd();
   await c.posts('/place').length;await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
-  let h=c.cockpit();assert.match(h,/role="dialog"/);assert.match(h,/That block is full/);assert.match(h,/PUT IT IN BTH BLOCK · Tue, Nov 24 9:30 AM/);assert.match(h,/KEEP ON THE LIST/);
+  let h=c.cockpit();assert.match(h,/role="dialog"/);assert.match(h,/Not enough room in that block/);assert.match(h,/PUT IT IN BTH BLOCK · Tue, Nov 24 9:30 AM/);assert.match(h,/KEEP ON THE LIST/);
   await c.placeSheetAccept();
   const last=c.posts('/place').at(-1).body;assert.deepEqual(plain(last.slot),{blockId:'blk-tue',start:sug.start});assert.equal(last.id,t.id);
   assert.equal(c.hub().find(x=>x.id===t.id).when.start,sug.start);assert.doesNotMatch(c.cockpit(),/role="dialog"/);
@@ -188,7 +188,7 @@ test('U7 quick add with no day goes in today\'s next BTH block (Ty 2026-11-23); 
   // Today's block is full: the sheet offers the next free slot instead of dropping the task.
   c.srv.routes['POST /place']=(b)=>[200,{ok:false,reason:'block_full',date:b.date,suggestion:{blockId:'blk-tue',blockTitle:'BTH deep work',date:'2026-11-24',start:'2026-11-24T13:00:00-05:00',end:'2026-11-24T13:30:00-05:00'}}];
   c.el('qa-input').value='email the leads';c.quickAdd();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
-  assert.match(c.placeSheetHtml(),/That block is full/);assert.match(c.placeSheetHtml(),/PUT IT IN BTH DEEP WORK/);
+  assert.match(c.placeSheetHtml(),/Not enough room in that block/);assert.match(c.placeSheetHtml(),/PUT IT IN BTH DEEP WORK/);
   const off=app(migrated,undefined,{sync:false});off.el('qa-input').value='fri post the clip';off.quickAdd();
   assert.equal(off.lastToast,'Saved on this phone. Turn on sync to put it on your calendar');assert.equal(off.hub().length,1);
   assert.match(off.timelineHtml(),/Calendar is off on this phone/);

@@ -1526,7 +1526,7 @@ function ckUnplace(id){
 }
 function placeSheetHtml(){
   var c=cockpitSheet;if(!c)return '';var t=hubFind(c.id);if(!t||t.status==='done'){cockpitSheet=null;return '';}
-  var head=c.reason==='slot_taken'?'That time was just taken':c.reason==='no_block'?(c.date===ckToday()?'No BTH block left today':'No BTH block that day'):'That block is full',sg=c.suggestion;
+  var head=c.reason==='slot_taken'?'That time was just taken':c.reason==='no_block'?(c.date===ckToday()?'No BTH block left today':'No BTH block that day'):'Not enough room in that block',sg=c.suggestion;
   var h='<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+head+'</div><div class="input-sub">'+esc(t.title)+(c.date?' · '+esc(dayLabel(c.date)):'')+'</div>';
   if(sg&&sg.start)h+='<button class="btn-primary" onclick="placeSheetAccept()">PUT IT IN '+esc(String(sg.blockTitle||'BTH block').toUpperCase())+' · '+esc(dayLabel(sg.date||c.date))+' '+esc(timeLabelIso(sg.start))+'</button>';
   else h+='<div class="input-sub ck-why">No free BTH block in the next 14 days. It\'s on your list.</div>';
