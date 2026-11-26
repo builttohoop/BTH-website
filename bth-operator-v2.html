@@ -624,7 +624,7 @@ function walkOperatorDays(visit){
 }
 var STREAK_FIRM=false;
 function streakFirm(fn){STREAK_FIRM=true;try{return fn();}finally{STREAK_FIRM=false;}}
-function calcStreak(fn){var n=0,hold=STREAK_FIRM?{}:gapPending(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var ok=hasLogData(lg)&&fn(lg,d);if(ok){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
+function calcStreak(fn){var n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var ok=hasLogData(lg)&&fn(lg,d);if(ok){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 // A full BTH day: on habits, all three, except Training is not owed on a rest day (year trial: a rest day
 // broke the BTH streak); an older day keeps the six boxes. `when` is a date key or a Date.
 function fullBthDay(l,when){l=l||{};if(l.habitsV===2){var gd=typeof l.gymDay==='boolean'?l.gymDay:(when instanceof Date?isGymDay(when):logIsGymDay(l,when)),pd=typeof l.postDay==='boolean'?l.postDay:(when instanceof Date?isPostDay(when):logIsPostDay(l,when));return HABITS.every(function(h){return(h.field==='gym'&&!gd)||(h.field==='posted'&&!pd)||habitOn(l,h);});}return BTH_ITEMS.every(function(it){return l[it.key];});}
@@ -635,17 +635,17 @@ function bthCountText(l){l=l||{};if(l.habitsV===2)return HABITS.filter(function(
 // grade still weighs all three. A day from before the habits card keeps its six-box rule.
 function hubDoneDayMap(){var m={};hubLoad().tasks.forEach(function(t){var ms=Date.parse(t&&t.doneAt);if(t&&t.status==='done'&&!isNaN(ms)&&!(CK_PERSONAL&&ckPersonal(t))){var k=dateKey(opDate(new Date(ms)));m[k]=(m[k]||0)+1;}});return m;}
 function bthWorkDay(l,key,done){l=l||{};if(l.off)return false;if(done&&done[key])return true;if(l.habitsV===2)return habitOn(l,HABITS[0]);return hasLogData(l)&&BTH_ITEMS.every(function(it){return l[it.key];});}
-function bthStreak(){var done=hubDoneDayMap(),n=0,hold=STREAK_FIRM?{}:gapPending(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var k=dateKey(d);if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
+function bthStreak(){var done=hubDoneDayMap(),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var k=dateKey(d);if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[h.key]);}
 // Whether Today talks in habits (x/3) or the old six boxes: a day already scored on habits, or, once the
 // cockpit is on, a day with none of the six boxes ticked.
 function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&&!BTH_ITEMS.some(function(it){return log[it.key];});}
 // Gym counts only on scheduled gym days. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
-function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=STREAK_FIRM?{}:gapPending(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnClockDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
+function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnClockDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 function readStreak(){return calcStreak(function(l){return!!l.reading;});}
 // Saves a best the moment a streak beats it, from Today and on every day close. Never lowers one.
 function streaksNow(){return{bth:bthStreak(),gym:gymStreak(),read:readStreak()};}
-function updateBests(){var cur=streaksNow(),held=Object.keys(gapPending()).length>0,firm=held?streakFirm(streaksNow):cur,best={};['bth','gym','read'].forEach(function(k){var stored=Number(load('bth_best_'+k))||0;best[k]=Math.max(firm[k],stored);if(best[k]>stored)save('bth_best_'+k,best[k]);});return{cur:cur,best:best,firm:firm,held:held};}
+function updateBests(){var cur=streaksNow(),held=Object.keys(streakHold()).length>0,firm=held?streakFirm(streaksNow):cur,best={};['bth','gym','read'].forEach(function(k){var stored=Number(load('bth_best_'+k))||0;best[k]=Math.max(firm[k],stored);if(best[k]>stored)save('bth_best_'+k,best[k]);});return{cur:cur,best:best,firm:firm,held:held};}
 // What the streaks drop to if the days still waiting for an answer count as missed (heavy C1).
 function streakIfMissedText(sb){if(!sb||!sb.held)return '';var p=[];[['bth','BTH'],['gym','Gym'],['read','Read']].forEach(function(x){if(sb.firm[x[0]]<sb.cur[x[0]])p.push(x[1]+' '+sb.firm[x[0]]);});return p.length?p.join(' · ')+' if they count as missed':'';}
 var activeLogKey=OPERATOR_STATE.activeDayId,saveTimers={},pendingSaves={},trainWeek=parseInt(load('bth_train_week'))||1,trainDay=parseInt(load('bth_train_day'))||1,trainView='program',tempGoals={};
@@ -795,6 +795,11 @@ function awayGap(act){var d=operatorDate(OPERATOR_STATE.activeDayId),keys=[],flo
 // Round 5 (breaks C2, quick C2/C3, change C4/C8): logging today no longer turns them Missed. A day stays "not
 // answered" while it is in the gap just behind today or inside the last 7 days; the line under the streaks answers it.
 function gapPending(){var m={},fl=gapFloor(),lo=catchUpMin(),quiet=gapQuietFn();awayGap().forEach(function(k){m[k]=1;});unloggedDays(7).forEach(function(k){if(k>=lo&&(!fl||k>fl))m[k]=1;});gapHeld().forEach(function(k){m[k]=1;});Object.keys(m).forEach(function(k){if(quiet(k))delete m[k];});return m;}
+// Round 9 (change C2): the streak holds only across unanswered days from the last 14 days, plus the stretch he
+// was just away. Older unanswered days stay answerable (the card, the review) but no longer prop up the headline,
+// so a 1-3 day a week user does not see BTH 14 against a firm 3 and then a sudden drop.
+function streakHold(){var p=gapPending(),m={},d=operatorDate(OPERATOR_STATE.activeDayId);d.setHours(12);d.setDate(d.getDate()-14);var lo=dateKey(d);
+  awayGap().forEach(function(k){if(p[k])m[k]=1;});Object.keys(p).forEach(function(k){if(k>=lo)m[k]=1;});return m;}
 // Days the card or the hold line has shown, with the open day they were first shown on.
 // Round 7 (breaks C5/C8): an ask runs out after 7 days he opened the app, not 7 calendar days, so a closed
 // app over a vacation never turns his held days Missed behind his back.
@@ -1250,7 +1255,7 @@ function parseQuickAdd(text,now){
   // Like take, but a match counts only where ok() says so: at the head, at the tail, or after on / by.
   function scan(re,ok,fn){var m;re.lastIndex=0;while((m=re.exec(s))){if(ok(m,s.slice(0,m.index),s.slice(m.index+m[0].length).replace(/\uE0FF/g,''))){cut(m);fn(m);return true;}}return false;}
   function edge(m,before,after){return !!m[2]||!/\S/.test(before)||/^[\s.!,;:]*$/.test(after);}
-  function wk(next,name){var target=QA_DAYS[String(name).toLowerCase()],dow=today.getDay();if(target===undefined)return;if(next){var mon=((1-dow+7)%7)||7;day(plus(mon+(target+6)%7));}else day(plus((target-dow+7)%7),'wk');}
+  function wk(next,name){var target=QA_DAYS[String(name).toLowerCase()],dow=today.getDay();if(target===undefined)return;if(next){var mon=((1-dow+7)%7)||7;day(plus(mon+(target+6)%7));}else day(plus((target-dow+7)%7||7),'wk');}
   // A weekday typed in front of a date ("Mon Apr 12: ...", "Mon 12/28 ...") gives way to the date.
   s=s.replace(new RegExp('^(\\s*)'+WD+'\\b\\.?,?\\s+(?=(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+\\d{1,2}\\b|\\d{1,2}\\/\\d{1,2}\\b)','i'),'$1');
   // A day typed as a prefix ("Mon: ...", "Sat night - ...") is the due day, and nothing else in the line is
@@ -1518,7 +1523,7 @@ function quickAddHtml(){
 }
 // Personal items (family, kids, food prep, appointments) are not BTH work: a quick add keeps them on their
 // day and never drops them into a BTH block. PLACE in the task detail still puts one in a block if he asks.
-var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party)\b/i;
+var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(christmas|birthday|holiday) (gifts?|presents?)|(running|new) shoes|clothes)\b/i;
 function ckPersonal(t){return !!(t&&t.importance!=='money'&&!/\bbth\b/i.test(t.title||'')&&CK_PERSONAL.test(t.title||''));}
 function quickAdd(){
   var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
@@ -2021,7 +2026,7 @@ function schedAdd(){var sched=getSchedule();sched.push({id:'c'+Date.now().toStri
 function schedReset(){if(!confirm('Reset your schedule to the starting 8 items? Your edits will be lost.'))return;save('bth_schedule',DEFAULT_SCHEDULE.map(function(s){return Object.assign({},s);}));save('bth_schedule_mine',false);schedRerender();toast('Schedule reset');}
 function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(habitsV2(getLog(activeLogKey))?streakNeedText(getLog(activeLogKey),activeLogKey):sb.cur.bth===0?' · BTH needs all 6 boxes':'')+todayHoldText(sb);}
 function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH counts a day with BTH work done or a BTH task finished';}
-function todayHoldText(sb){var n=Object.keys(gapPending()).length;if(!n)return '';var m=streakIfMissedText(sb);return ' · held while '+n+' day'+(n===1?' is':'s are')+' not answered'+(m?' ('+m+')':'');}
+function todayHoldText(sb){var n=Object.keys(streakHold()).length;if(!n)return '';var m=streakIfMissedText(sb);return ' · held while '+n+' day'+(n===1?' is':'s are')+' not answered'+(m?' ('+m+')':'');}
 function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId)el.textContent=todayStreakText(updateBests());}
 function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?HABITS.filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/3 habits':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
@@ -2226,7 +2231,7 @@ function gradePointsHtml(logs,missed){
 }
 function reviewDate(key){var d=operatorDate(key);return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate()+(d.getFullYear()!==operatorDate(OPERATOR_STATE.activeDayId).getFullYear()?', '+d.getFullYear():'');}
 function renderWeekReview(){
-  var pend=gapPending(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||hasLogData(d.log));});
+  var pend=gapPending(),quietRv=gapQuietFn(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||hasLogData(d.log));});
   var loggedDays=logs.filter(function(d){return hasLogData(d.log);}).length,offWk=keys.filter(function(k){return getLog(k).off;}).length;
   var html='<div class="tw-weeknav review-weeknav"><button class="btn-secondary" onclick="reviewShift(-1)"'+(reviewAtFirst()?' disabled':'')+'>◀ LAST WEEK</button><span class="review-range" aria-label="'+esc(keys[0]+' to '+keys[6])+'"><span>'+esc(reviewDate(keys[0]))+'</span> – <span>'+esc(reviewDate(keys[6]))+'</span></span><button class="btn-secondary" onclick="reviewShift(1)"'+(reviewOffset===0?' disabled':'')+'>NEXT WEEK ▶</button></div><div class="card grade-card">';
   if(loggedDays<2){html+='<div class="no-data"><div style="color:var(--ink);font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;margin-bottom:4px;">'+(offWk>=5?'No grade this week':reviewOffset<0?'No grade for this week':'No grade yet')+'</div>'+(offWk>=5?offWk+' days off. A grade needs 2 logged days.':reviewOffset<0?(loggedDays?'Only 1 day logged. A grade needs 2.':'No days logged.'):'Log at least 2 days to see your weekly grade.')+'</div>';}
@@ -2242,7 +2247,7 @@ function renderWeekReview(){
   html+='</div>';var sm=streakIfMissedText(sb);if(sm)html+='<div class="input-sub" id="review-held" style="margin-top:8px;line-height:1.5;">Held while days are not answered: '+esc(sm)+'.</div>';
   html+='</div>';
   html+='<div class="card"><div class="card-title">DAY BREAKDOWN</div>';
-  keys.forEach(function(k){var lg=getLog(k),isToday=k===todayKey(),score=scoreDay(lg,k);html+='<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--gray);"><div style="font-family:\'DM Sans\',sans-serif;font-size:12px;font-weight:600;'+(isToday?'color:var(--gold-text)':'color:var(--muted)')+';width:32px;">'+formatDayLabel(k)+'</div><div style="flex:1;">';if(lg.off){html+='<span>OFF</span>';}else if(dayInProgress(k)&&score===null){html+='<span>IN PROGRESS</span> <small>0/100 so far</small>';}else if(score!==null){var g=dayInProgress(k)?'IN PROGRESS':scoreToGrade(score),gc=score>=70?'var(--gold-text)':'var(--ink)';html+='<div style="display:flex;align-items:center;gap:8px;"><span style="font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;color:'+gc+';">'+g+'</span><span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+score+'/100'+(dayInProgress(k)?' so far':'')+'</span>'+(lg.gym?'<span style="font-size:11px;font-weight:700;color:var(--ink);">GYM</span>':'')+(bthWorkDay(lg,k,bthDone)?'<span style="font-size:11px;font-weight:700;color:var(--gold-text);">BTH</span>':'')+'</div>';}else{html+='<span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+({missed:'Missed',pending:'Not answered yet'}[dayState(k,lg,pend)]||'No data')+'</span>';}html+='</div></div>';});
+  keys.forEach(function(k){var lg=getLog(k),isToday=k===todayKey(),score=scoreDay(lg,k);html+='<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--gray);"><div style="font-family:\'DM Sans\',sans-serif;font-size:12px;font-weight:600;'+(isToday?'color:var(--gold-text)':'color:var(--muted)')+';width:32px;">'+formatDayLabel(k)+'</div><div style="flex:1;">';if(lg.off){html+='<span>OFF</span>';}else if(dayInProgress(k)&&score===null){html+='<span>IN PROGRESS</span> <small>0/100 so far</small>';}else if(score!==null){var g=dayInProgress(k)?'IN PROGRESS':scoreToGrade(score),gc=score>=70?'var(--gold-text)':'var(--ink)';html+='<div style="display:flex;align-items:center;gap:8px;"><span style="font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;color:'+gc+';">'+g+'</span><span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+score+'/100'+(dayInProgress(k)?' so far':'')+'</span>'+(lg.gym?'<span style="font-size:11px;font-weight:700;color:var(--ink);">GYM</span>':'')+(bthWorkDay(lg,k,bthDone)?'<span style="font-size:11px;font-weight:700;color:var(--gold-text);">BTH</span>':'')+'</div>';}else{html+='<span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+({missed:quietRv(k)?'Missed · your usual skip, streak kept':'Missed',pending:'Not answered yet'}[dayState(k,lg,pend)]||'No data')+'</span>';}html+='</div></div>';});
   html+='</div>';
   return html;
 }

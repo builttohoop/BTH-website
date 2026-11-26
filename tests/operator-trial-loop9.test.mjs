@@ -109,3 +109,36 @@ test('V52 Training off a gym day and Content off a post day leave the grade',()=
   assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gymDay:true,postDay:false}),Math.round((15+10)/50*100),'a gym day without the gym still costs');
   assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gym:true,posted:true,gymDay:true}),100);
 });
+
+// change C2 (round 9): an unanswered day from weeks ago no longer props up the headline streak.
+test('V53 the streak holds across unanswered days from the last 14 days only',()=>{
+  const c=app(undefined,'2026-11-16T21:00:00-05:00');
+  daily(c,'2026-10-20','2026-11-16',['2026-10-30','2026-11-12']);c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  const real=c.gapPending;c.gapPending=()=>({'2026-10-30':1,'2026-11-12':1});
+  assert.deepEqual(plain(c.streakHold()),{'2026-11-12':1},'Oct 30 is 17 days back: still answerable, no longer held');
+  const now=c.streaksNow().bth;
+  c.streakHold=c.gapPending;const old=c.streaksNow().bth;
+  assert.ok(now<old,'new '+now+' < old '+old);assert.ok(now>=15,'the recent gap is still stepped over: '+now);
+  c.gapPending=real;
+});
+
+// change C4 (round 9): a weekday word naming today means next week; "today" is today.
+test('V54 Mon: typed on a Monday is next Monday; Tue: is tomorrow; today: is today',()=>{
+  const c=app(undefined,'2026-11-16T09:00:00-05:00');
+  assert.equal(c.parseQuickAdd('Mon: launch day post at 9am').date,'2026-11-23');
+  assert.equal(c.parseQuickAdd('Tue: email the leads').date,'2026-11-17');
+  assert.equal(c.parseQuickAdd('today: email the leads').date,'2026-11-16');
+  assert.equal(c.parseQuickAdd('next Mon: go live on IG').date,'2026-11-23');
+});
+
+// change C5 (round 9): a usual skip day says so in the review, the way the streak treats it.
+test('V55 the week review names a usual skip day as streak kept',()=>{
+  assert.match(source,/missed:quietRv\(k\)\?'Missed · your usual skip, streak kept':'Missed'/);
+});
+
+// change C8 (round 9): shopping errands are personal, BTH shopping-cart work is not.
+test('V56 errands and holiday shopping are personal; cart emails and gift-card promos are BTH work',()=>{
+  const c=app();const p=title=>c.ckPersonal({title,importance:'normal'});
+  ['Christmas shopping','Run errands','Buy new shoes','Holiday gifts for the kids','Return the clothes'].forEach(t=>assert.equal(p(t),true,t));
+  ['Write the shopping cart email','Gift card promo email','BTH shopping list for merch','Edit the reel'].forEach(t=>assert.equal(p(t),false,t));
+});

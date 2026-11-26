@@ -27,7 +27,7 @@ test('Q1 a day word is read only where it names a day, and the rest of the title
   const c=app();
   const rows=[
     ['Sat: film the night-shift recap',{date:'2026-11-21'},/night-shift/],
-    ['Mon: schedule Jan 1 promo email $',{date:'2026-11-16',importance:'money'},/^Schedule Jan 1 promo email$/],
+    ['Mon: schedule Jan 1 promo email $',{date:'2026-11-23',importance:'money'},/^Schedule Jan 1 promo email$/],
     ['Wed: auto-reply on',{date:'2026-11-18'},/^Auto-reply on$/],
     ['money: July 4 weekend recap post',{date:null,importance:'money'},/^July 4 weekend recap post$/],
     ['call mom fri morning',{date:'2026-11-20',blockHint:'morning'},/^Call mom$/],

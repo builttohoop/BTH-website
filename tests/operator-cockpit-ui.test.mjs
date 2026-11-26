@@ -410,9 +410,9 @@ test('U21 heavy round 7 C1: a day Ty typed stays when he taps KEEP, even when it
   const sug={blockId:'blk-thu',blockTitle:'BTH deep work',date:'2026-12-03',start:'2026-12-03T20:00:00-05:00',end:'2026-12-03T20:30:00-05:00'};
   c.srv.routes['POST /place']=(b,srv)=>{const t={...(b.task||srv.tasks.get(b.id))};t.date=b.date||t.date;srv.tasks.set(t.id,t);return [200,{ok:false,id:t.id,reason:'no_room',date:b.date,suggestion:sug}];};
   const tick=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));};
-  c.el('qa-input').value='pay the editor invoice Fri';const t=c.quickAdd();await tick();
+  c.el('qa-input').value='pay the editor invoice today';const t=c.quickAdd();await tick();
   const mine=()=>c.hub().find(x=>x.id===t.id);
-  assert.equal(mine().date,'2026-11-27','typed Fri on Friday = today');
+  assert.equal(mine().date,'2026-11-27','typed today on Friday = today');
   assert.match(c.cockpit(),/KEEP FOR TODAY/);assert.doesNotMatch(c.cockpit(),/KEEP ON THE LIST/);
   c.placeSheetClose();await tick();
   assert.equal(mine().date,'2026-11-27','the typed day is kept');

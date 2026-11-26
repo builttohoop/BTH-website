@@ -126,7 +126,7 @@ test('S9 the add line: a month date beats its weekday, a short weekday at the en
   const rows=[
     ['Mon Apr 12: send launch email 1',{date:'2027-04-12',time:null,title:'Send launch email 1'}],
     ['Mon 4/12: send launch email 1',{date:'2027-04-12',title:'Send launch email 1'}],
-    ['Open the Rise launch cart Mon',{date:'2026-11-16',title:'Open the Rise launch cart'}],
+    ['Open the Rise launch cart Mon',{date:'2026-11-23',title:'Open the Rise launch cart'}],
     ['call mom Fri',{date:'2026-11-20',title:'Call mom'}],
     ['renewals check thu',{date:'2026-11-19',title:'Renewals check'}],
     ['plan the trip Sat',{date:'2026-11-21',title:'Plan the trip'}],
