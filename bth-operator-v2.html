@@ -1738,7 +1738,7 @@ function goalSave(){
   goalForm=null;goalDraft={};goalsSave(list);toast('Goal saved');return g;
 }
 function goalStep(id,dir){var list=goalsLoad().goals;list.forEach(function(g){if(g.id===id)g.current=goalNum(Math.max(0,g.current+dir*goalStepSize(g.target)));});goalsSave(list);}
-function goalRemove(id){if(!confirm('Remove this goal?'))return false;goalsSave(goalsLoad().goals.filter(function(g){return g.id!==id;}));return true;}
+function goalRemove(id){var gg=goalsLoad().goals.filter(function(g){return g.id===id;})[0];if(!confirm(gg?'Remove the goal "'+gg.title+'"?':'Remove this goal?'))return false;goalsSave(goalsLoad().goals.filter(function(g){return g.id!==id;}));return true;}
 function renderCockpitHtml(log){return '<div class="ck" id="cockpit">'+placeSheetHtml()+quickAddHtml()+rankListHtml()+habitsHtml(log)+timelineHtml()+goalsCardHtml()+'</div>';}
 // Calendar dates keep carried age correct across daylight-saving changes.
 function taskAgeHtml(td,i,key){
@@ -1857,7 +1857,7 @@ function renderScheduleHtml(){
   return html+'</div></div></div>';
 }
 function schedRerender(){var card=document.getElementById('sched-card');if(!card){renderToday();return;}var tmp=document.createElement('div');tmp.innerHTML=renderScheduleHtml();card.innerHTML=tmp.firstChild.innerHTML;}
-function schedSetEditing(on){schedEditing=!!on;if(!on)save('bth_schedule_mine',true);schedRerender();if(!on)toast('Schedule saved ✓');}
+function schedSetEditing(on){schedEditing=!!on;if(!on)save('bth_schedule_mine',true);schedRerender();if(!on){var st=icsStale();toast(st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓',st?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
 function schedRename(idx,val){var sched=getSchedule(),v=String(val).trim().slice(0,40);if(!v){toast('Name can\'t be empty');schedRerender();return;}sched[idx].label=v;save('bth_schedule',sched);}
 // The Sunday a THIS WEEK ONLY item ends on. On a Sunday, or when the item has no day left this week,
 // that is next week's Sunday: an item never ends before it has run once (round 2, quick C2).
@@ -1964,7 +1964,7 @@ function renderTrain(){
   if(trainView==='program')html+=renderProgramView();
   else if(trainView==='create')html+=renderCreatorView();
   else html+=renderMyWorkoutsView();
-  document.getElementById('tab-train').innerHTML=html;
+  document.getElementById('tab-train').innerHTML=html;if(trainView==='create')creatorRestore();
 }
 function renderProgramView(){
   if(!ACCESS.canViewWorkouts())return renderLockedWorkouts();
@@ -2037,10 +2037,10 @@ function renderMyWorkoutsView(){
 function setTrainWeek(w){trainWeek=w;save('bth_train_week',w);renderTrain();}
 function setTrainDay(d){trainDay=d;save('bth_train_day',d);renderTrain();}
 function setTrainView(v){trainView=v;renderTrain();}
-function addCreatorEx(){var name=((document.getElementById('ex-name')||{}).value||'').trim();if(!name){toast('Enter an exercise name');return;}var sets=((document.getElementById('ex-sets')||{}).value||'3').trim();var reps=((document.getElementById('ex-reps')||{}).value||'10').trim();var rest=((document.getElementById('ex-rest')||{}).value||'90 sec').trim();var list=load('bth_creator_exercises')||[];list.push({name:name,sets:sets,reps:reps,rest:rest});save('bth_creator_exercises',list);renderTrain();}
-function removeCreatorEx(i){var list=load('bth_creator_exercises')||[];list.splice(i,1);save('bth_creator_exercises',list);renderTrain();}
-function saveCreatorWorkout(){var name=((document.getElementById('creator-name')||{}).value||'Custom Workout').trim();var type=((document.getElementById('creator-type')||{}).value)||'full';var exercises=load('bth_creator_exercises')||[];var workouts=load('bth_custom_workouts')||[];workouts.push({name:name,type:type,exercises:exercises,created:new Date().toISOString()});save('bth_custom_workouts',workouts);save('bth_creator_exercises',[]);toast('Workout saved');trainView='my';renderTrain();}
-function deleteCustomWorkout(i){var workouts=load('bth_custom_workouts')||[];workouts.splice(i,1);save('bth_custom_workouts',workouts);renderTrain();}
+function addCreatorEx(){creatorKeep();var name=((document.getElementById('ex-name')||{}).value||'').trim();if(!name){toast('Enter an exercise name');return;}var sets=((document.getElementById('ex-sets')||{}).value||'3').trim();var reps=((document.getElementById('ex-reps')||{}).value||'10').trim();var rest=((document.getElementById('ex-rest')||{}).value||'90 sec').trim();var list=load('bth_creator_exercises')||[];list.push({name:name,sets:sets,reps:reps,rest:rest});save('bth_creator_exercises',list);renderTrain();}
+var creatorDraft={name:'',type:''};function creatorKeep(){var n=document.getElementById('creator-name'),t=document.getElementById('creator-type');if(n)creatorDraft.name=n.value;if(t)creatorDraft.type=t.value;}function creatorRestore(){var n=document.getElementById('creator-name'),t=document.getElementById('creator-type');if(n&&creatorDraft.name)n.value=creatorDraft.name;if(t&&creatorDraft.type)t.value=creatorDraft.type;}function removeCreatorEx(i){creatorKeep();var list=load('bth_creator_exercises')||[];list.splice(i,1);save('bth_creator_exercises',list);renderTrain();}
+function saveCreatorWorkout(){creatorDraft={name:'',type:''};var name=((document.getElementById('creator-name')||{}).value||'Custom Workout').trim();var type=((document.getElementById('creator-type')||{}).value)||'full';var exercises=load('bth_creator_exercises')||[];var workouts=load('bth_custom_workouts')||[];workouts.push({name:name,type:type,exercises:exercises,created:new Date().toISOString()});save('bth_custom_workouts',workouts);save('bth_creator_exercises',[]);toast('Workout saved');trainView='my';renderTrain();}
+function deleteCustomWorkout(i){var workouts=load('bth_custom_workouts')||[];if(workouts[i]&&!confirm('Delete the workout "'+(workouts[i].name||'Custom Workout')+'"? This cannot be undone.'))return false;workouts.splice(i,1);save('bth_custom_workouts',workouts);renderTrain();}
 function renderNutrition(){
   var log=getLog(activeLogKey),goals=getGoals();
   var macros=[{key:'protein',label:'Protein',unit:'g',icon:'P',color:'bar-gold',goal:goals.protein},{key:'carbs',label:'Carbs',unit:'g',icon:'C',color:'bar-blue',goal:goals.carbs},{key:'fat',label:'Fat',unit:'g',icon:'F',color:'bar-green',goal:goals.fat},{key:'cals',label:'Calories',unit:'kcal',icon:'K',color:'bar-red',goal:goals.cals},{key:'water',label:'Water',unit:'glasses',icon:'W',color:'bar-blue',goal:goals.water}];
@@ -2263,7 +2263,7 @@ function renderClaude(){
   if(notes.length){html+='<div class="section-label">Saved for your next Claude handoff ('+notes.length+')</div>';[].concat(notes).reverse().forEach(function(n,i){var realIdx=notes.length-1-i;html+='<div class="note-item"><span class="note-delete" onclick="deleteClaudeNote('+realIdx+')">✕</span><div class="note-text">'+esc(n.text)+'</div><div class="note-ts">'+formatNoteTs(n.ts)+'</div></div>';});html+='<button class="btn-secondary" onclick="clearAllNotes()">Clear all notes</button>';}
   html+='<div class="divider"></div>';
   html+='<div class="card"><div class="card-title">EMAIL UPDATES</div><div class="input-row"><div class="input-label">Your email</div><input type="email" aria-label="Your email" id="bth-email-input" style="background:none;border:none;outline:none;font-family:\'DM Sans\',sans-serif;font-size:13px;font-weight:500;color:var(--gold-text);text-align:right;width:170px;" placeholder="your email" value="'+esc(email)+'" oninput="save(\'bth_email\',this.value)"></div><div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"><button class="btn-primary" onclick="sendDailyReport()">OPEN EMAIL DRAFT: TODAY\'S REPORT</button><button class="btn-secondary" onclick="sendCheckIn()">OPEN EMAIL DRAFT: CHECK-IN</button></div><div style="margin-top:10px;font-family:\'DM Sans\',sans-serif;font-size:11px;color:var(--muted);line-height:1.7;">Opens your mail app pre-filled. Hit send from there.</div></div>';
-  html+='<div class="card"><div class="card-title">OPERATOR TOOLS</div><div class="input-sub" id="pwa-status" style="line-height:1.6;margin-bottom:12px;">Installable PWA · active-day storage · offline shell</div><button class="btn-primary" onclick="enableNotifications()">ENABLE REMINDERS</button><div class="input-sub">Reminders fire while the app is open. For alerts with the app closed, tap CALENDAR (.ICS): every item carries its own alert in your calendar app.</div><button class="btn-secondary" onclick="downloadICS()">CALENDAR (.ICS)</button><button class="btn-secondary" onclick="exportCSV()">EXPORT ALL DATA (CSV)</button><button class="btn-secondary" onclick="downloadClaudeHandoff()">CLAUDE HANDOFF (JSON)</button><button class="btn-secondary" id="theme-toggle" onclick="toggleOperatorTheme()">'+(operatorAmber?'Classic look':'Amber look')+'</button></div>';
+  html+='<div class="card"><div class="card-title">OPERATOR TOOLS</div><div class="input-sub" id="pwa-status" style="line-height:1.6;margin-bottom:12px;">Installable PWA · active-day storage · offline shell</div><button class="btn-primary" onclick="enableNotifications()">ENABLE REMINDERS</button><div class="input-sub">Reminders fire while the app is open. For alerts with the app closed, tap CALENDAR (.ICS): every item carries its own alert in your calendar app.</div>'+(icsStale()?'<div class="input-sub" id="ics-stale" style="color:var(--gold-text);">Your routine changed since your last calendar file. Tap CALENDAR (.ICS) again so your phone has the new times.</div>':'')+'<button class="btn-secondary" onclick="downloadICS()">CALENDAR (.ICS)</button><button class="btn-secondary" onclick="exportCSV()">EXPORT ALL DATA (CSV)</button><button class="btn-secondary" onclick="downloadClaudeHandoff()">CLAUDE HANDOFF (JSON)</button><button class="btn-secondary" id="theme-toggle" onclick="toggleOperatorTheme()">'+(operatorAmber?'Classic look':'Amber look')+'</button></div>';
   document.getElementById('tab-claude').innerHTML=html;
   renderPwaStatus();
 }
@@ -2325,7 +2325,7 @@ function downloadICS(){
   // SEQUENCE rises only when what is exported changed, so a calendar app takes the newer copy of an edit.
   var sig=body.filter(function(l){return !/^DTSTAMP:/.test(l);}).join('|'),seq=load('bth_ics_seq')||0;if(sig!==load('bth_ics_sig')){seq++;save('bth_ics_seq',seq);save('bth_ics_sig',sig);}
   body=body.map(function(l){return l==='SEQUENCE:@SEQ@'?'SEQUENCE:'+seq:l;});
-  body.push('END:VCALENDAR');downloadFile('bth-operator-schedule.ics',body.join('\r\n'),'text/calendar;charset=utf-8');toast(gone.length?'Calendar ready · '+gone.length+' removed item'+(gone.length===1?'':'s')+' marked cancelled. If one stays, delete it in your calendar app':'Calendar ready',gone.length?4200:undefined);return true;
+  body.push('END:VCALENDAR');save('bth_ics_sched',schedSig(getSchedule()));var stl=document.getElementById('ics-stale');if(stl&&stl.parentNode)stl.parentNode.removeChild(stl);downloadFile('bth-operator-schedule.ics',body.join('\r\n'),'text/calendar;charset=utf-8');toast(gone.length?'Calendar ready · '+gone.length+' removed item'+(gone.length===1?'':'s')+' marked cancelled. If one stays, delete it in your calendar app':'Calendar ready',gone.length?4200:undefined);return true;
 }
 // The running list for the handoff: open tasks in list order, then the last 30 finished.
 function handoffList(){

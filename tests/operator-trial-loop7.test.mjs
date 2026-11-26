@@ -264,3 +264,48 @@ test('V14 week review: a week of days off says so; reminders due together show t
   assert.equal(r.lastToast,'Gym — time to move. · Post content — starts now.');
   r.lastToast='';r.reminderTick();assert.equal(r.lastToast,'','once per open app');
 });
+
+test('V15 a long list: a task due today still makes the first screen under late and upcoming money',()=>{
+  const t=[],at='2026-07-01T10:00:00-04:00';
+  ['2026-11-10','2026-11-11','2026-11-12'].forEach((d,i)=>t.push({id:'late'+i,title:'Pay invoice $'+(200+i),status:'open',date:d,when:{start:d+'T09:00:00-05:00',end:d+'T09:30:00-05:00'},importance:'money',addedAt:at,fieldsAt:{}}));
+  ['2026-11-18','2026-11-19','2026-11-19','2026-11-20'].forEach((d,i)=>t.push({id:'soon'+i,title:'Refund order $'+(50+i),status:'open',date:d,when:{start:d+'T10:00:00-05:00',end:d+'T10:30:00-05:00'},importance:'money',addedAt:at,fieldsAt:{}}));
+  for(let i=0;i<60;i++)t.push({id:'n'+i,title:'Normal task '+i,status:'open',addedAt:'2026-0'+(1+i%8)+'-1'+(i%9)+'T10:00:00-05:00',fieldsAt:{}});
+  for(let i=0;i<7;i++){const d='2026-11-2'+(i+1);t.push({id:'d'+i,title:'Later task '+i,status:'open',date:d,when:{start:d+'T11:00:00-05:00',end:d+'T11:30:00-05:00'},addedAt:at,fieldsAt:{}});}
+  t.push({id:'dom',title:'Renew the domain',status:'open',date:'2026-11-16',when:{start:'2026-11-16T00:00:00',end:'2026-11-16T23:59:00'},addedAt:'2025-12-02T10:00:00-05:00',fieldsAt:{}});
+  assert.equal(t.length,75);
+  const c=app(hub(t));c.cockpitShowAll=false;
+  const ids=[...c.rankView().shown].map(x=>x.id);
+  assert.ok(ids.includes('dom'),'the task typed for today is on the first screen');
+  ['late0','late1','late2'].forEach(id=>assert.ok(ids.includes(id),'late work stays on the first screen'));
+  assert.ok(ids.length<20,'the first screen is still short: '+ids.length);
+  assert.match(text(c.rankListHtml()),/Renew the domain/);
+});
+
+test('V16 a routine changed after a calendar export says the phone copy is old, until he exports again',()=>{
+  const c=app({bth_schedule:plain(app().starterSchedule()),bth_schedule_mine:true});
+  assert.equal(c.icsStale(),false,'never exported: nothing to warn about');
+  c.schedSetEditing(false);assert.equal(c.lastToast,'Schedule saved ✓');
+  assert.equal(c.downloadICS(),true);assert.equal(c.icsStale(),false);
+  c.schedSetEditing(false);assert.equal(c.lastToast,'Schedule saved ✓','saved with no change: no warning');
+  const s=plain(c.getSchedule());s[0].time='06:15';c.save('bth_schedule',s);
+  c.schedSetEditing(false);assert.match(c.lastToast,/^Schedule saved ✓ · your phone calendar still has the old routine\. Tap CALENDAR \(\.ICS\) on the Claude tab/);
+  assert.equal(c.icsStale(),true);
+  c.renderClaude();assert.match(text(c.el('tab-claude').innerHTML),/Your routine changed since your last calendar file/);
+  assert.equal(c.downloadICS(),true);assert.equal(c.icsStale(),false);
+  c.renderClaude();assert.doesNotMatch(text(c.el('tab-claude').innerHTML),/Your routine changed/);
+});
+
+test('V17 removals name what goes and ask first; the workout creator keeps the name and type',()=>{
+  const c=app();let asked='';
+  c.goalsSave([{id:'goal-subs',title:'Hit 100 subs',target:100,current:10,unit:'subs'}]);
+  c.confirm=m=>{asked=m;return false;};assert.equal(c.goalRemove('goal-subs'),false);assert.equal(asked,'Remove the goal "Hit 100 subs"?');
+  assert.equal(c.goalsLoad().goals.length,1);
+  c.save('bth_custom_workouts',[{name:'Leg day',type:'lower',exercises:[]}]);
+  asked='';assert.equal(c.deleteCustomWorkout(0),false);assert.match(asked,/^Delete the workout "Leg day"\? This cannot be undone\.$/);
+  assert.equal(c.load('bth_custom_workouts').length,1);
+  c.confirm=()=>true;c.deleteCustomWorkout(0);assert.equal(c.load('bth_custom_workouts').length,0);
+  c.trainView='create';c.el('creator-name').value='Hill sprints';c.el('creator-type').value='lower';c.el('ex-name').value='Sprint';
+  c.addCreatorEx();assert.equal(c.creatorDraft.name,'Hill sprints');assert.equal(c.creatorDraft.type,'lower');
+  c.el('creator-name').value='';c.el('creator-type').value='';c.renderTrain();
+  assert.equal(c.el('creator-name').value,'Hill sprints','the name comes back after a redraw');assert.equal(c.el('creator-type').value,'lower');
+});
