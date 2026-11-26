@@ -1538,7 +1538,7 @@ function quickAdd(){
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
-  if(ckPersonal(t)){toast('On '+dayLabel(date)+(p.time?' '+timeLabelIso(t.when.start):'')+'. Personal, so it stays out of your BTH blocks',3200);return t;}
+  if(ckPersonal(t)){hubPush([t.id]);toast('On '+dayLabel(date)+(p.time?' '+timeLabelIso(t.when.start):'')+'. Personal, so it stays out of your BTH blocks',3200);return t;}
   placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date});
   return t;
 }
@@ -2452,6 +2452,8 @@ function exportCSV(){
   weekKeysTW.forEach(function(k){var w=TW.weeks[k];w.checks=w.checks||{};for(var i=0;i<7;i++){twGoalsFor(i,w).forEach(function(g){rows.push([canonicalDate(k),TW_DAYS[i],'goal',g.label,g.time||'',twChecked(w,i,g.id)?1:0,'',''].map(csvCell).join(','));});}var off=Math.round((twKeyTime(k)-twKeyTime(twWeekKey(0)))/(7*864e5));w.hours=w.hours||{};twConfig(w).minimums.forEach(function(m){rows.push([canonicalDate(k),'','minimum',m.label,'',twMinValue(w,m),twMinTarget(m,off),m.unit==='hrs'?'hrs':'times'].map(csvCell).join(','));});});
   rows.push('');rows.push(['money_week_of','logged_at','amount','note','weekly_goal'].join(','));
   weekKeysTW.forEach(function(k){(TW.weeks[k].money||[]).forEach(function(e){rows.push([canonicalDate(k),e.ts,e.amt,e.note||'',twConfig(TW.weeks[k]).moneyGoal===null?'':twConfig(TW.weeks[k]).moneyGoal].map(csvCell).join(','));});});
+  rows.push('');rows.push(['task_id','title','status','importance','day','starts','ends','added_at','done_at','personal'].join(','));
+  (hubLoad().tasks||[]).forEach(function(t){if(!t||t.status==='removed')return;var w=t.when||{};rows.push([t.id,t.title,t.status,t.importance||'normal',t.date||'',w.start||'',w.end||'',t.addedAt||'',t.doneAt||'',ckPersonal(t)?1:0].map(csvCell).join(','));});
   downloadFile('bth-operator-export.csv',rows.join('\n'),'text/csv;charset=utf-8');toast('CSV ready');
 }
 function pad(n){return String(n).padStart(2,'0');}

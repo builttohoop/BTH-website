@@ -202,3 +202,22 @@ test('V61 a launch batch typed yesterday is on the first screen today',()=>{
   c.clock('2027-09-04T17:00:00-04:00');const later=Array.from(c.rankView().shown,t=>t.id);
   assert.equal(later.filter(x=>x[0]==='L').length,3,'a week on, the three newest still show; the rest wait their turn');
 });
+
+// heavy C1 (round 9): a personal task goes to the server the moment it is typed, like BTH work.
+test('V62 a personal task is sent up at once, not left on the phone until the next sync',()=>{
+  const c=app(hub([]),'2026-11-26T21:00:00-05:00'),sent=[];c.hubPush=ids=>sent.push(...ids);
+  c.el('qa-input').value='Mon: dentist appointment at 10am';const t=c.quickAdd();
+  assert.ok(t&&c.ckPersonal(t),'personal');assert.deepEqual(sent,[t.id]);
+});
+
+// heavy C2 (round 9): EXPORT ALL DATA carries the running list.
+test('V63 the CSV export holds every task, open and finished',()=>{
+  const c=app(hub([{id:'a',title:'Pay the ads bill',status:'open',importance:'money',date:'2026-11-27',addedAt:'2026-11-20T10:00:00-05:00',fieldsAt:{}},
+    {id:'b',title:'Dentist appointment',status:'open',date:'2026-11-30',when:{start:'2026-11-30T10:00:00-05:00',end:'2026-11-30T10:30:00-05:00'},addedAt:'2026-11-20T10:00:00-05:00',fieldsAt:{}},
+    {id:'d',title:'Edit the reel, part 2',status:'done',doneAt:'2026-11-21T10:00:00-05:00',addedAt:'2026-11-19T10:00:00-05:00',fieldsAt:{}}]));
+  c.exportCSV();const body=c.download.body;
+  assert.match(body,/task_id,title,status,importance,day,starts,ends,added_at,done_at,personal/);
+  assert.match(body,/a,Pay the ads bill,open,money,2026-11-27/);
+  assert.match(body,/b,Dentist appointment,open,normal,2026-11-30,2026-11-30T10:00:00-05:00/);
+  assert.match(body,/d,"Edit the reel, part 2",done/);
+});
