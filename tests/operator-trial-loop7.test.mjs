@@ -223,15 +223,18 @@ test('V10 the gap card says where LOG THEM starts and what is too old; the quiet
   assert.match(text(h),/3 days before today not logged · mark them off · log Fri/);assert.match(h,/id="gap-line"[\s\S]*onclick="catchUpDay\('2026-11-13'\)"/);
 });
 
-test('V11 day pills: every day shows seven lit, one tap drops one day, the last day cannot go',()=>{
+test('V11 day pills: every day shows seven lit, one tap drops one day, the last day can go while he picks',()=>{
   const c=app({bth_schedule:[{id:'read',label:'Reading',time:'20:30'},{id:'gym',label:'Gym',time:'17:00',days:[6]}]});
   c.schedEditing=true;let h=c.renderScheduleHtml();
   assert.equal((h.match(/class="sched-day on"/g)||[]).length,8,'seven for the every-day item, one for Saturday gym');
   assert.equal(c.schedToggleDay(0,0),true);assert.deepEqual(plain(c.getSchedule()[0].days),[1,2,3,4,5,6],'tapping Sunday on an every-day item leaves the other six');
   assert.equal(c.schedToggleDay(0,0),true);assert.equal(c.getSchedule()[0].days,undefined,'all seven is every day again');
-  assert.equal(c.schedToggleDay(1,6),false);assert.equal(c.lastToast,'Keep at least one day. To drop the item, remove it.');
-  assert.deepEqual(plain(c.getSchedule()[1].days),[6],'the last day stays');
-  assert.equal(c.schedToggleDay(1,0),true);assert.equal(c.schedToggleDay(1,6),true);assert.deepEqual(plain(c.getSchedule()[1].days),[0],'weekend swap works one tap at a time');
+  assert.equal(c.schedToggleDay(1,6),true);assert.equal(c.lastToast,'Pick a day for Gym. With none picked, DONE keeps the days it had.');
+  assert.deepEqual(plain(c.getSchedule()[1].days),[6],'the stored day stays until a new one is picked');
+  h=c.renderScheduleHtml();assert.equal((h.match(/class="sched-day on"/g)||[]).length,7,'Gym shows no day lit');assert.match(h,/No day picked yet/);
+  assert.equal(c.schedToggleDay(1,0),true);assert.deepEqual(plain(c.getSchedule()[1].days),[0],'the next tap is the new day');
+  assert.equal(c.schedToggleDay(1,0),true);c.schedSetEditing(false);
+  assert.deepEqual(plain(c.getSchedule()[1].days),[0],'DONE with no day picked keeps the days it had');assert.match(c.lastToast,/Gym kept its days: no new day was picked/);
 });
 
 test('V12 a routine time cannot be saved blank; a routine he saved is his even when it matches the sample',()=>{
@@ -640,4 +643,22 @@ test('V36 held days stay held while the app is closed; the ask runs out only aft
   c.clock('2026-12-06T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.ok(!Object.keys(plain(c.gapPending())).includes('2026-11-13'),'7th open: no longer held');
   assert.equal(c.dayState('2026-11-13'),'missed');
+});
+
+// Round 7, quick C1: Gym moved 06:00 -> 05:45 (before the 06:00 day end) and switched Mon/Wed/Fri to Tue/Thu/Sat
+// one pill at a time. Friday used to stick (the last old day could not go), and the HABITS card asked for Training
+// the night before each gym day.
+test('V12 a gym time before the day end keeps the days he picked, and the swap does not keep an old day',()=>{
+  const c=app({bth_schedule:[{id:'gym',label:'Gym',time:'06:00',days:[1,3,5]}],bth_schedule_mine:true});
+  c.schedEditing=true;c.updateSchedTime(0,'05:45');
+  assert.deepEqual(plain(c.schedClockDays(c.getSchedule()[0])),[1,3,5],'moving the time keeps Mon Wed Fri on the pills');
+  [1,3,5,2,4,6].forEach(d=>assert.equal(c.schedToggleDay(0,d),true));
+  c.schedSetEditing(false);
+  assert.deepEqual(plain(c.schedClockDays(c.getSchedule()[0])),[2,4,6],'the pills read Tue Thu Sat, no Friday');
+  assert.equal(c.isGymDay(new c.Date('2026-12-12T10:00:00')),true,'Sat Dec 12 asks for Training');
+  assert.equal(c.isGymDay(new c.Date('2026-12-15T16:30:00')),true,'Tue Dec 15 asks for Training');
+  assert.equal(c.isGymDay(new c.Date('2026-12-16T12:00:00')),false,'Wed Dec 16 is a rest day');
+  assert.equal(c.isGymDay(new c.Date('2026-12-11T12:00:00')),false,'Fri Dec 11 is a rest day');
+  c.schedEditing=true;c.updateSchedTime(0,'05:45');c.schedSetEditing(false);c.schedEditing=true;c.updateSchedTime(0,'05:40');c.schedSetEditing(false);
+  assert.deepEqual(plain(c.schedClockDays(c.getSchedule()[0])),[2,4,6],'saving again never adds a day');
 });
