@@ -221,3 +221,67 @@ test('V63 the CSV export holds every task, open and finished',()=>{
   assert.match(body,/b,Dentist appointment,open,normal,2026-11-30,2026-11-30T10:00:00-05:00/);
   assert.match(body,/d,"Edit the reel, part 2",done/);
 });
+
+const afterGap=open=>{
+  const c=app({},'2026-11-09T21:00:00-05:00');
+  for(const d of ['09','10','11','12']){c.clock('2026-11-'+d+'T21:00:00-05:00');c.autoRollover();c.setLog('2026-11-'+d,{...FULL,reading:true});}
+  c.clock(open+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;return c;
+};
+// quick C1 (round 10): the streak stops holding a day over 2 weeks back while the card can still ask about it.
+// The card now says so, so its words and the streak numbers agree.
+test('V64 the card names the unanswered days the streaks already count as missed',()=>{
+  const c=afterGap('2026-11-16');c.welcomeBackHtml();c.setLog('2026-11-16',{...FULL,reading:true});
+  for(const k of ['2026-11-30','2026-12-01','2026-12-02','2026-12-03']){c.clock(k+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.welcomeBackHtml();c.gapPending();if(k<'2026-12-03')c.setLog(k,{...FULL,reading:true});}
+  assert.equal(c.welcomeBackHtml(),'','he is back and logging');
+  assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'Nov 13 can still be answered');
+  assert.ok(!c.streakHold()['2026-11-13'],'but it is 20 days back, so the streak no longer waits on it');
+  const h=text(c.todayHoldHtml()+c.todayHoldHtml(true));
+  assert.match(h,/over 2 weeks back, so your streaks count (it|them) as missed until you answer/,h);
+  // A gap inside the last 2 weeks says nothing extra.
+  const d=afterGap('2026-11-16');d.welcomeBackHtml();
+  assert.doesNotMatch(text(d.todayHoldHtml()+d.todayHoldHtml(true)),/over 2 weeks back/);
+});
+
+// quick C2 (round 10): two fresh rows and eleven real tasks under OLD read "RUNNING LIST · 2".
+test('V65 the list title counts every open task and old rows fill the first screen up to 7',()=>{
+  const tasks=[{id:'f1',title:'Fresh one',status:'open',addedAt:'2026-11-15T10:00:00-05:00',fieldsAt:{}},
+    {id:'f2',title:'Fresh two',status:'open',addedAt:'2026-11-14T10:00:00-05:00',fieldsAt:{}}];
+  for(let i=1;i<=11;i++)tasks.push({id:'o'+i,title:'Old '+i,status:'open',date:'2026-10-'+String(i).padStart(2,'0'),addedAt:'2026-09-20T10:00:00-04:00',fieldsAt:{}});
+  const c=app(hub(tasks)),v=c.rankView();
+  assert.equal(v.old.length,11);assert.equal(v.shown.length,7,'2 fresh + 5 old on the first screen');
+  assert.deepEqual(Array.from(v.shown.slice(0,2),t=>t.id).sort(),['f1','f2'],'fresh work leads');assert.ok(v.shown.slice(2).every(t=>t.id[0]==='o'));
+  const h=c.rankListHtml();assert.match(h,/RUNNING LIST · 13</);assert.match(h,/OLD · 6 more/);
+  c.cockpitShowOld=true;const w=c.rankView();assert.equal(w.shown.length,13);assert.match(c.rankListHtml(),/HIDE OLD/);
+});
+
+// breaks C1 (round 10): opening on an off day just to add a task wiped BTH 19 and Read 6 the next day.
+test('V66 adding a task on a normal off day does not end a part-timer\'s streaks',()=>{
+  const part=tasks=>{const c=app(hub(tasks),'2026-11-23T21:00:00-05:00'),d=new c.Date('2026-09-28T12:00:00');
+    while(c.dateKey(d)<'2026-11-23'){const k=c.dateKey(d),w=d.getDay();const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(w)?{habitsV:2,habits:{bthBlock:true},reading:true}:{});d.setDate(d.getDate()+1);}
+    c.activeLogKey=c.OPERATOR_STATE.activeDayId;return c;};
+  const REM=[{id:'r1',title:'Text the camp parents',status:'open',source:'app',addedAt:'2026-11-21T21:00:00-05:00',fieldsAt:{}}];
+  const b=part([]),before={read:b.readStreak(),bth:b.bthStreak()};assert.equal(before.read,18);
+  // Sat Nov 21, 9 PM: he types a reminder and closes the app.
+  const c=part(REM);
+  assert.equal(c.gapTaskActive()['2026-11-21'],true,'the add marks Saturday as a day he was here');
+  assert.deepEqual({read:c.readStreak(),bth:c.bthStreak()},before,'the reminder leaves both streaks where they were');
+  // A daily logger who adds a task on a day he logs nothing still loses the run.
+  const e=app(hub(REM),'2026-11-23T21:00:00-05:00');daily(e,'2026-10-01','2026-11-23',['2026-11-21']);e.activeLogKey=e.OPERATOR_STATE.activeDayId;
+  assert.equal(e.readStreak(),1,'a daily logger has no skip pattern: Saturday still ends the run');
+});
+
+// change C1 (round 10): after the day end moved 06:00 -> 10:00, a past day read "Wake up · Mon morning", last.
+test('V67 a past day keeps the morning it had after the day end moves',()=>{
+  const DAY=[{id:'wake',label:'Wake up',time:'07:00'},{id:'work',label:'Work',time:'08:00'},{id:'lunch',label:'Lunch',time:'12:00'},{id:'out',label:'Lights out',time:'22:30'}];
+  const c=app({bth_schedule:DAY},'2027-05-29T21:00:00-04:00');c.autoRollover();
+  c.clock('2027-05-30T21:00:00-04:00');c.autoRollover();c.setLog('2027-05-30',{...FULL,reading:true});
+  c.clock('2027-05-31T12:00:00-04:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  c.setOpCutoff('10:00');
+  c.save('bth_schedule',[{id:'wake',label:'Wake up',time:'14:30'},{id:'shift',label:'Shift',time:'18:00'},{id:'sleep',label:'Sleep',time:'07:00'}]);
+  c.activeLogKey='2027-05-30';const h=text(c.renderScheduleHtml());
+  assert.match(h,/The routine this day had/);
+  assert.doesNotMatch(h,/Wake up · Mon morning|Work · Mon morning/,h);
+  assert.ok(h.indexOf('Wake up')<h.indexOf('Lunch')&&h.indexOf('Lunch')<h.indexOf('Lights out'),'his old day in its own order: '+h);
+  // Today still runs on the new day end: Sleep at 07:00 is the next morning.
+  c.activeLogKey=c.OPERATOR_STATE.activeDayId;assert.match(text(c.renderScheduleHtml()),/Sleep · Tue morning/);
+});

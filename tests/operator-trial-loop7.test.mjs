@@ -67,7 +67,7 @@ test('V3 a row moved between dated rows stays between them on the days after',()
   assert.equal(c.rankStep('u2',-1),true);assert.equal(c.rankStep('u2',-1),true);assert.equal(c.rankStep('u2',-1),true);
   assert.deepEqual(order(),['d1','u2','d2','d3','u1'],'three MOVE UPs put it between the first two dated rows');
   for(const day of ['2026-11-17','2026-11-18','2026-11-19','2026-11-22','2026-11-25','2026-11-29']){
-    c.clock(day+'T21:00:00-05:00');const o=order().filter(id=>['d1','u2','d2','d3'].includes(id));
+    c.clock(day+'T21:00:00-05:00');const old=new Set(Array.from(c.rankView().old,t=>t.id)),o=order().filter(id=>['d1','u2','d2','d3'].includes(id)&&!old.has(id));
     assert.deepEqual(o,['d1','u2','d2','d3'].filter(id=>o.includes(id)),'on '+day+' the pinned row is still where it was put');
     if(day<'2026-11-30')assert.ok(c.rankPinned(c.hubLoad().tasks.find(t=>t.id==='u2'),c.Date.now()),'still pinned on '+day);
   }

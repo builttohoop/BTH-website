@@ -117,8 +117,8 @@ test('S8 a task with no day never turns OLD, and the list title counts the rows 
   const c=app(hub(tasks)),v=c.rankView();
   assert.deepEqual(Array.from(v.old,t=>t.id),['late'],'only the dated task over a week late is OLD');
   assert.equal(c.rankIsOld(tasks[0],Date.now()),false,'eight months idle with no day is still fresh');
-  assert.match(c.rankListHtml(),/RUNNING LIST · 10</,'9 undated + the money task; OLD is not in the title count');
-  c.cockpitShowOld=true;assert.match(c.rankListHtml(),/RUNNING LIST · 11</,'with OLD open the title counts those rows too');
+  assert.match(c.rankListHtml(),/RUNNING LIST · 11</,'round 10 (quick C2): 9 undated + the money task + the OLD one');
+  c.cockpitShowOld=true;assert.match(c.rankListHtml(),/RUNNING LIST · 11</,'the same count with OLD open');
 });
 
 test('S9 the add line: a month date beats its weekday, a short weekday at the end is the day, and times inside a name stay in the title',()=>{
