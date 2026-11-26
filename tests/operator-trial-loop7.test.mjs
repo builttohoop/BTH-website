@@ -476,3 +476,37 @@ test('V25 round-5 minors: money words, trailing due, empty workouts, hours note,
   c.el('qa-input').value='Fri: call the editor';assert.ok(c.quickAdd());
   assert.equal(plain(c.hubLoad().tasks).filter(t=>/call the editor/i.test(t.title)).length,2);
 });
+
+test('V26 round-6 quick C1: the NOT LOGGED card sits under the running list, so late money stays on the first screen',()=>{
+  const c=afterGap('2026-11-16'),h=c.renderCockpitHtml(c.getLog(c.OPERATOR_STATE.activeDayId));
+  const log=c.getLog(c.OPERATOR_STATE.activeDayId),add=h.indexOf(c.rankListHtml().slice(0,60)),card=h.indexOf('id="welcome-back"'),hab=h.indexOf(c.habitsHtml(log).slice(0,60));
+  assert.ok(add>=0&&card>0&&hab>0,'list, card and habits all render');
+  assert.ok(add<card,'running list comes before the card');assert.ok(card<hab,'card comes before habits');
+  assert.equal(h.split('id="welcome-back"').length-1,1,'the card renders once');
+});
+
+test('V27 round-6 change C1: a later day end reopens the day the old one closed, and the night log moves back to it',()=>{
+  const c=app({},'2026-11-16T21:00:00-05:00'),mon=c.OPERATOR_STATE.activeDayId;
+  c.clock('2026-11-17T07:05:00-05:00');c.autoRollover();
+  const tue=c.OPERATOR_STATE.activeDayId;assert.notEqual(tue,mon,'06:00 closed Monday by itself');
+  c.getLog(tue).water=6;c.getLog(tue).hours=1;c.persistOperator();
+  c.clock('2026-11-17T07:10:00-05:00');let asked='';c.confirm=m=>{asked=m;return true;};c.setOpCutoff('10:00');
+  assert.match(asked,/still Monday/,'it says which day it is');
+  assert.equal(c.OPERATOR_STATE.activeDayId,mon,'Monday is open again');
+  assert.equal(c.getLog(mon).water,6);assert.equal(c.getLog(mon).hours,1);
+  assert.equal(c.OPERATOR_STATE.days[tue],undefined,'the early Tuesday is gone');
+  c.clock('2026-11-17T10:01:00-05:00');c.autoRollover();
+  const tue2=c.OPERATOR_STATE.activeDayId;assert.notEqual(tue2,mon);
+  c.clock('2026-11-18T07:15:00-05:00');c.autoRollover();assert.equal(c.OPERATOR_STATE.activeDayId,tue2,'07:15 Wednesday is still Tuesday');
+  c.getLog(tue2).water=7;c.persistOperator();
+  assert.equal(c.getLog(mon).water,6,'Monday night is not written over');
+  c.confirm=()=>false;c.clock('2026-11-18T07:20:00-05:00');
+});
+
+test('V28 round-6 change C2: HABITS on the open day skips Training on a rest day, like the streak line',()=>{
+  const c=app({},'2026-11-17T21:00:00-05:00'),log={habitsV:2,habits:{}};
+  c.isGymDay=()=>false;const h=text(c.habitsHtml(log));
+  assert.match(h,/HABITS · 0\/2/);assert.match(h,/\(rest day\)/);
+  c.isGymDay=()=>true;assert.match(text(c.habitsHtml(log)),/HABITS · 0\/3/);
+  assert.match(text(c.habitsHtml({habitsV:2,habits:{},gymDay:false,gym:true})),/HABITS · 1\/3/,'a workout on a rest day still counts');
+});

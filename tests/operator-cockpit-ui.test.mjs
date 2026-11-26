@@ -69,7 +69,9 @@ const migrated={bth_cockpit_migrated_v1:{at:'2026-11-23T14:00:00.000Z',tasks:0,c
 test('U1 the open day leads with the cockpit; health and the log sit below it; the old hub card and plain task card are gone once migrated',()=>{
   const c=app({...migrated,bth_cal_cache_v1:CAL});
   const h=c.today();
-  for(const s of ['id="cockpit"','SCHEDULE','aria-label="Add a task"','aria-label="Say a task"','RUNNING LIST · 0','HABITS · 0/3','GOALS','HEALTH + LOG'])assert.ok(h.includes(s),s);
+  // Round 6 (change C2): Training counts only on a gym day, so the total follows the app's own answer.
+  const habits='HABITS · 0/'+(c.logIsGymDay({},c.activeLogKey)?3:2);
+  for(const s of ['id="cockpit"','SCHEDULE','aria-label="Add a task"','aria-label="Say a task"','RUNNING LIST · 0',habits,'GOALS','HEALTH + LOG'])assert.ok(h.includes(s),s);
   assert.ok(h.indexOf('id="cockpit"')<h.indexOf('HEALTH + LOG'),'BTH first, rest behind');
   assert.doesNotMatch(h,/id="hub-card"/,'the old BTH TASKS card is not on the open day');
   assert.doesNotMatch(h,/BTH CHECKLIST/,'the six boxes became three habits');
@@ -366,4 +368,39 @@ test('U18 a typed time goes up with the task: the place call carries the time an
   assert.equal(p[0].body.task.when.start,'2026-11-24T09:00:00-05:00');assert.equal(p[0].body.task.when.end,'2026-11-24T09:30:00-05:00');
   const s=c.hub().find(x=>x.id===t.id);assert.equal(s.when.start,'2026-11-24T09:00:00-05:00','the time is still on the task after the server answers');
   assert.equal(s.date,'2026-11-24');
+});
+
+test('U19 round-6 nights C1: KEEP ON THE LIST on a no-day add leaves no day, through every sync',async()=>{
+  const c=app(migrated,'2026-11-28T02:10:00-05:00');
+  const sug={blockId:'blk-thu',blockTitle:'BTH deep work',date:'2026-12-03',start:'2026-12-03T20:00:00-05:00',end:'2026-12-03T20:30:00-05:00'};
+  // The Worker keeps the task on the day it was asked for while Ty picks (as the real /place does).
+  c.srv.routes['POST /place']=(b,srv)=>{const t={...(b.task||srv.tasks.get(b.id))};t.date=b.date||t.date;srv.tasks.set(t.id,t);return [200,{ok:false,id:t.id,reason:'no_block',date:b.date,suggestion:sug}];};
+  const tick=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));};
+  c.el('qa-input').value='think about merch';const t=c.quickAdd();await tick();
+  assert.match(c.cockpit(),/KEEP ON THE LIST/);
+  c.placeSheetClose();await tick();
+  const mine=()=>c.hub().find(x=>x.id===t.id);
+  assert.equal(mine().date,'','no day on the phone');assert.equal(mine().needsPlace,false);
+  assert.equal(c.srv.tasks.get(t.id).date,'','the Worker copy has no day either');
+  await c.hubSync();await tick();assert.equal(mine().date,'','still no day after a sync');
+  c.setNow('2026-11-29T21:00:00-05:00');await c.hubSync();await tick();
+  assert.equal(mine().date,'');assert.doesNotMatch(c.cockpit(),/LATE[^<]*Think about merch|Think about merch[\s\S]{0,200}LATE/);
+});
+
+test('U20 round-6 nights C1: PLACE on today then KEEP ON THE LIST leaves no day; a later day says KEEP FOR it',async()=>{
+  const c=app(migrated,'2026-11-28T02:10:00-05:00');
+  const sug={blockId:'blk-thu',blockTitle:'BTH deep work',date:'2026-12-03',start:'2026-12-03T20:00:00-05:00',end:'2026-12-03T20:30:00-05:00'};
+  c.srv.routes['POST /place']=(b,srv)=>{const t={...(b.task||srv.tasks.get(b.id))};t.date=b.date||t.date;srv.tasks.set(t.id,t);return [200,{ok:false,id:t.id,reason:'no_block',date:b.date,suggestion:sug}];};
+  const tick=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));};
+  c.el('qa-input').value='think about merch';const t=c.quickAdd();await tick();
+  c.placeSheetClose();await tick();
+  const mine=()=>c.hub().find(x=>x.id===t.id);assert.equal(mine().date,'');
+  c.el('ck-pd-list-'+t.id).value=c.ckToday();c.ckPlace('list',t.id);await tick();
+  assert.match(c.cockpit(),/KEEP ON THE LIST/);
+  c.placeSheetClose();await tick();
+  assert.equal(mine().date,'','KEEP ON THE LIST takes today back off');assert.equal(c.srv.tasks.get(t.id).date,'');
+  await c.hubSync();await tick();assert.equal(mine().date,'');
+  c.el('ck-pd-list-'+t.id).value='2026-12-01';c.ckPlace('list',t.id);await tick();
+  assert.match(c.cockpit(),/KEEP FOR TUE, DEC 1/i);
+  c.placeSheetClose();await tick();assert.equal(mine().date,'2026-12-01','a later day Ty picked stays');
 });
