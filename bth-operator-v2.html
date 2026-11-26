@@ -836,7 +836,8 @@ function gapLeftText(left,n,soon){var who=n===1?'it counts':'they count';if(soon
 // Round 9 (quick C3): the days whose ask runs out first (the ones the countdown is really about).
 function gapSoonest(k,left){var a=load('bth_gap_asked')||{},o=gapOpens();return k.filter(function(x){if(!a[x])return false;var n=0;for(var i=0;i<o.length;i++)if(o[i]>a[x])n++;return Math.max(1,7-n)===left;});}
 // The gap line under Off leaves out the days in his normal gap.
-function gapBannerHtml(){var L=lapseShown().length,t='';if(L)t=L+' day'+(L===1?'':'s')+' now count'+(L===1?'s':'')+' as missed';else if(welcomeBackHtml()){var wk=awayGap().slice();Object.keys(gapPending()).forEach(function(x){if(wk.indexOf(x)<0)wk.push(x);});var w=wk.length;t=w+' day'+(w===1?'':'s')+' not logged · '+(w===1?'was it a day off?':'were they days off?');}else{var n=Object.keys(gapPending()).length;if(n)t=(todayHoldHtml(true)?'Answer today: ':'')+n+' day'+(n===1?'':'s')+' not answered';}
+function unansweredCounts(){return{total:Object.keys(gapPending()).length,held:Object.keys(streakHold()).length};}
+function gapBannerHtml(){var L=lapseShown().length,t='';if(L)t=L+' day'+(L===1?'':'s')+' now count'+(L===1?'s':'')+' as missed';else if(welcomeBackHtml()){var wk=awayGap().slice();Object.keys(gapPending()).forEach(function(x){if(wk.indexOf(x)<0)wk.push(x);});var w=wk.length;t=w+' day'+(w===1?'':'s')+' not logged · '+(w===1?'was it a day off?':'were they days off?');}else{var n=unansweredCounts().total;if(n)t=(todayHoldHtml(true)?'Answer today: ':'')+n+' day'+(n===1?'':'s')+' not answered in total';}
   return t?'<button class="ck-inline" id="gap-jump" style="display:block;margin:6px 0 4px;color:var(--gold);text-align:left;" onclick="gapJump()">'+esc(t)+' ↓</button>':'';}
 function gapJump(){var e=document.getElementById('gap-lapsed')||document.getElementById('welcome-back')||document.getElementById('today-hold-top')||document.getElementById('today-hold');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'center'});return !!e;}
 function gapLineDays(){var q=gapQuietFn();return awayGap().filter(function(k){return !q(k);});}
@@ -1213,7 +1214,7 @@ function dayAgenda(date,events,tasks){
   var blocks=calBlocks(all).map(function(b){return{block:b,tasks:[]};}),loose=[],open=(tasks||[]).filter(function(t){return t.date===date;});
   open.forEach(function(t){
     var s=Date.parse(t.when&&t.when.start),home=null;
-    blocks.forEach(function(x){if(t.blockEventId&&t.blockEventId===x.block.id||!t.blockEventId&&!isNaN(s)&&s>=Date.parse(x.block.start)&&s<Date.parse(x.block.end))home=home||x;});
+    blocks.forEach(function(x){if(!(ckPersonal(t)&&!isNaN(s))&&(t.blockEventId&&t.blockEventId===x.block.id||!t.blockEventId&&!isNaN(s)&&s>=Date.parse(x.block.start)&&s<Date.parse(x.block.end)))home=home||x;});
     if(home)home.tasks.push(t);else loose.push(t);
   });
   var byStart=function(a,b){return (Date.parse(a.when&&a.when.start)||9e15)-(Date.parse(b.when&&b.when.start)||9e15);};
@@ -1521,8 +1522,9 @@ function qaDate(p){
   while(opOf(at)<base)at=on(add(dateKey(new Date(at)),1));
   return opOf(at);
 }
+function qaDuplicate(p,date){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};return (hubLoad().tasks||[]).some(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(p.date?(x.date||'')===date:!x.date||x.date>=date);});}
 function qaSummary(p){
-  if(!p.title)return '';var date=qaDate(p),w=p.time?qaWhen(date,p.time,30):null,bits=[dayLabel(w?whenDay({when:w,date:date}):date)];
+  if(!p.title)return '';var date=qaDate(p);if(qaDuplicate(p,date))return 'Already on your list';var w=p.time?qaWhen(date,p.time,30):null,bits=[dayLabel(w?whenDay({when:w,date:date}):date)];
   if(w)bits.push(timeLabelIso(w.start));else if(p.blockHint)bits.push(p.blockHint==='morning'||p.blockHint==='afternoon'||p.blockHint==='evening'?p.blockHint+' block':'BTH '+p.blockHint+' block');else bits.push(p.date?'first free BTH block':'next free BTH block');
   bits.push((p.estimateMin||30)+' min');if(p.importance==='money')bits.push('money');else if(p.importance==='low')bits.push('low');
   return p.title+' → '+bits.join(' · ');
@@ -1546,7 +1548,7 @@ function quickAdd(){
   var date=qaDate(p),nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};
   var tk=ckToday(),twin=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&x.date<=tk));})[0]||null;
   if(twin){var tat=new Date().toISOString();qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});hubPush([twin.id]);var tw=hubFind(twin.id);toast('Already on your list · now set for '+dayLabel(date)+(p.time&&tw.when&&tw.when.start?' '+timeLabelIso(tw.when.start):''),3200);return tw;}
-  if((hubLoad().tasks||[]).some(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(p.date?(x.date||'')===date:!x.date||x.date>=date);})){toast('Already on your list');return null;}
+  if(qaDuplicate(p,date)){toast('Already on your list');return null;}
   var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,when:p.time?qaWhen(date,p.time,p.estimateMin||30):undefined,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
@@ -1612,10 +1614,10 @@ function ckDayHtml(date,tasks){
     x.tasks.forEach(function(t){h+=ckChipHtml(t,'d');});
     h+='</div>';
   });
-  var timed=ag.loose.filter(function(t){return t.when&&t.when.start;}),planned=ag.loose.filter(function(t){return !(t.when&&t.when.start)&&t.status!=='done';});
+  var personal=ag.loose.filter(function(t){return ckPersonal(t)&&t.when&&t.when.start;}),timed=ag.loose.filter(function(t){return !ckPersonal(t)&&t.when&&t.when.start;}),planned=ag.loose.filter(function(t){return !(t.when&&t.when.start)&&t.status!=='done';});
   if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d');});}
   if(planned.length){h+='<div class="ck-sub">Planned, not placed</div>';planned.forEach(function(t){h+=ckChipHtml(t,'d');});}
-  if(ag.other.length){h+='<div class="ck-sub">Also on your calendar</div>';ag.other.forEach(function(e){h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';});}
+  if(ag.other.length||personal.length){h+='<div class="ck-sub">Also on your calendar</div>';ag.other.forEach(function(e){h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';});personal.forEach(function(t){h+=ckChipHtml(t,'d');});}
   return h;
 }
 function ckWeekHtml(tasks){
@@ -1851,9 +1853,10 @@ function bthChecklistHtml(log){
   BTH_ITEMS.forEach(function(it){html+='<div class="btch-item '+(log[it.key]?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!log[it.key]+'" onclick="toggleBTH(\''+it.key+'\')">'+it.icon+' <span class="btch-label">'+it.label+'</span><span class="btch-check">'+(log[it.key]?'✓':'')+'</span></div>';});
   return html+'</div></div>';
 }
+function dueHabits(log){var rest=!log.gym&&logIsGymDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,nopost=!log.posted&&logIsPostDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false;return HABITS.filter(function(x){return !(rest&&x.field==='gym')&&!(nopost&&x.field==='posted');});}
 function habitsHtml(log){
   if(!habitsV2(log))return bthChecklistHtml(log);
-  var rest=!log.gym&&logIsGymDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,nopost=!log.posted&&logIsPostDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,list=HABITS.filter(function(x){return !(rest&&x.field==='gym')&&!(nopost&&x.field==='posted');}),n=list.filter(function(x){return habitOn(log,x);}).length,h='<div class="card ck-habits" id="ck-habits"><div class="card-title">HABITS · '+n+'/'+list.length+(log.off?' · DAY OFF':'')+'</div><div class="ck-habit-row">';
+  var rest=!log.gym&&logIsGymDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,nopost=!log.posted&&logIsPostDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,list=dueHabits(log),n=list.filter(function(x){return habitOn(log,x);}).length,h='<div class="card ck-habits" id="ck-habits"><div class="card-title">HABITS · '+n+'/'+list.length+(log.off?' · DAY OFF':'')+'</div><div class="ck-habit-row">';
   HABITS.forEach(function(x){var on=habitOn(log,x);h+='<button class="ck-habit'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="toggleHabit(\''+x.key+'\')"><span class="ck-habit-check" aria-hidden="true">'+(on?'✓':'○')+'</span>'+esc(x.label+(rest&&x.field==='gym'?' (rest day)':'')+(nopost&&x.field==='posted'?' (no post today)':''))+'</button>';});
   return h+'</div>'+(n===list.length?'<div class="btch-all-done" style="display:block;">FULL BTH DAY — LOCKED IN</div>':'')+'</div>';
 }
@@ -2042,10 +2045,10 @@ function schedAdd(){var sched=getSchedule();sched.push({id:'c'+Date.now().toStri
 function schedReset(){if(!confirm('Reset your schedule to the starting 8 items? Your edits will be lost.'))return;save('bth_schedule',DEFAULT_SCHEDULE.map(function(s){return Object.assign({},s);}));save('bth_schedule_mine',false);schedRerender();toast('Schedule reset');}
 function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(habitsV2(getLog(activeLogKey))?streakNeedText(getLog(activeLogKey),activeLogKey):sb.cur.bth===0?' · BTH needs all 6 boxes':'')+todayHoldText(sb);}
 function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH counts a day with BTH work done or a BTH task finished';}
-function todayHoldText(sb){var n=Object.keys(streakHold()).length;if(!n)return '';var m=streakIfMissedText(sb);var aw=awayGap(),o=Object.keys(streakHold()).filter(function(x){return aw.indexOf(x)<0;}).map(function(x){return holdFrom(x);}).sort(),dl='';if(o.length){var d=operatorDate(o[0]);d.setHours(12);d.setDate(d.getDate()+14);dl=' · answer by '+formatDate(d)+' at the latest to keep them';}
-  return ' · held while '+n+' day'+(n===1?' is':'s are')+' not answered'+(m?' ('+m+')':'')+dl;}
+function todayHoldText(sb){var n=unansweredCounts().held;if(!n)return '';var m=streakIfMissedText(sb);var aw=awayGap(),o=Object.keys(streakHold()).filter(function(x){return aw.indexOf(x)<0;}).map(function(x){return holdFrom(x);}).sort(),dl='';if(o.length){var d=operatorDate(o[0]);d.setHours(12);d.setDate(d.getDate()+14);dl=' · answer by '+formatDate(d)+' at the latest to keep them';}
+  return ' · '+n+' unanswered day'+(n===1?'':'s')+' still holding streaks'+(m?' ('+m+')':'')+dl;}
 function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId)el.textContent=todayStreakText(updateBests());}
-function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?HABITS.filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/3 habits':'/6 BTH'));el.textContent=parts.join(' · ');}
+function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?dueHabits(log).filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/'+dueHabits(log).length+' habits':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
   if(!editableDay())return;var dayId=activeLogKey,key=dayId+':'+field;clearTimeout(saveTimers[key]);
   pendingSaves[key]=function(){delete pendingSaves[key];delete saveTimers[key];var log=getLog(dayId);log[field]=value;setLog(dayId,log);if(lateLog&&dayId!==OPERATOR_STATE.activeDayId&&!lateSaveTold[dayId]){lateSaveTold[dayId]=1;toast('Saved to '+formatDate(operatorDate(dayId))+', not today',3200);}if(dayId===activeLogKey){if(field==='sleep'){twBridgeIn('sleep',value);twRefreshSum();}if(field==='bthHrs'){twBridgeIn('bthHrs',value===''?bthAutoHrs(dayId):value,dayId);twRefreshSum();}var bar=barId&&document.getElementById(barId);if(bar&&goal){var pct=Math.min(100,((parseFloat(value)||0)/goal)*100);bar.style.width=pct+'%';bar.className='bar-fill '+(pct>=100?'bar-green':colorClass);}renderMicroSummary();refreshAmberData();}};
@@ -2489,6 +2492,14 @@ function downloadICS(){
     var until='';if(item.until){var u=operatorDate(item.until);u.setDate(u.getDate()+shift);u.setHours(23,59,0,0);if(start>u)return;until=';UNTIL='+icsDate(u);}
     ids.push(item.id);sent.push({id:item.id,until:item.until||''});
     body.push('BEGIN:VEVENT','UID:bth-schedule-'+item.id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+icsDate(start),'DTEND:'+icsDate(end),'RRULE:FREQ=WEEKLY;BYDAY='+byday+until,'SUMMARY:'+icsSafe(item.label),'DESCRIPTION:BTH Operator schedule','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(item.label),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
+  });
+  // Dated open hub tasks are one-off events, with the same alert as routine items.
+  (hubLoad().tasks||[]).forEach(function(t){
+    if(!t||t.status==='done'||t.status==='removed'||!t.date||t.date<today||!t.when||!t.when.start)return;
+    var start=new Date(t.when.start);if(isNaN(start.getTime()))return;
+    var end=new Date(t.when.end);if(isNaN(end.getTime())||end<=start)end=new Date(start.getTime()+(t.estimateMin||30)*60000);
+    var id='task-'+t.id;ids.push(id);sent.push({id:id,until:''});
+    body.push('BEGIN:VEVENT','UID:bth-schedule-'+id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+icsDate(start),'DTEND:'+icsDate(end),'SUMMARY:'+icsSafe(t.title),'DESCRIPTION:BTH Operator task','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(t.title),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
   });
   // Items exported before and gone now go out cancelled under the same id, so the calendar drops them.
   // An item that ended by its own end date is not "removed": the calendar's copy already stops there.

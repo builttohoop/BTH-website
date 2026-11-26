@@ -88,7 +88,7 @@ test('V49 the counted-as-missed notice ages out after 7 opens',()=>{
 // quick C9, C10: "1 day", and the header counts habits.
 test('V50 one day away reads singular; the header counter says habits',()=>{
   assert.match(source,/t=w\+' day'\+\(w===1\?'':'s'\)\+' not logged · '\+\(w===1\?'was it a day off\?':'were they days off\?'\)/);
-  assert.match(source,/parts\.push\(bthCount\+\(v2\?'\/3 habits':'\/6 BTH'\)\);/);
+  assert.match(source,/parts\.push\(bthCount\+\(v2\?'\/'\+dueHabits\(log\)\.length\+' habits':'\/6 BTH'\)\);/);
 });
 
 // quick C4: one question at a time. The counted-as-missed notice waits behind the return card.
@@ -362,7 +362,7 @@ test('V74 a day opened early by SUBMIT THE DAY is still asked about when he skip
   assert.ok(!c.gapSeenDays().includes('2026-12-05'),'Saturday is not seen on Friday night');
   openOn(c,'2026-12-06');
   assert.ok(Object.keys(plain(c.gapPending())).includes('2026-12-05'),'Saturday is asked about');
-  assert.match(c.todayStreakText(c.updateBests()),/held while/,'and the streak is held, not reset');
+  assert.match(c.todayStreakText(c.updateBests()),/unanswered days? still holding streaks/,'and the streak is held, not reset');
 });
 
 // breaks C2 (round 11): back from 14 days away, two days later the streak read 1.
@@ -403,7 +403,7 @@ test('V77 a long blank stretch is asked about even on days he opened the app',()
   openOn(c,'2027-07-17');
   const p2=Object.keys(plain(c.gapPending()));
   ['2027-07-07','2027-07-13'].forEach(k=>assert.ok(p2.includes(k),k+' is still asked about two days later: '+p2));
-  assert.match(c.todayStreakText(c.updateBests()),/held while/);
+  assert.match(c.todayStreakText(c.updateBests()),/unanswered days? still holding streaks/);
   assert.equal(c.gapQuietFn()('2027-07-13'),false,'not his usual skip');
 });
 test('V77b one day he opened and did not log is still his usual skip',()=>{
