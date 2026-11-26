@@ -258,8 +258,8 @@ test('V13 small truths: an all-day task shows no 12:00 AM, the sync line counts 
   // Tue Nov 17 is not a gym day on a Mon/Wed/Fri routine he saved; the box was never ticked either way.
   const r=app({bth_schedule:plain(app().starterSchedule()),bth_schedule_mine:true},'2026-11-17T21:00:00-05:00');
   r.setLog('2026-11-17',{habitsV:2});r.activeLogKey='2026-11-17';
-  assert.match(r.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH streak needs both habits \(rest day\)$/);
-  r.setLog('2026-11-17',{habitsV:2,gymDay:true});assert.match(r.todayStreakText({cur:{bth:0,gym:0,read:0}}),/needs all 3 habits$/);
+  assert.match(r.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done or a BTH task finished$/);
+  r.setLog('2026-11-17',{habitsV:2,gymDay:true,habits:{bthBlock:true}});assert.doesNotMatch(r.todayStreakText({cur:{bth:1,gym:0,read:0}}),/BTH counts a day/,'the hint goes once today counts');
 });
 
 test('V14 week review: a week of days off says so; reminders due together show together',()=>{
@@ -412,14 +412,14 @@ test('V22 Content is owed only on the routine post days, like Training on gym da
   // Today (Tue): the habit card counts 1 of 1 and labels Content.
   c.activeLogKey='2026-11-17';c.setLog('2026-11-17',{habitsV:2,gymDay:false,habits:{bthBlock:true}});
   const h=text(c.habitsHtml(c.getLog('2026-11-17')));assert.match(h,/HABITS · 1\/1/);assert.match(h,/Content \(no post today\)/);assert.match(h,/FULL BTH DAY/);
-  assert.match(c.todayStreakText({cur:{bth:0,gym:0,read:0}}),/needs BTH work \(rest day, no post\)$/);
+  assert.doesNotMatch(c.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH counts a day/,'BTH work ticked: today already counts');
   // Posting anyway on a no-post day still counts and shows as done.
   c.setLog('2026-11-17',{habitsV:2,gymDay:false,habits:{bthBlock:true},posted:true});assert.match(text(c.habitsHtml(c.getLog('2026-11-17'))),/HABITS · 2\/2 .*✓ Content FULL BTH DAY/);
   // The closed day keeps its answer: a no-post day is stamped false, a post day gets no new field.
   const w=app({bth_schedule:sched,bth_schedule_mine:true},'2026-11-18T21:00:00-05:00');
-  w.setLog('2026-11-18',{habitsV:2});w.activeLogKey='2026-11-18';assert.match(w.todayStreakText({cur:{bth:0,gym:0,read:0}}),/needs both habits \(rest day\)$/);
+  w.setLog('2026-11-18',{habitsV:2});w.activeLogKey='2026-11-18';assert.match(w.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done or a BTH task finished$/);
   const t=app({bth_schedule:sched,bth_schedule_mine:true},'2026-11-19T21:00:00-05:00');
-  t.setLog('2026-11-19',{habitsV:2});t.activeLogKey='2026-11-19';assert.match(t.todayStreakText({cur:{bth:0,gym:0,read:0}}),/needs both habits \(no post today\)$/);
+  t.setLog('2026-11-19',{habitsV:2});t.activeLogKey='2026-11-19';assert.match(t.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done or a BTH task finished$/);
   // No post item in the routine: Content is owed every day, as before.
   const n=app({bth_schedule:[{id:'gym',label:'Gym',time:'17:00',days:[1]}],bth_schedule_mine:true},'2026-11-17T21:00:00-05:00');
   assert.equal(n.isPostDay(D('2026-11-17')),true);assert.equal(n.fullBthDay(work,D('2026-11-17')),false);
@@ -661,4 +661,23 @@ test('V12 a gym time before the day end keeps the days he picked, and the swap d
   assert.equal(c.isGymDay(new c.Date('2026-12-11T12:00:00')),false,'Fri Dec 11 is a rest day');
   c.schedEditing=true;c.updateSchedTime(0,'05:45');c.schedSetEditing(false);c.schedEditing=true;c.updateSchedTime(0,'05:40');c.schedSetEditing(false);
   assert.deepEqual(plain(c.schedClockDays(c.getSchedule()[0])),[2,4,6],'saving again never adds a day');
+});
+
+// Round 7, breaks C4 + quick C5: "BTH" means BTH work. A 10-day run with Friday as BTH work only (no gym, no post)
+// reset the BTH streak to 0 while the review still counted Friday as a BTH day. Now both count the same thing.
+test('V13b the BTH streak and the review BTH days count BTH work or a finished BTH task, and agree',()=>{
+  const c=app(undefined,'2026-11-21T12:00:00-05:00');
+  const work={habitsV:2,habits:{bthBlock:true}};
+  for(let i=1;i<=10;i++){const d=new c.Date('2026-11-21T12:00:00');d.setDate(d.getDate()-i);const k=c.dateKey(d);const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,i===1?{...work}:{...work,gym:true,posted:true});}
+  assert.equal(c.bthStreak(),10,'Friday with BTH work only keeps the run');
+  // A day with no box ticked but a BTH task finished counts too.
+  const d11=c.ensureOperatorDay('2026-11-10');d11.submitted=true;c.setLog(d11.id,{habitsV:2,gym:true});
+  assert.equal(c.bthWorkDay(c.getLog('2026-11-10'),'2026-11-10',{}),false,'gym only is not BTH work');
+  assert.equal(c.bthWorkDay(c.getLog('2026-11-10'),'2026-11-10',{'2026-11-10':1}),true,'a finished BTH task is');
+  assert.equal(c.bthWorkDay({habitsV:2,off:true,habits:{bthBlock:true}},'2026-11-10',{}),false,'a day off never counts');
+  // Legacy days keep the six-box rule.
+  assert.equal(c.bthWorkDay({posted:true},'2026-11-09',{}),false);
+  // Today: the rule shows until today counts, then it goes.
+  c.setLog(c.activeLogKey,{habitsV:2});assert.match(c.todayStreakText({cur:{bth:10,gym:0,read:0}}),/BTH counts a day with BTH work done or a BTH task finished$/);
+  c.setLog(c.activeLogKey,{...work});assert.doesNotMatch(c.todayStreakText({cur:{bth:11,gym:0,read:0}}),/BTH counts a day/);
 });
