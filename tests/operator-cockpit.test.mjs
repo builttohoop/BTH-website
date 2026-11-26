@@ -240,8 +240,8 @@ test('C12 year trials: late work sinks to OLD, a drag holds 14 days, a pin made 
   c.setNow('2026-11-18T10:00:00-05:00');
   const v=c.rankView(c.now());assert.ok(v.shown.some(t=>t.id==='added-today'),'a task added today is on screen even below the top 7');
   assert.ok(v.shown.some(t=>t.id==='slip'),'a task 3 days late is on screen behind eight money rows');
-  assert.equal(v.shown.length,11,'round 5 (breaks C1): the pin, all eight money rows, the task added today and the late one');assert.deepEqual(plain(v.old.map(t=>t.id)),['late']);assert.ok(!v.shown.some(t=>t.id==='late'),'OLD is hidden until opened');
-  let h=c.rankListHtml();assert.match(h,/RUNNING LIST · 15/,'round 10 (quick C2): the title counts every open task, OLD included');assert.match(h,/OLD · 1/);assert.match(h,/SHOW ALL 14/);
+  assert.equal(v.shown.length,14,'round 11 (breaks C10): eight money rows no longer use up the top 7, so all 14 fresh rows show');assert.deepEqual(plain(v.old.map(t=>t.id)),['late']);assert.ok(!v.shown.some(t=>t.id==='late'),'OLD is hidden until opened');
+  let h=c.rankListHtml();assert.match(h,/RUNNING LIST · 15/,'round 10 (quick C2): the title counts every open task, OLD included');assert.match(h,/OLD · 1/);assert.doesNotMatch(h,/SHOW ALL/);
   assert.match(c.rankTagsHtml(get('slip')),/LATE/);assert.doesNotMatch(c.rankTagsHtml(get('fresh-a')),/LATE/);
   assert.doesNotMatch(c.rankTagsHtml(get('stale-pin')),/PINNED/,'a lapsed drag is not called pinned');
   c.cockpitShowOld=true;h=c.rankListHtml();assert.match(h,/RUNNING LIST · 15/);assert.match(h,/ck-rank-row ck-rank-old" data-id="late"/);assert.match(h,/HIDE OLD/);

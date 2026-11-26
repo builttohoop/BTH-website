@@ -46,11 +46,11 @@ test('V2 a task due today or late is on the first screen, even behind seven mone
   const c=app(hub(tasks)),v=c.rankView(),ids=Array.from(v.shown,t=>t.id);
   assert.deepEqual(ids.slice(0,7),['m0','m1','m2','m3','m4','m5','m6'],'the rank is unchanged: money first');
   assert.ok(ids.includes('today'),'due today shows without SHOW ALL');assert.ok(ids.includes('late'),'three days late shows too');
-  assert.ok(!ids.includes('later')&&!ids.includes('none'),'future and undated plain work stay behind SHOW ALL');
+  assert.ok(ids.includes('later')&&ids.includes('none'),'round 11 (breaks C10): money does not use up the top 7, so the next plain work shows too');
   assert.ok(ids.includes('m7'),'round 5 (breaks C1): the eighth money row is on the first screen too');
   assert.ok(!ids.includes('gone'),'over a week late is OLD, behind its own toggle');
-  assert.equal(v.hidden,2,'SHOW ALL still counts what is hidden (the future and the undated row)');
-  const h=text(c.rankListHtml());assert.match(h,/Go live with the launch/);assert.match(h,/Renew the domain .*LATE/);assert.match(h,/SHOW ALL 12/);
+  assert.equal(v.hidden,0,'every fresh row fits: 8 money plus 4 plain');
+  const h=text(c.rankListHtml());assert.match(h,/Go live with the launch/);assert.match(h,/Renew the domain .*LATE/);assert.doesNotMatch(h,/SHOW ALL/);
   c.clock('2026-11-17T21:00:00-05:00');
   assert.ok(Array.from(c.rankView().shown,t=>t.id).includes('today'),'the next night it is late and still on screen');
 });
@@ -447,7 +447,7 @@ test('V24 days the app asked about stay in the question for 7 days from the ask,
   c=afterGap('2026-11-20');assert.match(text(c.welcomeBackHtml()),/\(7 days\)/);c.setLog('2026-11-20',{...FULL,reading:true});
   c.clock('2026-11-21T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),['2026-11-13','2026-11-14','2026-11-15','2026-11-16','2026-11-17','2026-11-18','2026-11-19']);
-  assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/held while 7 days are not answered \(BTH 1 · Gym 1 · Read 1 if they count as missed\) · answer by Friday, Nov 27 at the latest to keep them$/);
+  assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/held while 7 days are not answered \(BTH 1 · Gym 1 · Read 1 if they count as missed\) · answer by Friday, Dec 4 at the latest to keep them$/);
   // heavy round 7 C5: the line starts where the button starts; the day too old to log is a count.
   assert.match(text(c.todayHoldHtml()),/^Saturday, Nov 14 – Thursday, Nov 19 and 1 earlier day are not answered\..*LOG SAT FIRST/);
   // MISSED answers it for good.

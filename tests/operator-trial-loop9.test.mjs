@@ -133,7 +133,7 @@ test('V54 Mon: typed on a Monday is next Monday; Tue: is tomorrow; today: is tod
 
 // change C5 (round 9): a usual skip day says so in the review, the way the streak treats it.
 test('V55 the week review names a usual skip day as streak kept',()=>{
-  assert.match(source,/missed:quietRv\(k\)\?'Missed · your usual skip, streak kept':'Missed'/);
+  assert.match(source,/missed:quietRv\(k\)\?'Your usual skip · streak kept, not graded':'Missed'/);
 });
 
 // change C8 (round 9): shopping errands are personal, BTH shopping-cart work is not.
@@ -311,10 +311,10 @@ test('V70 the hold line gives its deadline and the banner counts what the card l
   const c=afterGap('2026-11-25');
   assert.doesNotMatch(c.todayStreakText(c.updateBests()),/answer by/,'all held days are the time away: no deadline');
   c.welcomeBackHtml();c.setLog('2026-11-18',{sleep:'7'});
-  assert.match(c.todayStreakText(c.updateBests()),/ · answer by Friday, Nov 27 at the latest to keep them$/);
+  assert.match(c.todayStreakText(c.updateBests()),/ · answer by Wednesday, Dec 9 at the latest to keep them$/);
   assert.match(text(c.welcomeBackHtml()),/\(11 days\)/);assert.match(text(c.gapBannerHtml()),/^11 days not logged/);
   // The day after the deadline, Nov 13 no longer holds the streak, as the line said.
-  c.clock('2026-11-28T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  c.clock('2026-12-10T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.ok(!c.streakHold()['2026-11-13']);
 });
 test('V71 YES, DAYS OFF says how many days it covers and ONLY THE DAYS AWAY leaves the older ones asked',()=>{
@@ -336,4 +336,110 @@ test('V72 THEY WERE DAYS OFF over more than 7 days asks once more before rewriti
   assert.equal(c.lapseOff(1),10);assert.equal(c.getLog('2026-10-01').off,true);assert.equal(c.lapseConfirm,false);
   // Up to 7 days stays one tap.
   const d=afterGap('2026-11-16');d.save('bth_gap_lapsed',span(d,'2026-10-01','2026-10-03'));assert.equal(d.lapseOff(),3);
+});
+
+// quick C1 (round 11): changing his post days re-graded past days (Nov 26 C 70 -> A+ 100).
+test('V73 a past day keeps the post days it ran under after the schedule changes',()=>{
+  const MWF=[{id:'wake',label:'Wake up',time:'14:30'},{id:'post',label:'Post content',time:'17:00',days:[1,3,5]}];
+  const c=app({bth_schedule:MWF},'2026-11-16T21:00:00-05:00');c.autoRollover();
+  c.setLog('2026-11-16',{habitsV:2,habits:{bthBlock:true},gym:true});
+  c.clock('2026-11-17T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  const mon=c.operatorDate('2026-11-16'),before=c.scoreDay(c.getLog('2026-11-16'),'2026-11-16');
+  assert.equal(c.isPostDay(mon),true);assert.equal(c.fullBthDay(c.getLog('2026-11-16'),'2026-11-16'),false,'Monday was a post day and he did not post');
+  c.save('bth_schedule',[{id:'wake',label:'Wake up',time:'14:30'},{id:'post',label:'Post content',time:'17:00',days:[2,4]}]);
+  assert.equal(c.isPostDay(mon),true,'Monday ran under the old post days');
+  assert.equal(c.fullBthDay(c.getLog('2026-11-16'),'2026-11-16'),false,'still not a full BTH day');assert.equal(c.scoreDay(c.getLog('2026-11-16'),'2026-11-16'),before,'the past grade does not move');
+  assert.equal(c.isPostDay(c.operatorDate('2026-11-23')),false,'next Monday follows the new post days');
+  assert.equal(c.isPostDay(c.operatorDate('2026-11-17')),true,'today follows the new post days');
+});
+
+// change C1 (round 11): SUBMIT THE DAY Friday 21:00, Saturday never opened, Sunday: streaks 12 -> 0 with no question.
+test('V74 a day opened early by SUBMIT THE DAY is still asked about when he skips it',()=>{
+  const c=app({},'2026-12-04T21:00:00-05:00');daily(c,'2026-11-22','2026-12-04');
+  openOn(c,'2026-12-04');c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},reading:true});
+  c.submitOperatorDay();assert.equal(c.dateKey(c.operatorDate(c.OPERATOR_STATE.activeDayId)),'2026-12-05');
+  c.gapSeen();
+  assert.ok(!c.gapSeenDays().includes('2026-12-05'),'Saturday is not seen on Friday night');
+  openOn(c,'2026-12-06');
+  assert.ok(Object.keys(plain(c.gapPending())).includes('2026-12-05'),'Saturday is asked about');
+  assert.match(c.todayStreakText(c.updateBests()),/held while/,'and the streak is held, not reset');
+});
+
+// breaks C2 (round 11): back from 14 days away, two days later the streak read 1.
+test('V75 the 2 weeks to answer run from the day he is first asked, not the day itself',()=>{
+  const c=app({},'2026-11-30T21:00:00-05:00');daily(c,'2026-11-01','2026-11-30');
+  openOn(c,'2026-11-30');c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},reading:true});
+  c.clock('2026-12-15T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.welcomeBackHtml();c.todayHoldHtml();
+  c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},reading:true});
+  openOn(c,'2026-12-17');
+  const h=c.streakHold();assert.ok(h['2026-12-01']&&h['2026-12-14'],'all 14 days away still hold: '+Object.keys(plain(h)));
+  assert.match(c.todayStreakText(c.updateBests()),/answer by Tuesday, Dec 29 at the latest/);
+  assert.doesNotMatch(c.todayStreakText(c.updateBests()),/Streaks · BTH 1 /);
+});
+
+// breaks C1 (round 11): a 2-3 day a week user got an F every week; his usual skip days scored 0.
+test('V76 a usual skip day is not graded as a 0 in the week review',()=>{
+  const c=app(undefined,'2027-05-12T21:00:00-04:00');
+  const all=span(c,'2027-02-01','2027-05-11'),on=all.filter(k=>[1,3,5].includes(new c.Date(k+'T12:00:00').getDay()));
+  daily(c,'2027-02-01','2027-05-12',all.filter(k=>!on.includes(k)));
+  openOn(c,'2027-05-12');c.reviewOffset=-1;
+  const w=text(c.renderWeekReview());
+  assert.match(w,/usual skips?, not graded/,w);assert.doesNotMatch(w,/\d missed/,w);assert.doesNotMatch(w,/Missed days score 0/);
+  assert.match(w,/Your usual skip · streak kept, not graded/);
+});
+
+// breaks C9 (round 11): sick 9 days, opened the app on 5 of them, logged nothing. No question on return,
+// the days read "your usual skip", the gym streak dropped to 0 and the week graded F.
+const mwfSeed=(c)=>{const all=span(c,'2027-02-01','2027-07-05');daily(c,'2027-02-01','2027-07-06',all.filter(k=>![1,3,5].includes(new c.Date(k+'T12:00:00').getDay())));};
+test('V77 a long blank stretch is asked about even on days he opened the app',()=>{
+  const c=app(undefined,'2027-07-05T21:00:00-04:00');mwfSeed(c);
+  ['2027-07-06','2027-07-07','2027-07-09','2027-07-11','2027-07-13'].forEach(k=>{openOn(c,k);c.gapSeen();});
+  openOn(c,'2027-07-15');
+  const w=text(c.welcomeBackHtml());
+  assert.match(w,/NOT LOGGED/,'a card on the way back');assert.match(w,/\(9 days\)/,w);
+  const p=Object.keys(plain(c.gapPending()));
+  ['2027-07-06','2027-07-13','2027-07-14'].forEach(k=>assert.ok(p.includes(k),k+' is asked about: '+p));
+  c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},gym:true,reading:true});
+  openOn(c,'2027-07-17');
+  const p2=Object.keys(plain(c.gapPending()));
+  ['2027-07-07','2027-07-13'].forEach(k=>assert.ok(p2.includes(k),k+' is still asked about two days later: '+p2));
+  assert.match(c.todayStreakText(c.updateBests()),/held while/);
+  assert.equal(c.gapQuietFn()('2027-07-13'),false,'not his usual skip');
+});
+test('V77b one day he opened and did not log is still his usual skip',()=>{
+  const c=app(undefined,'2027-07-05T21:00:00-04:00');mwfSeed(c);
+  openOn(c,'2027-07-06');c.gapSeen();
+  openOn(c,'2027-07-07');
+  assert.equal(c.welcomeBackHtml(),'');assert.ok(!Object.keys(plain(c.gapPending())).includes('2027-07-06'));
+  assert.equal(c.gapQuietFn()('2027-07-06'),true);
+});
+
+// breaks C10 (round 11): launch day, rows 1-9 money, 2026 STILL OWED? rows on screen, launch work behind SHOW ALL.
+test('V78 money does not use up the first screen and a year-old STILL OWED? row is not forced onto it',()=>{
+  const tasks=[];
+  for(let i=0;i<9;i++)tasks.push({id:'m'+i,title:'Launch spend '+i,importance:'money',status:'open',addedAt:'2027-09-0'+(1+i%5)+'T10:00:00-04:00',fieldsAt:{}});
+  tasks.push({id:'i1',title:'Order the banner $120',importance:'money',status:'open',date:'2026-11-27',addedAt:'2026-11-20T10:00:00-05:00',fieldsAt:{}});
+  tasks.push({id:'i2',title:'Fix the checkout link',importance:'money',status:'open',date:'2026-12-07',addedAt:'2026-12-01T10:00:00-05:00',fieldsAt:{}});
+  for(let i=0;i<7;i++)tasks.push({id:'L'+i,title:'Launch work '+i,status:'open',addedAt:'2027-08-28T1'+i+':00:00-04:00',fieldsAt:{}});
+  const c=app(hub(tasks),'2027-09-06T21:00:00-04:00'),v=c.rankView(),ids=Array.from(v.shown,t=>t.id);
+  for(let i=0;i<7;i++)assert.ok(ids.includes('L'+i),'L'+i+' on the first screen: '+ids.join(','));
+  for(let i=0;i<9;i++)assert.ok(ids.includes('m'+i),'money due now still shows');
+  assert.ok(!ids.includes('i1')&&!ids.includes('i2'),'STILL OWED? rows from 2026 wait behind SHOW ALL: '+ids.join(','));
+  assert.equal(v.hidden,2);assert.match(c.rankListHtml(),/SHOW ALL 18/);
+});
+
+// heavy C1 (round 11): his own gym sessions asked for a BTH block and a done one counted as BTH work.
+test('V79 a gym session he types is personal: no BTH block, not BTH work when done; gym content is still BTH',()=>{
+  const c=app(hub([]),'2026-12-07T21:00:00-05:00');const placed=[];c.placeTask=id=>{placed.push(id);return Promise.resolve(true);};
+  const add=line=>{c.el('qa-input').value=line;c.lastToast='';return c.quickAdd();};
+  for(const line of ['Tue: gym lower body','Sat: gym legs','Sat: gym full body','workout upper push','Wrap presents']){
+    const t=add(line);assert.ok(t,line);assert.match(c.lastToast,/Personal, so it stays out of your BTH blocks/,line);
+    assert.doesNotMatch(c.rankTagsHtml(c.hubFind(t.id)),/NEEDS A BLOCK/,line);
+  }
+  assert.equal(placed.length,0,'no gym session went into a BTH block');
+  for(const line of ['film the gym drill','Edit the workout video for BTH','Post the leg day carousel'])assert.ok(add(line),line);
+  assert.equal(placed.length,3,'content about training is still BTH work');
+  assert.equal(c.ckPersonal({title:'gym legs',importance:'money'}),false,'money is never personal');
+  const g=c.hubLoad().tasks.find(x=>/^gym legs$/i.test(x.title));assert.ok(g,'gym legs saved');c.lastToast='';c.hubDone(g.id);assert.equal(c.lastToast,'Done','not "BTH task done"');
+  assert.equal(Object.keys(c.hubDoneDayMap()).length,0,'a done gym session is not a BTH task done');
 });
