@@ -448,7 +448,8 @@ test('V24 days the app asked about stay in the question for 7 days from the ask,
   c.clock('2026-11-21T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),['2026-11-13','2026-11-14','2026-11-15','2026-11-16','2026-11-17','2026-11-18','2026-11-19']);
   assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/held while 7 days are not answered$/);
-  assert.match(text(c.todayHoldHtml()),/Nov 13 – .*Nov 19 are not answered/);
+  // heavy round 7 C5: the line starts where the button starts; the day too old to log is a count.
+  assert.match(text(c.todayHoldHtml()),/^Saturday, Nov 14 – Thursday, Nov 19 and 1 earlier day are not answered\..*LOG SAT FIRST/);
   // MISSED answers it for good.
   assert.equal(c.holdMissed(),true);assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'missed');
   // Left alone, the ask runs out after 7 more days he opens the app (asked Nov 20, opened daily, missed from Nov 27).
@@ -680,4 +681,33 @@ test('V13b the BTH streak and the review BTH days count BTH work or a finished B
   // Today: the rule shows until today counts, then it goes.
   c.setLog(c.activeLogKey,{habitsV:2});assert.match(c.todayStreakText({cur:{bth:10,gym:0,read:0}}),/BTH counts a day with BTH work done or a BTH task finished$/);
   c.setLog(c.activeLogKey,{...work});assert.doesNotMatch(c.todayStreakText({cur:{bth:11,gym:0,read:0}}),/BTH counts a day/);
+});
+
+// Round 7 (quick C2, change C1, breaks C6, heavy C6, nights C3): a 2-3 day a week user was asked about the days in
+// between on every open and his streaks sat "held" for months. His normal gaps are now quiet; a daily logger's
+// rare skip is still asked about.
+test('V37 a part-time pattern: normal gaps are not asked about and do not break a streak; a daily logger is still asked',()=>{
+  // Opens Mon, Wed, Fri for eight weeks (Sep 28 - Nov 20), reads each time; today is Mon Nov 23.
+  const c=app(undefined,'2026-11-23T21:00:00-05:00');
+  const d=new c.Date('2026-09-28T12:00:00');
+  while(c.dateKey(d)<'2026-11-23'){const k=c.dateKey(d),w=d.getDay();const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(w)?{habitsV:2,habits:{bthBlock:true},reading:true}:{});d.setDate(d.getDate()+1);}
+  c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.deepEqual(plain(c.gapPending()),{},'Sat and Sun are his normal gap: nothing to answer');
+  assert.equal(c.todayHoldHtml(),'');assert.doesNotMatch(c.todayStreakText(c.updateBests()),/held while/);
+  // His normal gap needs two weekends on record (the longest gap is set aside), so Oct 10-11 still ended the run;
+  // from Oct 12 every weekend is quiet: six weeks x 3 days.
+  assert.equal(c.readStreak(),18,'reading on every day he opens keeps the run');
+  assert.equal(c.bthStreak(),18,'BTH work on every day he opens keeps the run');
+  assert.equal(c.dayState('2026-11-21'),'missed','the grade still counts a quiet day as 0');
+  // A gap longer than his normal one is asked about, and holds the streak until he answers.
+  for(const k of ['2026-11-16','2026-11-18','2026-11-20'])c.setLog(c.ensureOperatorDay(k).id,{});
+  const p=Object.keys(plain(c.gapPending())).sort();assert.equal(p[0],'2026-11-14');assert.equal(p[p.length-1],'2026-11-22');
+  assert.match(c.todayStreakText(c.updateBests()),/held while 9 days are not answered$/);
+  // A daily logger who skips one day (two rare skips before it) is asked, as before.
+  const e=app(undefined,'2026-11-23T21:00:00-05:00');const g=new e.Date('2026-10-05T12:00:00');
+  while(e.dateKey(g)<'2026-11-23'){const k=e.dateKey(g),day=e.ensureOperatorDay(k);day.submitted=true;e.setLog(day.id,['2026-10-20','2026-11-04','2026-11-19'].includes(k)?{}:{reading:true});g.setDate(g.getDate()+1);}
+  e.activeLogKey=e.OPERATOR_STATE.activeDayId;
+  assert.deepEqual(Object.keys(plain(e.gapPending())),['2026-11-19'],'the one skipped day this week is asked about');
+  assert.equal(e.readStreak(),17,'held: the skip is stepped over until he answers (Nov 5 - Nov 22, less Nov 19)');
+  e.holdMissed();assert.equal(e.readStreak(),3);assert.equal(e.dayState('2026-11-19'),'missed');
 });

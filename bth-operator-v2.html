@@ -618,7 +618,7 @@ function walkOperatorDays(visit){
     if(visit(lg,inProgress,d)===false)break;d.setDate(d.getDate()-1);
   }
 }
-function calcStreak(fn){var n=0,hold=gapPending();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var ok=hasLogData(lg)&&fn(lg,d);if(ok){n++;return;}if(inProgress||hold[dateKey(d)])return;return false;});return n;}
+function calcStreak(fn){var n=0,hold=gapPending(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var ok=hasLogData(lg)&&fn(lg,d);if(ok){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 // A full BTH day: on habits, all three, except Training is not owed on a rest day (year trial: a rest day
 // broke the BTH streak); an older day keeps the six boxes. `when` is a date key or a Date.
 function fullBthDay(l,when){l=l||{};if(l.habitsV===2){var gd=typeof l.gymDay==='boolean'?l.gymDay:(when instanceof Date?isGymDay(when):logIsGymDay(l,when)),pd=typeof l.postDay==='boolean'?l.postDay:(when instanceof Date?isPostDay(when):logIsPostDay(l,when));return HABITS.every(function(h){return(h.field==='gym'&&!gd)||(h.field==='posted'&&!pd)||habitOn(l,h);});}return BTH_ITEMS.every(function(it){return l[it.key];});}
@@ -629,13 +629,13 @@ function bthCountText(l){l=l||{};if(l.habitsV===2)return HABITS.filter(function(
 // grade still weighs all three. A day from before the habits card keeps its six-box rule.
 function hubDoneDayMap(){var m={};hubLoad().tasks.forEach(function(t){var ms=Date.parse(t&&t.doneAt);if(t&&t.status==='done'&&!isNaN(ms)){var k=dateKey(opDate(new Date(ms)));m[k]=(m[k]||0)+1;}});return m;}
 function bthWorkDay(l,key,done){l=l||{};if(l.off)return false;if(done&&done[key])return true;if(l.habitsV===2)return habitOn(l,HABITS[0]);return hasLogData(l)&&BTH_ITEMS.every(function(it){return l[it.key];});}
-function bthStreak(){var done=hubDoneDayMap(),n=0,hold=gapPending();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var k=dateKey(d);if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k])return;return false;});return n;}
+function bthStreak(){var done=hubDoneDayMap(),n=0,hold=gapPending(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var k=dateKey(d);if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[h.key]);}
 // Whether Today talks in habits (x/3) or the old six boxes: a day already scored on habits, or, once the
 // cockpit is on, a day with none of the six boxes ticked.
 function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&&!BTH_ITEMS.some(function(it){return log[it.key];});}
 // Gym counts only on scheduled gym days. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
-function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=gapPending();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnClockDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}if(inProgress||hold[dateKey(d)])return;return false;});return n;}
+function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=gapPending(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnClockDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 function readStreak(){return calcStreak(function(l){return!!l.reading;});}
 // Saves a best the moment a streak beats it, from Today and on every day close. Never lowers one.
 function updateBests(){var cur={bth:bthStreak(),gym:gymStreak(),read:readStreak()},best={};['bth','gym','read'].forEach(function(k){var stored=Number(load('bth_best_'+k))||0;best[k]=Math.max(cur[k],stored);if(best[k]>stored)save('bth_best_'+k,best[k]);});return{cur:cur,best:best};}
@@ -745,12 +745,25 @@ function doneOnDayHtml(key){var done=hubDoneOn(key),h='<div class="card" id="don
 function gapActive(){var m={};hubLoad().tasks.forEach(function(t){if(!t)return;var a=Date.parse(t.doneAt||''),b=Date.parse(t.addedAt||'');if(t.status==='done'&&!isNaN(a))m[dateKey(opDate(new Date(a)))]=true;if((t.source==='app'||t.source==='voice')&&!isNaN(b))m[dateKey(opDate(new Date(b)))]=true;});return m;}
 // The second-longest run of not-logged days in the six weeks before day a: what a normal gap looks like.
 // A weekday-only logger stops being asked about weekends, and one long trip does not hide later gaps.
-function gapUsual(a,act){
+function gapUsual(a,act){var runs=gapRuns(a,act);return runs.length>1?runs[1]:0;}
+function gapRuns(a,act){
   var p=a.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),runs=[],run=0,seen=false;act=act||gapActive();
   for(var i=0;i<42;i++){d.setDate(d.getDate()-1);var k=dateKey(d),day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(!lg)break;if(lg.off)continue;
     if(hasLogData(lg)||act[k]){if(seen&&run)runs.push(run);run=0;seen=true;}else if(seen)run++;}
-  runs.sort(function(x,y){return y-x;});return runs.length>1?runs[1]:0;
+  runs.sort(function(x,y){return y-x;});return runs;
 }
+// Round 7 (quick C2, change C1, breaks C6, heavy C6, nights C3): someone who opens the app 2-3 days a week was
+// asked about the days in between on every open, and his streaks sat "held" for months. A run of not-logged days
+// is QUIET when skipping days is his pattern (5+ gaps in the six weeks before it) and the run is no longer than
+// his normal gap. A quiet day is not asked about and does not break a streak; the weekly grade still counts it
+// as 0. A daily logger has no such pattern, so a day he skips is still asked about and can still end a streak.
+function gapQuietFn(){var act=gapActive(),memo={},open=dateKey(operatorDate(OPERATOR_STATE.activeDayId));
+  function state(k){var day=findOperatorDay(k),lg=day?(day.log||{}):(legacyLoad('bth_d_',k)||{});if(lg.off)return 'off';return !hasLogData(lg)&&!act[k];}
+  return function(k){if(k in memo)return memo[k];if(k>=open||state(k)!==true)return memo[k]=false;
+    var p=k.split('-').map(Number),run=[k],b=new Date(p[0],p[1]-1,p[2],12),f=new Date(b),s,i,x;
+    for(i=0;i<60;i++){b.setDate(b.getDate()-1);x=dateKey(b);s=state(x);if(s==='off')continue;if(!s)break;run.unshift(x);}
+    for(i=0;i<60;i++){f.setDate(f.getDate()+1);x=dateKey(f);if(x>=open)break;s=state(x);if(s==='off')continue;if(!s)break;run.push(x);}
+    var runs=gapRuns(run[0],act),q=runs.length>=5&&run.length<=runs[1];run.forEach(function(y){memo[y]=q;});return q;};}
 // Not-logged days in the last n before the open day, wherever they sit (the Off card's "mark them off").
 function unloggedDays(n){
   var d=operatorDate(OPERATOR_STATE.activeDayId),keys=[],act=gapActive();d.setHours(12);
@@ -764,7 +777,7 @@ function awayGap(act){var d=operatorDate(OPERATOR_STATE.activeDayId),keys=[],flo
 // streak and do not read Missed. They count once he says NO, MISSED, or logs the open day without marking them.
 // Round 5 (breaks C2, quick C2/C3, change C4/C8): logging today no longer turns them Missed. A day stays "not
 // answered" while it is in the gap just behind today or inside the last 7 days; the line under the streaks answers it.
-function gapPending(){var m={},fl=gapFloor(),lo=catchUpMin();awayGap().forEach(function(k){m[k]=1;});unloggedDays(7).forEach(function(k){if(k>=lo&&(!fl||k>fl))m[k]=1;});gapHeld().forEach(function(k){m[k]=1;});return m;}
+function gapPending(){var m={},fl=gapFloor(),lo=catchUpMin(),quiet=gapQuietFn();awayGap().forEach(function(k){m[k]=1;});unloggedDays(7).forEach(function(k){if(k>=lo&&(!fl||k>fl))m[k]=1;});gapHeld().forEach(function(k){m[k]=1;});Object.keys(m).forEach(function(k){if(quiet(k))delete m[k];});return m;}
 // Days the card or the hold line has shown, with the open day they were first shown on.
 // Round 7 (breaks C5/C8): an ask runs out after 7 days he opened the app, not 7 calendar days, so a closed
 // app over a vacation never turns his held days Missed behind his back.
@@ -774,7 +787,7 @@ function gapAskSpent(at,o){var n=0;for(var i=0;i<o.length;i++)if(o[i]>at)n++;ret
 function gapAsk(keys){if(!keys||!keys.length)return;var a=load('bth_gap_asked')||{},at=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),o=gapNoteOpen(at),ch=false;Object.keys(a).forEach(function(k){if(gapAskSpent(a[k],o)){delete a[k];ch=true;}});keys.forEach(function(k){if(!a[k]){a[k]=at;ch=true;}});if(ch)save('bth_gap_asked',a);}
 function gapHeld(){var a=load('bth_gap_asked');if(!a||!Object.keys(a).length)return [];var fl=gapFloor(),open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),o=gapNoteOpen(open),act=gapActive();return Object.keys(a).filter(function(k){if(gapAskSpent(a[k],o)||k>=open||fl&&k<=fl||act[k])return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}).sort();}
 function gapWhenText(keys){var out=[],i=0;while(i<keys.length){var j=i;while(j+1<keys.length){var d=operatorDate(keys[j]);d.setHours(12);d.setDate(d.getDate()+1);if(dateKey(d)!==keys[j+1])break;j++;}out.push(formatDate(operatorDate(keys[i]))+(j>i?' – '+formatDate(operatorDate(keys[j])):''));i=j+1;}return out.join(', ');}
-function todayHoldHtml(){var k=Object.keys(gapPending()).sort(),n=k.length;if(!n||welcomeBackHtml())return '';gapAsk(k);var lo=catchUpMin(),rec=k.filter(function(x){return x>=lo;}),when=gapWhenText(k);
+function todayHoldHtml(){var k=Object.keys(gapPending()).sort(),n=k.length;if(!n||welcomeBackHtml())return '';gapAsk(k);var lo=catchUpMin(),rec=k.filter(function(x){return x>=lo;}),old=n-rec.length,when=rec.length?gapWhenText(rec)+(old?' and '+old+' earlier day'+(old===1?'':'s'):''):gapWhenText(k);
   return '<div class="input-sub" id="today-hold" style="margin-top:6px;line-height:1.6;">'+esc(when)+(n===1?' is':' are')+' not answered. Days left unanswered count as missed after you open the app on 7 more days.<div style="display:flex;flex-wrap:wrap;gap:0 20px;">'+(rec.length?'<button class="tw-link" style="width:auto;" onclick="catchUpDay(\''+rec[0]+'\')">LOG '+(rec.length===1?'IT':esc(formatDayLabel(rec[0])).toUpperCase()+' FIRST')+'</button>':'')+'<button class="tw-link" style="width:auto;" onclick="holdOff()">'+(n===1?'DAY OFF':'DAYS OFF')+'</button><button class="tw-link" style="width:auto;" onclick="holdMissed()">MISSED</button></div></div>';}
 function holdOff(){return setOffDays(Object.keys(gapPending()).sort(),true);}
 function holdMissed(){var k=Object.keys(gapPending()).sort();if(!k.length)return false;dismissGap(k[k.length-1]);return true;}
