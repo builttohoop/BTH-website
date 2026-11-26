@@ -142,3 +142,63 @@ test('V56 errands and holiday shopping are personal; cart emails and gift-card p
   ['Christmas shopping','Run errands','Buy new shoes','Holiday gifts for the kids','Return the clothes'].forEach(t=>assert.equal(p(t),true,t));
   ['Write the shopping cart email','Gift card promo email','BTH shopping list for merch','Edit the reel'].forEach(t=>assert.equal(p(t),false,t));
 });
+
+// breaks C5 (round 9): moving the day end later reopens yesterday even when old gaps were answered after it opened.
+test('V57 a later day end reopens yesterday when answered gap days were saved after it',()=>{
+  const c=app(undefined,'2027-03-01T21:00:00-05:00');
+  daily(c,'2027-02-20','2027-03-03');daily(c,'2027-03-05','2027-03-06');
+  c.clock('2027-03-06T20:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.equal(c.setOffDays(['2027-03-03','2027-03-04'],true),2);
+  c.clock('2027-03-07T06:30:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.equal(c.ckToday(),'2027-03-07','Sunday opened itself at 06:00');
+  c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{content:true},water:3});
+  c.clock('2027-03-07T07:00:00-05:00');c.setOpCutoff('08:00');
+  assert.equal(c.ckToday(),'2027-03-06','still Saturday under an 08:00 end');
+  assert.equal(c.getLog(c.OPERATOR_STATE.activeDayId).water,3,'the 06:30 water moved back to Saturday');
+  assert.equal(c.findOperatorDay('2027-03-07'),null,'the early Sunday is gone');
+});
+
+// nights C1/C2 (round 9): an open question beats old missed days, in the card and in the gold line.
+test('V58 a day he can still answer comes before the counted-as-missed notice',()=>{
+  const c=app(undefined,'2026-11-13T21:00:00-05:00');daily(c,'2026-10-20','2026-11-13',['2026-11-10']);
+  let k='2026-11-13';for(let i=0;i<8;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
+  assert.match(c.lapseHtml(),/COUNTED AS MISSED/);
+  const real=c.gapPending;c.gapPending=()=>({'2026-11-20':1});
+  assert.equal(c.lapseHtml(),'','the notice waits');
+  const b=text(c.gapBannerHtml());assert.match(b,/1 day not answered/,b);assert.doesNotMatch(b,/count as missed/);
+  c.gapPending=real;assert.match(c.lapseHtml(),/COUNTED AS MISSED/,'back once nothing is open');
+});
+
+// breaks C6 (round 9): a once-a-week user's 7-day gap after 6-day gaps is his rhythm, not a question.
+test('V59 a gap a day longer than a weekly rhythm stays quiet',()=>{
+  const c=app(undefined,'2027-05-11T21:00:00-04:00');
+  const logged=[];const d=new c.Date('2027-02-01T12:00:00');while(c.dateKey(d)<='2027-05-03'){logged.push(c.dateKey(d));d.setDate(d.getDate()+7);}
+  const all=span(c,'2027-02-01','2027-05-10');daily(c,'2027-02-01','2027-05-11',all.filter(k=>!logged.includes(k)));
+  openOn(c,'2027-05-11');
+  assert.equal(c.gapQuietFn()('2027-05-06'),true,'May 4-10 (7 days) after 6-day gaps');
+  assert.deepEqual(plain(c.gapLineDays()),[],'not asked on the return card');
+});
+
+// breaks C1 (round 9): saying a LATE task again moves it; a day word moves it again. One row throughout.
+test('V60 retyping a LATE task moves it instead of adding a twin',()=>{
+  const c=app(hub([{id:'g',title:'Groceries',status:'open',importance:'normal',date:'2026-12-03',when:{start:'2026-12-03T18:00:00-05:00',end:'2026-12-03T18:30:00-05:00'},addedAt:'2026-12-01T10:00:00-05:00',fieldsAt:{}}]),'2026-12-10T12:00:00-05:00');
+  c.el('qa-input').value='groceries';c.quickAdd();
+  const g=()=>c.hubLoad().tasks.filter(t=>t.title==='Groceries');
+  assert.equal(g().length,1);assert.equal(g()[0].date,'2026-12-10');assert.equal(g()[0].when,undefined,'the old Dec 3 time is dropped');
+  c.el('qa-input').value='Fri: groceries';c.quickAdd();
+  assert.equal(g().length,1);assert.equal(g()[0].date,'2026-12-11');
+  c.el('qa-input').value='Mon: groceries';c.quickAdd();
+  assert.equal(c.hubLoad().tasks.length,2,'a future-dated task is left alone: Monday is a new one');
+});
+
+// breaks C8 (round 9): a 10-task launch batch is on the first screen the next day, not under last winter's work.
+test('V61 a launch batch typed yesterday is on the first screen today',()=>{
+  const tasks=[];
+  for(let i=0;i<9;i++)tasks.push({id:'o'+i,title:'Old no-day '+i,status:'open',addedAt:'2027-0'+(i+1)+'-05T10:00:00-04:00',fieldsAt:{}});
+  for(let i=0;i<10;i++)tasks.push({id:'L'+i,title:'Launch task '+i,status:'open',addedAt:'2027-08-26T2'+i%4+':0'+i+':00-04:00',fieldsAt:{}});
+  const c=app(hub(tasks),'2027-08-27T17:00:00-04:00'),v=c.rankView(),ids=Array.from(v.shown,t=>t.id);
+  for(let i=0;i<10;i++)assert.ok(ids.includes('L'+i),'L'+i+' on the first screen: '+ids.join(','));
+  assert.equal(v.hidden,2,'two old no-day rows wait behind SHOW ALL');
+  c.clock('2027-09-04T17:00:00-04:00');const later=Array.from(c.rankView().shown,t=>t.id);
+  assert.equal(later.filter(x=>x[0]==='L').length,3,'a week on, the three newest still show; the rest wait their turn');
+});

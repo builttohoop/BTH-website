@@ -141,7 +141,7 @@ test('V6 the three newest tasks stay on the first screen; money due far out wait
   tasks.push({id:'n3',title:'Newest',status:'open',addedAt:'2026-11-14T10:00:00-05:00',fieldsAt:{}});
   tasks.push({id:'n0',title:'Fourth newest',status:'open',addedAt:'2026-11-11T10:00:00-05:00',fieldsAt:{}});
   const c=app(hub(tasks)),ids=()=>Array.from(c.rankView().shown,t=>t.id);
-  assert.deepEqual(ids(),['o0','o1','o2','o3','o4','o5','o6','n0','n1','n2','n3'].filter(x=>x!=='n0'),'top seven by rank, then the three newest in their ranked place');
+  assert.deepEqual(ids(),['o0','o1','o2','o3','o4','o5','o6','n0','n1','n2','n3'],'top seven by rank, then everything from the last 7 days in its ranked place (round 10: was the three newest)');
   c.clock('2026-11-27T21:00:00-05:00');assert.deepEqual(ids(),['o0','o1','o2','o3','o4','o5','o6','n3'],'two weeks on only the one still inside 14 days shows');
   c.clock('2026-11-29T21:00:00-05:00');assert.deepEqual(ids(),['o0','o1','o2','o3','o4','o5','o6']);
   // Money
