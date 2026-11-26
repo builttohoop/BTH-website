@@ -269,6 +269,8 @@
     .ck-sheet{border:2px solid var(--gold);}
     .ck-sheet .btn-primary,.ck-sheet .btn-secondary{margin-top:10px;}
     .ck-list-note{margin:-4px 0 8px;}
+    .ck-list-note summary{cursor:pointer;list-style:none;display:inline-block;text-decoration:underline;text-underline-offset:3px;}
+    .ck-list-note summary::-webkit-details-marker{display:none;}
     .ck-rank-old .ck-rank-title{opacity:.75;}
     .ck-rank-row:not(.ck-rank-old)+.ck-rank-old{margin-top:14px;}
     .ck-rank-row{display:flex;gap:6px;align-items:stretch;margin-top:6px;}
@@ -581,7 +583,7 @@ function schedSnap(id){if(!id||id===OPERATOR_STATE.activeDayId)return null;var d
 // A log counts as logged only when a real value is in it. `off` and the frozen `gymDay` flag are
 // bookkeeping, and an unticked box (false) or a cleared input ('') is not a log (ISS-0436).
 // `stub` marks a day the app was never opened (written on rollover, ISS-0555); it is bookkeeping too.
-var LOG_META_KEYS=['off','gymDay','stub'];
+var LOG_META_KEYS=['off','offAfter','gymDay','stub'];
 function hasLogData(d){if(!d)return false;return Object.keys(d).some(function(k){var v=d[k];return LOG_META_KEYS.indexOf(k)===-1&&v!==false&&v!==''&&v!==null&&v!==undefined;});}
 // Whether a logged day was a gym day: its frozen answer first, else the schedule for that date.
 // With neither (no date given), it counts as a gym day, the old rule.
@@ -594,7 +596,9 @@ function proteinTracked(d){return fieldTracked(d,'protein');}
 // and not marked down 35 points for boxes Ty never uses.
 function scoreParts(d,when){
   var goals=getGoals(),sl=parseFloat(d.sleep)||0,en=parseInt(d.energy)||0,bth=0;
-  if(d.habitsV===2)bth=HABITS.filter(function(h){return habitOn(d,h);}).length/HABITS.length*30;
+  // Round 9 (quick C6): a habit not due that day (Training on a rest day, Content off a post day) leaves the
+  // denominator, so a rest day with the BTH work done grades like a good day instead of a D.
+  if(d.habitsV===2){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=HABITS.filter(function(h){return habitOn(d,h);}).length;bth=Math.min(1,on/(due.length||1))*30;}
   else BTH_ITEMS.forEach(function(it){if(d[it.key])bth+=5;});
   return{sleep:fieldTracked(d,'sleep')?Math.min(20,(sl/8)*20):null,energy:fieldTracked(d,'energy')?Math.min(10,(en/7)*10):null,bth:bth,gym:d.gym||!logIsGymDay(d,when)?20:(!d.working?10:0),protein:proteinTracked(d)?Math.min(1,(parseFloat(d.protein)||0)/goals.protein)*15:null,water:fieldTracked(d,'water')?Math.min(1,(parseFloat(d.water)||0)/goals.water)*5:null};
 }
@@ -757,9 +761,11 @@ function gapTaskActive(){var m={};hubLoad().tasks.forEach(function(t){if(!t)retu
 // The second-longest run of not-logged days in the six weeks before day a: what a normal gap looks like.
 // A weekday-only logger stops being asked about weekends, and one long trip does not hide later gaps.
 function gapUsual(a,act){var runs=gapRuns(a,act);return runs.length>1?runs[1]:0;}
+// Round 9 (quick C2): a day he answered as off after the fact (offAfter) is still a gap in his pattern, so
+// answering the question never shrinks his normal gap and never lowers a streak. Days off he planned skip.
 function gapRuns(a,act){
   var p=a.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),runs=[],run=0,seen=false;act=act||gapActive();
-  for(var i=0,j=0;i<42&&j<400;j++){d.setDate(d.getDate()-1);var k=dateKey(d),day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(!lg)lg={};if(lg.off)continue;i++;
+  for(var i=0,j=0;i<42&&j<400;j++){d.setDate(d.getDate()-1);var k=dateKey(d),day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(!lg)lg={};if(lg.off&&!lg.offAfter)continue;i++;
     if(hasLogData(lg)||act[k]){if(seen&&run)runs.push(run);run=0;seen=true;}else if(seen)run++;}
   runs.sort(function(x,y){return y-x;});return runs;
 }
@@ -799,22 +805,28 @@ function gapAsk(keys){if(!keys||!keys.length)return;var at=dateKey(operatorDate(
 function gapHeld(){var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),o=gapNoteOpen(open);gapSweep(o,open);var a=load('bth_gap_asked');if(!a||!Object.keys(a).length)return [];var fl=gapFloor(),act=gapActive();return Object.keys(a).filter(function(k){if(gapAskSpent(a[k],o)||k>=open||fl&&k<=fl||act[k])return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}).sort();}
 function gapUnanswered(k,fl,act,open){if(k>=open||fl&&k<=fl||act[k])return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}
 // An ask that ran out (7 opens) is moved to bth_gap_lapsed so Today can say it now counts as missed.
-function gapSweep(o,open){var a=load('bth_gap_asked');if(!a)return;var gone=[],ch=false,fl,act,q;Object.keys(a).forEach(function(k){if(!gapAskSpent(a[k],o))return;if(!act){fl=gapFloor();act=gapActive();q=gapQuietFn();}if(gapUnanswered(k,fl,act,open)&&!q(k))gone.push(k);delete a[k];ch=true;});if(!ch)return;save('bth_gap_asked',a);if(gone.length){var L=load('bth_gap_lapsed')||[];gone.forEach(function(k){if(L.indexOf(k)<0)L.push(k);});L.sort();save('bth_gap_lapsed',L.slice(-60));}}
+function gapSweep(o,open){var a=load('bth_gap_asked');if(!a)return;var gone=[],ch=false,fl,act,q;Object.keys(a).forEach(function(k){if(!gapAskSpent(a[k],o))return;if(!act){fl=gapFloor();act=gapActive();q=gapQuietFn();}if(gapUnanswered(k,fl,act,open)&&!q(k))gone.push(k);delete a[k];ch=true;});if(!ch)return;save('bth_gap_asked',a);if(gone.length){var L=load('bth_gap_lapsed')||[];gone.forEach(function(k){if(L.indexOf(k)<0)L.push(k);});L.sort();save('bth_gap_lapsed',L.slice(-60));save('bth_gap_lapsed_seen',[]);}}
 function gapLapsed(){var L=load('bth_gap_lapsed')||[];if(!L.length)return [];var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),act=gapActive();return L.filter(function(k){return gapUnanswered(k,'',act,open);});}
-function lapseHtml(){var L=gapLapsed(),n=L.length;if(!n)return '';return '<div class="card" id="gap-lapsed" style="border-left-color:var(--gold);"><div class="card-title">COUNTED AS MISSED</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+esc(gapWhenText(L))+(n===1?' was':' were')+' never answered, so '+(n===1?'it now counts':'they now count')+' as missed. If '+(n===1?'it was a day':'they were days')+' off, say so and your streaks come back.</div><button class="btn-primary" onclick="lapseOff()">'+(n===1?'IT WAS A DAY OFF':'THEY WERE DAYS OFF')+'</button><button class="tw-link" onclick="lapseOk()">OK, MISSED</button></div>';}
-function lapseOff(){var L=gapLapsed();save('bth_gap_lapsed',[]);if(!L.length){renderToday();return 0;}return setOffDays(L,true);}
-function lapseOk(){save('bth_gap_lapsed',[]);renderToday();return true;}
+function lapseShown(){var L=gapLapsed();if(!L.length)return [];if(welcomeBackHtml()||todayHoldHtml(true))return [];
+  var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),s=load('bth_gap_lapsed_seen')||[];if(s.indexOf(open)<0){s.push(open);save('bth_gap_lapsed_seen',s);}
+  if(s.length>7){save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);return [];}return L;}
+function lapseHtml(){var L=lapseShown(),n=L.length;if(!n)return '';return '<div class="card" id="gap-lapsed" style="border-left-color:var(--gold);"><div class="card-title">COUNTED AS MISSED</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+esc(gapWhenText(L))+(n===1?' was':' were')+' never answered, so '+(n===1?'it now counts':'they now count')+' as missed. If '+(n===1?'it was a day':'they were days')+' off, say so and your streaks come back.</div><button class="btn-primary" onclick="lapseOff()">'+(n===1?'IT WAS A DAY OFF':'THEY WERE DAYS OFF')+'</button><button class="tw-link" onclick="lapseOk()">OK, MISSED</button></div>';}
+function lapseOff(){var L=gapLapsed();save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);if(!L.length){renderToday();return 0;}return setOffDays(L,true);}
+function lapseOk(){save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);renderToday();return true;}
 // Opens left before the oldest unanswered day counts as missed (1 = this is the last open).
 function gapLeft(k){var a=load('bth_gap_asked')||{},o=gapOpens(),left=7;k.forEach(function(x){if(!a[x])return;var n=0;for(var i=0;i<o.length;i++)if(o[i]>a[x])n++;if(7-n<left)left=7-n;});return Math.max(1,left);}
-function gapLeftText(left,n){return left>1?'Left unanswered, '+(n===1?'it counts':'they count')+' as missed after you open the app on '+left+' more days.':'Answer today: from your next open, '+(n===1?'it counts':'they count')+' as missed.';}
+function gapLeftText(left,n,soon){var who=n===1?'it counts':'they count';if(soon&&soon.length&&soon.length<n)who=gapWhenText(soon)+(soon.length===1?' counts':' count');
+  return left>1?'Left unanswered, '+who+' as missed after you open the app on '+left+' more days.'+(soon&&soon.length<n?' The rest have longer.':''):'Answer today: from your next open, '+who+' as missed.'+(soon&&soon.length<n?' The rest have longer.':'');}
+// Round 9 (quick C3): the days whose ask runs out first (the ones the countdown is really about).
+function gapSoonest(k,left){var a=load('bth_gap_asked')||{},o=gapOpens();return k.filter(function(x){if(!a[x])return false;var n=0;for(var i=0;i<o.length;i++)if(o[i]>a[x])n++;return Math.max(1,7-n)===left;});}
 // The gap line under Off leaves out the days in his normal gap.
-function gapBannerHtml(){var L=gapLapsed().length,t='';if(L)t=L+' day'+(L===1?'':'s')+' now count'+(L===1?'s':'')+' as missed';else if(welcomeBackHtml())t=awayGap().length+' days not logged · were they days off?';else if(todayHoldHtml(true)){var n=Object.keys(gapPending()).length;t='Answer today: '+n+' day'+(n===1?'':'s')+' not answered';}
+function gapBannerHtml(){var L=lapseShown().length,t='';if(L)t=L+' day'+(L===1?'':'s')+' now count'+(L===1?'s':'')+' as missed';else if(welcomeBackHtml()){var w=awayGap().length;t=w+' day'+(w===1?'':'s')+' not logged · '+(w===1?'was it a day off?':'were they days off?');}else if(todayHoldHtml(true)){var n=Object.keys(gapPending()).length;t='Answer today: '+n+' day'+(n===1?'':'s')+' not answered';}
   return t?'<button class="ck-inline" id="gap-jump" style="display:block;margin:6px 0 4px;color:var(--gold);text-align:left;" onclick="gapJump()">'+esc(t)+' ↓</button>':'';}
 function gapJump(){var e=document.getElementById('gap-lapsed')||document.getElementById('welcome-back')||document.getElementById('today-hold-top');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'center'});return !!e;}
 function gapLineDays(){var q=gapQuietFn();return awayGap().filter(function(k){return !q(k);});}
 function gapWhenText(keys){var out=[],i=0;while(i<keys.length){var j=i;while(j+1<keys.length){var d=operatorDate(keys[j]);d.setHours(12);d.setDate(d.getDate()+1);if(dateKey(d)!==keys[j+1])break;j++;}out.push(formatDate(operatorDate(keys[i]))+(j>i?' – '+formatDate(operatorDate(keys[j])):''));i=j+1;}return out.join(', ');}
 function todayHoldHtml(top){var k=Object.keys(gapPending()).sort(),n=k.length;if(!n||welcomeBackHtml())return '';gapAsk(k);var left=gapLeft(k);if(!!top!==(left<=2))return '';var lo=catchUpMin(),rec=k.filter(function(x){return x>=lo;}),old=n-rec.length,when=rec.length?gapWhenText(rec)+(old?' and '+old+' earlier day'+(old===1?'':'s'):''):gapWhenText(k);
-  return (top?'<div class="card" id="today-hold-top" style="border-left-color:var(--gold);"><div class="card-title">ANSWER TODAY</div>':'')+'<div class="input-sub" id="today-hold" style="margin-top:6px;line-height:1.6;">'+esc(when)+(n===1?' is':' are')+' not answered. '+esc(gapLeftText(left,n))+'<div style="display:flex;flex-wrap:wrap;gap:0 20px;">'+(rec.length?'<button class="tw-link" style="width:auto;" onclick="catchUpDay(\''+rec[0]+'\')">LOG '+(rec.length===1?'IT':esc(formatDayLabel(rec[0])).toUpperCase()+' FIRST')+'</button>':'')+'<button class="tw-link" style="width:auto;" onclick="holdOff()">'+(n===1?'DAY OFF':'DAYS OFF')+'</button><button class="tw-link" style="width:auto;" onclick="holdMissed()">MISSED</button></div></div>'+(top?'</div>':'');}
+  return (top?'<div class="card" id="today-hold-top" style="border-left-color:var(--gold);"><div class="card-title">ANSWER TODAY</div>':'')+'<div class="input-sub" id="today-hold" style="margin-top:6px;line-height:1.6;">'+esc(when)+(n===1?' is':' are')+' not answered. '+esc(gapLeftText(left,n,gapSoonest(k,left)))+'<div style="display:flex;flex-wrap:wrap;gap:0 20px;">'+(rec.length?'<button class="tw-link" style="width:auto;" onclick="catchUpDay(\''+rec[0]+'\')">LOG '+(rec.length===1?'IT':esc(formatDayLabel(rec[0])).toUpperCase()+' FIRST')+'</button>':'')+'<button class="tw-link" style="width:auto;" onclick="holdOff()">'+(n===1?'DAY OFF':'DAYS OFF')+'</button><button class="tw-link" style="width:auto;" onclick="holdMissed()">MISSED</button></div></div>'+(top?'</div>':'');}
 function holdOff(){return setOffDays(Object.keys(gapPending()).sort(),true);}
 function holdMissed(){var k=Object.keys(gapPending()).sort();if(!k.length)return false;dismissGap(k[k.length-1]);return true;}
 function loggedRunBefore(k,max){var p=k.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),n=0;for(var i=0;i<60&&n<max;i++){d.setDate(d.getDate()-1);var lg=getLog(dateKey(d));if(lg&&lg.off)continue;if(!lg||!hasLogData(lg))break;n++;}return n;}
@@ -1787,9 +1799,10 @@ function rankTagsHtml(t){
   if(t.when&&t.when.start)tags.push(dayLabel(whenDay(t))+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start)));else if(t.date)tags.push(dayLabel(t.date));
   return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';
 }
+var ckHelpOpen=false; // the "How it ranks" fold stays open across re-renders
 function rankListHtml(){
   var v=rankView(),s=v.s,ranked=v.ranked,fresh=v.fresh,vis=hubVisible(s),done=vis.length-ranked.length,shown=v.shown;
-  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+(v.oldOpen?ranked.length:fresh.length)+'</div><div class="input-sub ck-list-note">Ranked: money first, then due day, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD; money and no-day tasks never do. Money untouched for 30 days asks STILL OWED? and waits with the rest.</div><div id="ck-rank-list">';
+  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+(v.oldOpen?ranked.length:fresh.length)+'</div>'+(ranked.length?'<details class="input-sub ck-list-note"'+(ckHelpOpen?' open':'')+' ontoggle="ckHelpOpen=this.open"><summary>How it ranks</summary><div style="margin-top:4px;">Ranked: money first, then due day, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD; money and no-day tasks never do. Money untouched for 30 days asks STILL OWED? and waits with the rest.</div></details>':'')+'<div id="ck-rank-list">';
   if(!vis.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">No open tasks</div>';else if(!fresh.length)h+='<div class="no-data">Every task left is over a week past its day</div>';
   shown.forEach(function(t,i){
     var key='l:'+t.id,isOpen=cockpitOpenTask===key,isOld=v.old.indexOf(t)>=0;
@@ -1896,7 +1909,7 @@ function clearCarried(){
 // Off works on the active day and on a viewed past day.
 function toggleOffDay(){
   var key=activeLogKey;if(!editableDay()&&!findOperatorDay(key)){var made=ensureOperatorDay(key);made.submitted=true;persistOperator();}
-  var log=getLog(key);log.off=!log.off;setLog(key,log);renderToday();
+  var log=getLog(key);log.off=!log.off;delete log.offAfter;setLog(key,log);renderToday();
 }
 function offPlanned(){var v=load('bth_off_planned');return Array.isArray(v)?v:[];}
 function offPlannedClear(){save('bth_off_planned',[]);renderToday();toast('Days off coming cleared');}
@@ -1914,7 +1927,7 @@ function offRangeHtml(){
 function setOffDays(keys,sure){
   keys=Array.prototype.filter.call(keys||[],function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k);});if(!keys.length){toast('No days to mark');return 0;}
   if(!sure&&!confirm('Mark '+keys.length+' day'+(keys.length===1?'':'s')+' off? Off days skip grades and streaks.'))return 0;
-  keys.forEach(function(k){var day=findOperatorDay(k);if(!day){day=ensureOperatorDay(k);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;});
+  keys.forEach(function(k){var day=findOperatorDay(k);if(!day){day=ensureOperatorDay(k);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;day.log.offAfter=true;});
   persistOperator();renderToday();toast(keys.length+' off day'+(keys.length===1?'':'s')+' saved');return keys.length;
 }
 function gapOff(){var k=awayGap();Object.keys(gapPending()).forEach(function(x){if(k.indexOf(x)<0)k.push(x);});return setOffDays(k.sort(),true);}
@@ -2010,7 +2023,7 @@ function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.c
 function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH counts a day with BTH work done or a BTH task finished';}
 function todayHoldText(sb){var n=Object.keys(gapPending()).length;if(!n)return '';var m=streakIfMissedText(sb);return ' · held while '+n+' day'+(n===1?' is':'s are')+' not answered'+(m?' ('+m+')':'');}
 function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId)el.textContent=todayStreakText(updateBests());}
-function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?HABITS.filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/3 BTH':'/6 BTH'));el.textContent=parts.join(' · ');}
+function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?HABITS.filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/3 habits':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
   if(!editableDay())return;var dayId=activeLogKey,key=dayId+':'+field;clearTimeout(saveTimers[key]);
   pendingSaves[key]=function(){delete pendingSaves[key];delete saveTimers[key];var log=getLog(dayId);log[field]=value;setLog(dayId,log);if(lateLog&&dayId!==OPERATOR_STATE.activeDayId&&!lateSaveTold[dayId]){lateSaveTold[dayId]=1;toast('Saved to '+formatDate(operatorDate(dayId))+', not today',3200);}if(dayId===activeLogKey){if(field==='sleep'){twBridgeIn('sleep',value);twRefreshSum();}if(field==='bthHrs'){twBridgeIn('bthHrs',value===''?bthAutoHrs(dayId):value,dayId);twRefreshSum();}var bar=barId&&document.getElementById(barId);if(bar&&goal){var pct=Math.min(100,((parseFloat(value)||0)/goal)*100);bar.style.width=pct+'%';bar.className='bar-fill '+(pct>=100?'bar-green':colorClass);}renderMicroSummary();refreshAmberData();}};

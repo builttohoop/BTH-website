@@ -1,0 +1,111 @@
+// Trial loop 9: fixes from the round-9 year trials (TR-20261126-21..25). Real page script, fake clock.
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+process.env.TZ='America/New_York';
+const html=readFileSync(new URL('../bth-operator-v2.html',import.meta.url),'utf8');
+const mainSource=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+const source=mainSource.split("document.addEventListener('keydown'")[0];
+function app(seed={}, instant='2026-11-16T21:00:00-05:00'){
+  let now=+new Date(instant), seq=0, timers=new Map(), storage=new Map(Object.entries(seed).map(([k,v])=>[k,JSON.stringify(v)]));
+  class Clock extends Date { constructor(...a){super(...(a.length?a:[now]));} static now(){return now;} }
+  const elements=new Map();
+  const el=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',value:'',style:{},classList:{add(){},remove(){},toggle(){}},querySelectorAll(){return[];}});return elements.get(id);};
+  const c=vm.createContext({Date:Clock,console,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),key:i=>[...storage.keys()][i],get length(){return storage.size;}},document:{getElementById:el,querySelectorAll:()=>[],querySelector:()=>null},setTimeout:fn=>{timers.set(++seq,fn);return seq;},clearTimeout:id=>timers.delete(id),confirm:()=>true,window:{matchMedia:()=>({matches:false}),navigator:{}},Notification:class{static permission='granted';constructor(){c.shown++;}},shown:0});
+  vm.runInContext(source,c);c.window.Notification=c.Notification;
+  c.document.addEventListener=()=>{};c.document.body={};c.window.addEventListener=()=>{};c.navigator={};c.location={protocol:'file:'};c.setInterval=()=>{};c.MutationObserver=class{observe(){}};
+  c.toast=msg=>{c.lastToast=msg;c.toasts=(c.toasts||0)+1;};c.renderToday=()=>{};c.renderWeek=()=>{};c.renderNutrition=()=>{};c.renderMicroSummary=()=>{};c.twRefreshSum=()=>{};c.schedRerender=()=>{};
+  c.downloadFile=(name,body)=>{c.download={name,body};};
+  return Object.assign(c,{clock:s=>now=+new Date(s),el,originalToday:()=>{vm.runInContext('('+source.match(/function renderToday\(\)\{[\s\S]*?\n\}/)[0]+')()',c);return c.el('tab-today').innerHTML;}});
+}
+
+const plain=o=>JSON.parse(JSON.stringify(o));
+const hub=tasks=>({bth_cockpit_migrated_v1:true,bth_hub_tasks_v1:{version:1,schema:2,tasks}});
+
+const text=h=>String(h).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+const FULL={habitsV:2,habits:{bthBlock:true},gym:true,posted:true};
+
+// Build a logger from `from` up to (not including) `to`; skip = keys left empty.
+function daily(c,from,to,skip=[]){const d=new c.Date(from+'T12:00:00');while(c.dateKey(d)<to){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,skip.includes(k)?{}:{habitsV:2,habits:{bthBlock:true},reading:true});d.setDate(d.getDate()+1);}}
+function openOn(c,k){c.clock(k+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.lapseHtml();c.welcomeBackHtml();c.todayHoldHtml();c.todayHoldHtml(true);}
+const span=(c,a,b)=>{const o=[],d=new c.Date(a+'T12:00:00');while(c.dateKey(d)<=b){o.push(c.dateKey(d));d.setDate(d.getDate()+1);}return o;};
+
+// quick C2 (round 9): THEY WERE DAYS OFF lowered his streak. Old gaps he answered as days off stopped counting
+// as gaps in his skip pattern, so his normal gap shrank and a recent quiet gap stopped being quiet.
+test('V46 answering old gaps as days off never lowers a streak',()=>{
+  const c=app(undefined,'2027-05-03T21:00:00-04:00');
+  // A part-timer: 2-day gaps most weeks, one 3-day gap, and two long gaps (6 and 4 days) that lapsed in March/April.
+  const old=[...span(c,'2027-03-25','2027-03-30'),...span(c,'2027-04-05','2027-04-08')];
+  const small=[['02-20','02-21'],['03-02','03-03'],['03-09','03-10'],['03-15','03-16'],['03-19','03-20'],['04-12','04-13'],['04-16','04-17'],['04-21','04-23']];
+  const skip=[...old,...small.flatMap(([x,y])=>span(c,'2027-'+x,'2027-'+y))];
+  daily(c,'2027-02-01','2027-05-03',skip);c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  const before=plain(c.updateBests().cur);
+  assert.ok(before.bth>=12,'the quiet Apr 21-23 gap is stepped over: '+JSON.stringify(before));
+  assert.equal(c.setOffDays(old,true),old.length);
+  assert.equal(c.getLog('2027-03-25').offAfter,true,'marked off after the fact');
+  const after=plain(c.updateBests().cur);
+  assert.ok(after.bth>=before.bth&&after.read>=before.read,'before '+JSON.stringify(before)+' after '+JSON.stringify(after));
+  assert.equal(c.hasLogData(c.getLog('2027-03-25')),false,'an answered-off day is still not a logged day');
+  // Planned days off (no offAfter) are skipped instead: without the flag this is the round-9 bug.
+  old.forEach(k=>{const lg=c.getLog(k);delete lg.offAfter;c.setLog(k,lg);});
+  const bug=plain(c.updateBests().cur);
+  assert.ok(bug.bth<before.bth,'without the flag the pattern shrinks '+JSON.stringify(before)+JSON.stringify(bug));
+});
+
+function logToday(c){c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},reading:true});}
+const nextKey=(c,k,n=1)=>{const d=new c.Date(k+'T12:00:00');d.setDate(d.getDate()+n);return c.dateKey(d);};
+
+// quick C1: the ranking explainer no longer pushes the tasks off the first screen.
+test('V47 the running list explainer folds behind How it ranks and stays open once opened',()=>{
+  const c=app(hub([{id:'a',title:'Edit the reel',status:'open',importance:'normal',addedAt:'2026-11-10T10:00:00-05:00',fieldsAt:{}}]));
+  let h=c.rankListHtml();
+  assert.match(h,/<details class="input-sub ck-list-note" ontoggle="ckHelpOpen=this\.open"><summary>How it ranks<\/summary><div[^>]*>Ranked: money first/);
+  c.ckHelpOpen=true;h=c.rankListHtml();assert.match(h,/<details class="input-sub ck-list-note" open /);
+});
+
+// quick C3: the countdown names the days it is about when they run out at different opens.
+test('V48 the countdown names the soonest days when the asks started on different opens',()=>{
+  const c=app(undefined,'2026-11-13T21:00:00-05:00');
+  daily(c,'2026-10-20','2026-11-13',['2026-11-10']);
+  openOn(c,'2026-11-13');logToday(c);
+  openOn(c,'2026-11-14');openOn(c,'2026-11-15');logToday(c);
+  const h=text(c.todayHoldHtml());
+  assert.match(h,/are not answered\. Left unanswered, Tuesday, Nov 10 counts as missed after you open the app on 5 more days\. The rest have longer\./,h);
+});
+
+// quick C5: the COUNTED AS MISSED notice goes away by itself after 7 more opens; the days stay missed.
+test('V49 the counted-as-missed notice ages out after 7 opens',()=>{
+  const c=app(undefined,'2026-11-13T21:00:00-05:00');daily(c,'2026-10-20','2026-11-13',['2026-11-10']);
+  let k='2026-11-13';for(let i=0;i<8;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
+  assert.match(c.lapseHtml(),/COUNTED AS MISSED/);
+  for(let i=0;i<6;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
+  assert.match(c.lapseHtml(),/COUNTED AS MISSED/,'still there on the 6th open after');
+  openOn(c,k);logToday(c);
+  assert.equal(c.lapseHtml(),'');assert.equal(c.gapBannerHtml(),'');assert.equal(c.dayState('2026-11-10'),'missed');
+});
+
+// quick C9, C10: "1 day", and the header counts habits.
+test('V50 one day away reads singular; the header counter says habits',()=>{
+  assert.match(source,/t=w\+' day'\+\(w===1\?'':'s'\)\+' not logged · '\+\(w===1\?'was it a day off\?':'were they days off\?'\)/);
+  assert.match(source,/parts\.push\(bthCount\+\(v2\?'\/3 habits':'\/6 BTH'\)\);/);
+});
+
+// quick C4: one question at a time. The counted-as-missed notice waits behind the return card.
+test('V51 the counted-as-missed notice waits while the return card asks, then comes back',()=>{
+  const c=app(undefined,'2026-11-13T21:00:00-05:00');daily(c,'2026-10-20','2026-11-13',['2026-11-10']);
+  let k='2026-11-13';for(let i=0;i<8;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
+  assert.match(c.lapseHtml(),/COUNTED AS MISSED/);
+  openOn(c,nextKey(c,k,6));
+  assert.match(c.welcomeBackHtml(),/welcome-back/);assert.equal(c.lapseHtml(),'','only the return card asks');
+  assert.doesNotMatch(c.gapBannerHtml(),/now count as missed/);
+  c.gapOff();assert.match(c.lapseHtml(),/COUNTED AS MISSED/,'once that is answered the notice is back');
+});
+
+// quick C6: a rest day with the BTH work done is not a D.
+test('V52 Training off a gym day and Content off a post day leave the grade',()=>{
+  const c=app();
+  assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gymDay:false,postDay:false}),100);
+  assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gymDay:true,postDay:false}),Math.round((15+10)/50*100),'a gym day without the gym still costs');
+  assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gym:true,posted:true,gymDay:true}),100);
+});
