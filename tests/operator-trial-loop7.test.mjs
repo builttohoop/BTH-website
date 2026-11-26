@@ -202,7 +202,7 @@ test('V9 "ask me first, then count": an unanswered gap holds the streak and does
   // (held) and the line under the streaks still asks.
   c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});assert.equal(Object.keys(plain(c.gapPending())).length,3);
   assert.equal(c.updateBests().cur.bth,4);assert.equal(c.dayState('2026-11-14'),'pending');assert.equal(c.welcomeBackHtml(),'');
-  assert.match(text(c.todayHoldHtml()),/Nov 13.*Nov 15.*are not answered\. Days left unanswered count as missed 7 days after the app first asks..*LOG .* FIRST DAYS OFF MISSED/);
+  assert.match(text(c.todayHoldHtml()),/Nov 13.*Nov 15.*are not answered\. Days left unanswered count as missed after you open the app on 7 more days..*LOG .* FIRST DAYS OFF MISSED/);
   // A week or more away is still asked about after he logs today, so it is still held.
   c=afterGap('2026-11-21');c.setLog('2026-11-21',{sleep:'7'});
   assert.equal(c.awayGap().length,8);assert.equal(Object.keys(plain(c.gapPending())).length,8);assert.equal(c.updateBests().cur.read,4);
@@ -448,9 +448,9 @@ test('V24 days the app asked about stay in the question for 7 days from the ask,
   assert.match(text(c.todayHoldHtml()),/Nov 13 – .*Nov 19 are not answered/);
   // MISSED answers it for good.
   assert.equal(c.holdMissed(),true);assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'missed');
-  // Left alone, the ask runs out 7 days after it was made (asked Nov 20, missed from Nov 27).
+  // Left alone, the ask runs out after 7 more days he opens the app (asked Nov 20, opened daily, missed from Nov 27).
   c=afterGap('2026-11-20');c.welcomeBackHtml();c.setLog('2026-11-20',{...FULL,reading:true});
-  for(const d of ['21','22','23','24','25','26']){c.clock('2026-11-'+d+'T21:00:00-05:00');c.autoRollover();c.setLog('2026-11-'+d,{...FULL,reading:true});}
+  for(const d of ['21','22','23','24','25','26']){c.clock('2026-11-'+d+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapPending();c.setLog('2026-11-'+d,{...FULL,reading:true});}
   c.activeLogKey=c.OPERATOR_STATE.activeDayId;assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'still held on Nov 26');
   c.clock('2026-11-27T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'missed');
@@ -620,4 +620,24 @@ test('V35 the weekly grade counts a missed day as 0 and says so; a day not answe
   // Days off are not graded at all.
   const d=afterGap('2026-11-16');d.gapOff();assert.equal(d.reviewShift(-1),true);
   const w2=text(d.renderWeekReview());assert.match(w2,new RegExp(Math.round(sum/4)+'/100 AVG · 4 days logged'));assert.doesNotMatch(w2,/missed|not answered/);
+});
+
+test('V36 held days stay held while the app is closed; the ask runs out only after 7 days he opened it (breaks round 7 C5)',()=>{
+  const c=afterGap('2026-11-16');assert.match(text(c.welcomeBackHtml()),/Were they days off\?/);
+  c.setLog('2026-11-16',{...FULL,reading:true});
+  // Vacation: the app stays closed for two weeks.
+  c.clock('2026-11-30T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  let p=Object.keys(plain(c.gapPending()));
+  assert.ok(p.includes('2026-11-13'),'Nov 13 is still not answered after 2 weeks closed');
+  assert.equal(c.dayState('2026-11-13'),'pending');
+  // DAYS OFF still covers the old held days.
+  const d=afterGap('2026-11-16');d.welcomeBackHtml();d.setLog('2026-11-16',{...FULL,reading:true});
+  d.clock('2026-11-30T21:00:00-05:00');d.autoRollover();d.activeLogKey=d.OPERATOR_STATE.activeDayId;
+  d.holdOff();assert.equal(d.getLog('2026-11-13').off,true);assert.equal(d.getLog('2026-11-15').off,true);
+  // Back home, he opens it daily and ignores it: on the 7th open after the first ask, the old days count as missed.
+  for(let i=1;i<=5;i++){c.clock('2026-12-0'+i+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapPending();}
+  assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'6 opens after Nov 16 (Nov 30, Dec 1-5): still held');
+  c.clock('2026-12-06T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.ok(!Object.keys(plain(c.gapPending())).includes('2026-11-13'),'7th open: no longer held');
+  assert.equal(c.dayState('2026-11-13'),'missed');
 });
