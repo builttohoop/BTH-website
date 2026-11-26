@@ -348,7 +348,7 @@ test('V20 a routine time saves what the field shows; a past day keeps the routin
   const c=app({},'2026-11-16T21:00:00-05:00');c.autoRollover();c.setLog('2026-11-16',{sleep:'7'});
   c.clock('2026-11-17T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   const was=c.getSchedule()[2].time;assert.equal(was,'08:00');
-  assert.match(c.renderScheduleHtml(),/data-sidx="2" onfocus="schedTimeFocus\(this\)" onblur="schedTimeBlur\(this\)"/,'the field saves on blur');
+  assert.match(c.renderScheduleHtml(),/data-sidx="2" onfocus="schedTimeFocus\(this\)" onblur="schedTimeBlur\(this,event\)"/,'the field saves on blur');
   // Typed digit by digit, only the half-typed value fired a change; leaving the field saves the final one.
   const field={value:'08:45',getAttribute:k=>k==='data-sidx'?'2':null};
   assert.equal(c.schedTimeBlur(field),true);assert.equal(c.getSchedule()[2].time,'08:45');
@@ -533,4 +533,30 @@ test('V30 round-6 breaks C14: money untouched for 30 days asks STILL OWED? and w
   assert.deepEqual(order().slice(0,3).sort(),['fresh','soon','thumb'],'STILL OWED: money again');
   c.clock('2026-12-27T21:00:00-05:00');assert.equal(order().indexOf('thumb')>order().indexOf('film'),true,'30 more quiet days: it waits again');
   assert.deepEqual(plain(c.hubFieldsAt({owed:'2026-11-26T12:00:00Z',x:'2026-11-26T12:00:00Z'})),{owed:'2026-11-26T12:00:00Z'});
+});
+
+test('V31 four routine times typed one after another with Tab all save; the card re-sorts once he leaves it (heavy round 6 C1)',()=>{
+  const c=app({},'2026-11-17T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  let redraws=0;c.schedRerender=()=>{redraws++;};
+  const f=i=>({value:c.getSchedule()[i].time,getAttribute:k=>k==='data-sidx'?String(i):null});
+  const fields=[0,1,2,3].map(f),outside={};
+  c.el('sched-card').contains=x=>fields.includes(x);
+  const want=['04:30','09:45','13:10','23:55'];
+  for(let i=0;i<4;i++){
+    const fl=fields[i];c.schedTimeFocus(fl);
+    // typed key by key: only the change events fire while he is in the field
+    assert.equal(c.updateSchedTime(i,want[i],fl),true);fl.value=want[i];
+    // Tab moves focus to the next field in the card (the last one leaves the card)
+    c.lastToast='';assert.equal(c.schedTimeBlur(fl,{relatedTarget:i<3?fields[i+1]:outside}),true);
+    assert.match(c.lastToast,/Schedule updated/,'each field still confirms');
+    assert.equal(redraws,i<3?0:1,i<3?'no redraw while he is still in the card, so the next field survives':'one redraw when he leaves');
+  }
+  assert.deepEqual([0,1,2,3].map(i=>c.getSchedule()[i].time),want,'every typed time saved');
+  // a field left for a spot outside the card with no change still flushes a held re-sort
+  const g=f(4);c.schedTimeFocus(g);c.updateSchedTime(4,'05:05',g);g.value='05:05';
+  c.schedTimeBlur(g,{relatedTarget:fields[0]});assert.equal(redraws,1);
+  c.schedTimeFocus(fields[0]);c.schedTimeBlur(fields[0],{relatedTarget:null});assert.equal(redraws,2,'leaving the card draws the held order');
+  // DONE draws it too
+  c.schedTimeFocus(g);c.updateSchedTime(4,'05:10',g);g.value='05:10';c.schedTimeBlur(g,{relatedTarget:fields[1]});
+  c.schedSetEditing(false);assert.ok(redraws>=3);assert.equal(c.getSchedule()[4].time,'05:10');
 });
