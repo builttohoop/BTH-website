@@ -37,7 +37,7 @@ test('V1 a dollar amount makes a task money; "pay" does too; "paid ads" does not
 
 test('V2 a task due today or late is on the first screen, even behind seven money rows',()=>{
   const tasks=[];
-  for(let i=0;i<8;i++)tasks.push({id:'m'+i,title:'Money '+i,status:'open',importance:'money',addedAt:'2026-10-0'+(i+1)+'T10:00:00-04:00',fieldsAt:{}});
+  for(let i=0;i<8;i++)tasks.push({id:'m'+i,title:'Money '+i,status:'open',importance:'money',addedAt:'2026-11-0'+(i+1)+'T10:00:00-05:00',fieldsAt:{}});
   tasks.push({id:'today',title:'Go live with the launch',status:'open',date:'2026-11-16',addedAt:'2026-08-01T10:00:00-04:00',fieldsAt:{}});
   tasks.push({id:'late',title:'Renew the domain',status:'open',date:'2026-11-13',addedAt:'2026-08-01T10:00:00-04:00',fieldsAt:{}});
   tasks.push({id:'later',title:'Next week thing',status:'open',date:'2026-11-20',addedAt:'2026-08-01T10:00:00-04:00',fieldsAt:{}});
@@ -73,7 +73,7 @@ test('V3 a row moved between dated rows stays between them on the days after',()
   }
   // The order of dated rows by themselves has not changed: sooner first, no day last, late work on top.
   const k=(t,at)=>c.rankKey(t,+new Date(at));
-  const a={id:'a',status:'open',date:'2026-11-10',addedAt:A},b={id:'b',status:'open',date:'2026-11-16',addedAt:A},n={id:'n',status:'open',addedAt:A},m={id:'m',status:'open',importance:'money',addedAt:A};
+  const a={id:'a',status:'open',date:'2026-11-10',addedAt:A},b={id:'b',status:'open',date:'2026-11-16',addedAt:A},n={id:'n',status:'open',addedAt:A},m={id:'m',status:'open',importance:'money',addedAt:'2026-11-10T10:00:00-05:00'};
   const at='2026-11-16T21:00:00-05:00';
   assert.ok(k(m,at)<k(a,at)&&k(a,at)<k(b,at)&&k(b,at)<k(n,at),'money, then six days late, then due today, then no day');
   assert.equal(k(b,at),k(b,'2026-11-20T21:00:00-05:00'),'a key does not move with the clock');
@@ -147,13 +147,14 @@ test('V6 the three newest tasks stay on the first screen; money due far out wait
   // Money
   const A='2026-08-01T10:00:00-04:00',at=s=>+new Date(s),k=(t,s)=>c.rankKey(t,at(s));
   const sale={id:'s',status:'open',importance:'money',date:'2026-12-20',addedAt:A},bill={id:'b',status:'open',importance:'money',date:'2026-11-25',addedAt:A},
-    soon={id:'n',status:'open',date:'2026-11-18',addedAt:A},loose={id:'l',status:'open',importance:'money',addedAt:A},none={id:'u',status:'open',addedAt:A};
+    soon={id:'n',status:'open',date:'2026-11-18',addedAt:A},loose={id:'l',status:'open',importance:'money',addedAt:'2026-11-10T10:00:00-05:00'},none={id:'u',status:'open',addedAt:A};
   const now='2026-11-16T21:00:00-05:00';
   assert.ok(k(bill,now)<k(soon,now),'money due inside two weeks is still first');assert.ok(k(loose,now)<k(soon,now),'money with no day is still first');
   assert.ok(k(soon,now)<k(sale,now)&&k(sale,now)<k(none,now),'money due in five weeks ranks by its day, with normal work');
   assert.ok(k(sale,'2026-12-05T21:00:00-05:00')>1000,'15 days out: still waiting');
   assert.ok(k(sale,'2026-12-06T21:00:00-05:00')<1000,'14 days out: money again');
-  assert.ok(k(sale,'2027-03-01T21:00:00-05:00')<1000,'and money never goes OLD');
+  assert.ok(k(sale,'2027-01-10T21:00:00-05:00')<1000,'and money does not go OLD');
+  assert.ok(c.rankMoneyIdle(sale,at('2027-03-01T21:00:00-05:00'))&&k(sale,'2027-03-01T21:00:00-05:00')<10000,'round 6: 71 quiet days past its day it asks STILL OWED?, still not OLD');
   assert.match(text(app(hub([{...sale,title:'Plan the holiday sale',fieldsAt:{}}])).rankListHtml()),/Plan the holiday sale .*MONEY/,'it keeps its MONEY tag while it waits');
 });
 
@@ -509,4 +510,27 @@ test('V28 round-6 change C2: HABITS on the open day skips Training on a rest day
   assert.match(h,/HABITS · 0\/2/);assert.match(h,/\(rest day\)/);
   c.isGymDay=()=>true;assert.match(text(c.habitsHtml(log)),/HABITS · 0\/3/);
   assert.match(text(c.habitsHtml({habitsV:2,habits:{},gymDay:false,gym:true})),/HABITS · 1\/3/,'a workout on a rest day still counts');
+});
+
+test('V29 round-6 breaks C1: the hold line names each run of unanswered days, never a range over a logged day',()=>{
+  const c=afterGap('2026-11-21');c.setLog('2026-11-21',{sleep:'7'});c.setLog('2026-11-16',{...FULL});
+  const keys=Object.keys(plain(c.gapPending())).sort();assert.ok(!keys.includes('2026-11-16'),'the logged day is answered');assert.ok(keys.length>3);
+  const h=text(c.todayHoldHtml());
+  assert.doesNotMatch(h,/Nov 1[34] – [^,]*Nov 20/,'no range runs over Nov 16');
+  assert.match(h,/Nov 14 – Sunday, Nov 15, Tuesday, Nov 17 – Friday, Nov 20 are not answered/);
+});
+
+test('V30 round-6 breaks C14: money untouched for 30 days asks STILL OWED? and waits behind normal work; STILL OWED puts it back',()=>{
+  const mk=(id,x={})=>({id,title:id,when:{start:'',end:''},steps:[],links:[],status:'open',importance:'normal',rankOverride:null,fieldsAt:{},source:'app',estimateMin:30,addedAt:'2026-11-20T12:00:00Z',...x});
+  const c=app(hub([mk('thumb',{importance:'money',addedAt:'2026-01-10T12:00:00Z'}),mk('invoice',{importance:'money',date:'2026-10-01',addedAt:'2026-09-01T12:00:00Z'}),
+    mk('fresh',{importance:'money',addedAt:'2026-11-10T12:00:00Z'}),mk('soon',{importance:'money',date:'2026-11-30',addedAt:'2026-01-01T12:00:00Z'}),
+    mk('plan',{date:'2026-11-27'}),mk('film'),mk('chore',{importance:'low'})]),'2026-11-26T21:00:00-05:00');
+  const order=()=>plain(c.rankTasks(c.hubLoad().tasks,c.Date.now())).map(x=>x.id);
+  assert.deepEqual(order(),['soon','fresh','plan','film','thumb','invoice','chore']);
+  const tags=id=>text(c.rankTagsHtml(c.hubFind(id)));
+  assert.match(tags('thumb'),/STILL OWED\?/);assert.doesNotMatch(tags('thumb'),/MONEY/);assert.match(tags('fresh'),/MONEY/);assert.match(tags('soon'),/MONEY/);
+  c.rankOwed('thumb');assert.ok(c.hubFind('thumb').fieldsAt.owed);
+  assert.deepEqual(order().slice(0,3).sort(),['fresh','soon','thumb'],'STILL OWED: money again');
+  c.clock('2026-12-27T21:00:00-05:00');assert.equal(order().indexOf('thumb')>order().indexOf('film'),true,'30 more quiet days: it waits again');
+  assert.deepEqual(plain(c.hubFieldsAt({owed:'2026-11-26T12:00:00Z',x:'2026-11-26T12:00:00Z'})),{owed:'2026-11-26T12:00:00Z'});
 });

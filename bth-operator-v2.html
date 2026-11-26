@@ -762,7 +762,7 @@ function gapPending(){var m={},fl=gapFloor(),lo=catchUpMin();awayGap().forEach(f
 function gapAsk(keys){if(!keys||!keys.length)return;var a=load('bth_gap_asked')||{},at=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),lo=catchUpMin(),ch=false;Object.keys(a).forEach(function(k){if(a[k]<=lo){delete a[k];ch=true;}});keys.forEach(function(k){if(!a[k]){a[k]=at;ch=true;}});if(ch)save('bth_gap_asked',a);}
 function gapHeld(){var a=load('bth_gap_asked');if(!a)return [];var fl=gapFloor(),lo=catchUpMin(),open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),act=gapActive();return Object.keys(a).filter(function(k){if(a[k]<=lo||k>=open||fl&&k<=fl||act[k])return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}).sort();}
 function gapWhenText(keys){var out=[],i=0;while(i<keys.length){var j=i;while(j+1<keys.length){var d=operatorDate(keys[j]);d.setHours(12);d.setDate(d.getDate()+1);if(dateKey(d)!==keys[j+1])break;j++;}out.push(formatDate(operatorDate(keys[i]))+(j>i?' – '+formatDate(operatorDate(keys[j])):''));i=j+1;}return out.join(', ');}
-function todayHoldHtml(){var k=Object.keys(gapPending()).sort(),n=k.length;if(!n||welcomeBackHtml())return '';gapAsk(k);var lo=catchUpMin(),rec=k.filter(function(x){return x>=lo;}),when=n<=3?k.map(function(x){return formatDate(operatorDate(x));}).join(', '):formatDate(operatorDate(k[0]))+' – '+formatDate(operatorDate(k[n-1]));
+function todayHoldHtml(){var k=Object.keys(gapPending()).sort(),n=k.length;if(!n||welcomeBackHtml())return '';gapAsk(k);var lo=catchUpMin(),rec=k.filter(function(x){return x>=lo;}),when=gapWhenText(k);
   return '<div class="input-sub" id="today-hold" style="margin-top:6px;line-height:1.6;">'+esc(when)+(n===1?' is':' are')+' not answered. Days left unanswered count as missed 7 days after the app first asks.<div style="display:flex;flex-wrap:wrap;gap:0 20px;">'+(rec.length?'<button class="tw-link" style="width:auto;" onclick="catchUpDay(\''+rec[0]+'\')">LOG '+(rec.length===1?'IT':esc(formatDayLabel(rec[0])).toUpperCase()+' FIRST')+'</button>':'')+'<button class="tw-link" style="width:auto;" onclick="holdOff()">'+(n===1?'DAY OFF':'DAYS OFF')+'</button><button class="tw-link" style="width:auto;" onclick="holdMissed()">MISSED</button></div></div>';}
 function holdOff(){return setOffDays(Object.keys(gapPending()).sort(),true);}
 function holdMissed(){var k=Object.keys(gapPending()).sort();if(!k.length)return false;dismissGap(k[k.length-1]);return true;}
@@ -831,7 +831,7 @@ function hubRef(v){v=hubStr(v,200);return /^[A-Za-z0-9_@.:-]{1,200}$/.test(v)?v:
 function hubIso(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)&&!isNaN(Date.parse(v))?v.slice(0,40):'';}
 function hubNum(v,lo,hi){var n=parseInt(v,10);return isNaN(n)?0:Math.max(lo,Math.min(hi,n));}
 function hubRank(v){var n=typeof v==='number'?v:(typeof v==='string'&&v.trim()!==''?Number(v):NaN);return isFinite(n)?n:null;}
-function hubFieldsAt(v){var o={};if(v&&typeof v==='object')['rank','place'].forEach(function(k){var w=hubIso(v[k]);if(w)o[k]=w;});return o;}
+function hubFieldsAt(v){var o={};if(v&&typeof v==='object')['rank','place','owed'].forEach(function(k){var w=hubIso(v[k]);if(w)o[k]=w;});return o;}
 function hubStepsMin(t){return (t.steps||[]).reduce(function(n,s){return n+(s.min||0);},0);}
 // The operator day a start falls on: a 1 AM start counts on the night before. An all-day start
 // (T00:00 through T23:59) keeps its own date.
@@ -978,7 +978,7 @@ function hubFetch(method,path,body){
 // Importance is content: Claude sets it on the server and it always comes down. Ty's drag
 // (rankOverride) is its own group, so a Claude re-rank can never undo an offline drag.
 // Returns the local tasks the server does not have yet or holds older, so they can be sent up.
-var HUB_GROUPS={rank:['rankOverride'],place:['date','blockEventId','calEventId','when','needsPlace','estimateMin']};
+var HUB_GROUPS={rank:['rankOverride'],owed:[],place:['date','blockEventId','calEventId','when','needsPlace','estimateMin']};
 function hubNewer(a,b){return !!a&&(!b||Date.parse(a)>Date.parse(b));}
 function hubMerge(data){
   var s=hubLoad(),seen={},removed={},changed=false,newer={};
@@ -1016,7 +1016,7 @@ function hubMerge(data){
 // from today", so every dated row's key fell by 1 each midnight and walked past the pin. The due part is
 // now the due day itself (RANK_DAY_STEP per calendar day since RANK_REF), a number that never changes
 // with the clock. Only crossing the OLD line moves a task, and that is one jump, not a drift.
-var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD=10000,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14;
+var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD=10000,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_MONEY_IDLE=30;
 function rankDays(a,b){return Math.round((Date.parse(a+'T12:00:00')-Date.parse(b+'T12:00:00'))/86400000);}
 function rankDue(t){return t.date||hubStartDay(t.when&&t.when.start,t.when&&t.when.end);}
 // How many days past due the task is beyond the old line, by the operator day `onDay`; <=0 = fresh.
@@ -1025,13 +1025,25 @@ function rankOldBy(t,onDay){
   if(t.importance==='money')return 0;
   var due=rankDue(t);return due?-rankDays(due,onDay)-RANK_STALE_DAYS:0;
 }
+// Round 6 (TR-20261126-08 C14): after a year Ty's top 7 was money from January he had paid and not ticked.
+// Money with no day, or past its day, that nothing touched for RANK_MONEY_IDLE days (added, dragged,
+// placed, its day, or STILL OWED) asks STILL OWED? and ranks with normal work. One tap on STILL OWED
+// (fieldsAt.owed) makes it money again for another RANK_MONEY_IDLE days; MARK DONE is the paid answer.
+function rankMoneyIdle(t,now){
+  if(t.importance!=='money')return false;var due=rankDue(t);if(due&&due>=dateKey(opDate(new Date(now))))return false;
+  var f=t.fieldsAt||{},last=Math.max(Date.parse(t.addedAt||'')||0,Date.parse(f.owed||'')||0,Date.parse(f.rank||'')||0,Date.parse(f.place||'')||0,due?Date.parse(due+'T12:00:00Z'):0);
+  return now-last>RANK_MONEY_IDLE*86400000;
+}
 function rankAuto(t,now){
   var tier=RANK_TIER[t.importance]!==undefined?RANK_TIER[t.importance]:1000,due=rankDue(t),dueC=RANK_NO_DAY,today=dateKey(opDate(new Date(now)));
   // Round 4 (TR-20261125-09): "Dec 20: plan the holiday sale", typed in January, held row 1 for eleven months.
   // Money due more than RANK_MONEY_AHEAD days out ranks with normal work by its day; inside that window it is
   // money again. One jump on one day, like the OLD line, so a pin beside it does not drift.
   if(t.importance==='money'&&due&&rankDays(due,today)>RANK_MONEY_AHEAD)tier=RANK_TIER.normal;
-  if(due)dueC=Math.max(0,Math.min(RANK_NO_DAY-1,rankDays(due,'2020-01-01')*RANK_DAY_STEP));
+  // Idle money waits behind all normal work (dated and undated), ahead of low; its old day no longer lifts it.
+  var idle=rankMoneyIdle(t,now);if(idle)tier=RANK_TIER.normal;
+  if(due&&!idle)dueC=Math.max(0,Math.min(RANK_NO_DAY-1,rankDays(due,'2020-01-01')*RANK_DAY_STEP));
+  if(idle)dueC=RANK_NO_DAY+50;
   var old=rankOldBy(t,today,now);if(old>0)return RANK_OLD+tier+(RANK_NO_DAY-dueC);
   var added=Date.parse(t.addedAt||'');
   return tier+dueC+(isNaN(added)?0:Math.max(0,Math.min(0.039,(added-RANK_REF)/864e9*0.039)));
@@ -1539,6 +1551,7 @@ function taskDetailHtml(t,where){
   if(t.doneWhen)h+='<div class="input-sub ck-why"><strong>Done when:</strong> '+esc(t.doneWhen)+'</div>';
   (t.links||[]).forEach(function(l){h+='<a class="btn-secondary ck-link" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>';});
   if(done)return h+'<button class="btn-secondary" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
+  if(rankMoneyIdle(t,Date.now()))h+='<div class="input-sub ck-why">Untouched for '+RANK_MONEY_IDLE+' days. Still owed? STILL OWED puts it back with money; paid, MARK DONE.</div><button class="btn-secondary" onclick="rankOwed(\''+id+'\')">STILL OWED</button>';
   h+='<button class="btn-primary" onclick="ckDone(\''+id+'\')">MARK DONE</button>';
   h+='<div class="ck-place"><label class="input-sub" for="'+wid+'">'+(placed?'Move it to a day':'Put it on a day')+'</label><div class="ck-row"><input id="'+wid+'" class="tw-input" type="date" min="'+ckToday()+'" value="'+esc(t.date&&t.date>=ckToday()?t.date:ckToday())+'"><button class="btn-secondary" onclick="ckPlace(\''+where+'\',\''+id+'\')">'+(placed?'MOVE':'PLACE')+'</button></div></div>';
   if(placed||t.date)h+='<button class="btn-secondary" onclick="ckUnplace(\''+id+'\')">'+(placed?'TAKE OFF CALENDAR':'BACK TO THE RUNNING LIST')+'</button>';
@@ -1617,6 +1630,7 @@ function rankMove(id,to){
   hubEdit(id,function(s){sets.forEach(function(x){s.tasks.forEach(function(t){if(t.id===x.id){t.rankOverride=x.k;t.fieldsAt=t.fieldsAt||{};t.fieldsAt.rank=at;}});});});
   sets.forEach(function(x){rankSend(x.id,{id:x.id,rankOverride:x.k});});return true;
 }
+function rankOwed(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].fieldsAt=s.tasks[i].fieldsAt||{};s.tasks[i].fieldsAt.owed=at;});rankSend(id,{id:id,owed:true});toast('Back with money for '+RANK_MONEY_IDLE+' days');return true;}
 function rankClear(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].rankOverride=null;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:null});toast('Back to auto rank');return true;}
 // One drag, two inputs. A phone drives it with touch events: preventDefault on a non-passive
 // touchstart stops the page scroll and the long-press callout before either starts (round 1: holding
@@ -1704,7 +1718,7 @@ function rankKeyNav(e,id){
 function ckListTask(id){ckTask('l',id);}
 function rankTagsHtml(t){
   var now=Date.now(),tags=[],due=rankDue(t),late=due?-rankDays(due,ckToday()):0;
-  if(t.importance==='money')tags.push('MONEY');if(rankPinned(t,now))tags.push('PINNED');
+  if(t.importance==='money')tags.push(rankMoneyIdle(t,now)?'STILL OWED?':'MONEY');if(rankPinned(t,now))tags.push('PINNED');
   if(late>=1&&!rankIsOld(t,now)&&!(t.when&&Date.parse(t.when.start)>now))tags.push('LATE');
   if(t.needsPlace||t.date&&!(t.when&&t.when.start))tags.push('NEEDS A BLOCK');
   if(t.when&&t.when.start)tags.push(dayLabel(whenDay(t))+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start)));else if(t.date)tags.push(dayLabel(t.date));
@@ -1712,7 +1726,7 @@ function rankTagsHtml(t){
 }
 function rankListHtml(){
   var v=rankView(),s=v.s,ranked=v.ranked,fresh=v.fresh,vis=hubVisible(s),done=vis.length-ranked.length,shown=v.shown;
-  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+(v.oldOpen?ranked.length:fresh.length)+'</div><div class="input-sub ck-list-note">Ranked: money first, then due day, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD; money and no-day tasks never do.</div><div id="ck-rank-list">';
+  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+(v.oldOpen?ranked.length:fresh.length)+'</div><div class="input-sub ck-list-note">Ranked: money first, then due day, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD; money and no-day tasks never do. Money untouched for 30 days asks STILL OWED? and waits with the rest.</div><div id="ck-rank-list">';
   if(!vis.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">No open tasks</div>';else if(!fresh.length)h+='<div class="no-data">Every task left is over a week past its day</div>';
   shown.forEach(function(t,i){
     var key='l:'+t.id,isOpen=cockpitOpenTask===key,isOld=v.old.indexOf(t)>=0;
