@@ -72,7 +72,7 @@ test('V48 the countdown names the soonest days when the asks started on differen
   openOn(c,'2026-11-14');openOn(c,'2026-11-15');logToday(c);
   const h=text(c.todayHoldHtml());
   // Round 12: a date per ask. Nov 10 was asked Nov 13 (-> Nov 27); Nov 14 was asked Nov 15 (-> Nov 29).
-  assert.match(h,/are not answered\. Left unanswered, Tuesday, Nov 10 counts as a day off after Friday, Nov 27 and the rest later, so your streaks keep going\./,h);
+  assert.match(h,/are not answered\. Left unanswered, Tuesday, Nov 10 counts as a day off after Friday, Nov 27 and the rest later: your streaks keep going, but it scores 0 in the week grade\./,h);
 });
 
 // quick C5: the COUNTED AS MISSED notice goes away by itself after 7 more opens; the days stay missed.

@@ -55,7 +55,7 @@ test('V39 the hold runs to a date 14 days after the ask, never moves to the top,
   daily(c,'2026-10-20','2026-11-13',['2026-11-10','2026-11-11']);
   let k='2026-11-13';openOn(c,k);logToday(c);
   let h=text(c.todayHoldHtml());
-  assert.match(h,/are not answered\. Left unanswered, they count as days off after Friday, Nov 27, so your streaks keep going\./);
+  assert.match(h,/are not answered\. Left unanswered, they count as days off after Friday, Nov 27: your streaks keep going, but they score 0 in the week grade\./);
   assert.equal(c.todayHoldHtml(true),'','never a top card');
   const held=c.readStreak();
   while(k<'2026-11-27'){k=nextKey(c,k);openOn(c,k);logToday(c);}
@@ -64,7 +64,7 @@ test('V39 the hold runs to a date 14 days after the ask, never moves to the top,
   k=nextKey(c,k);openOn(c,k);logToday(c);
   assert.equal(c.todayHoldHtml(true)+c.todayHoldHtml(),'','spent: no more hold line');
   const L=text(c.lapseHtml());
-  assert.match(L,/^COUNTED AS DAYS OFF .*were never answered, so they now count as days off\. Your streaks keep going\. Those days score 0 in the week grade\. If you missed them, say so\. OK THEY WERE MISSED$/);
+  assert.match(L,/^COUNTED AS DAYS OFF .*were never answered, so they now count as days off\. Your streaks keep going\. Those days score 0 in the week grade\. Days off\? Mark them off below\. If you missed them, say so\. OK THEY WERE MISSED$/);
   assert.match(c.gapBannerHtml(),/2 days now count as days off/);
   assert.equal(c.dayState('2026-11-10'),'off');assert.equal(c.getLog('2026-11-10').offAuto,true);
   assert.ok(c.readStreak()>held,'the streak was not broken: '+held+' -> '+c.readStreak());
@@ -98,7 +98,7 @@ test('V41 a held streak shows what it drops to if the days count as missed, and 
   const sb=c.updateBests();
   assert.equal(sb.held,true);assert.ok(sb.cur.read>sb.firm.read,JSON.stringify(plain(sb)));
   assert.equal(sb.best.read,sb.firm.read,'best never takes the held '+sb.cur.read);
-  assert.match(c.todayStreakText(sb),new RegExp('3 unanswered days still holding streaks \\(BTH '+sb.firm.bth+' · Read '+sb.firm.read+' if they count as missed\\) · left unanswered, the oldest count as days off after Monday, Dec 7$'));
+  assert.match(c.todayStreakText(sb),new RegExp('3 unanswered days still holding streaks \\(BTH '+sb.firm.bth+' · Read '+sb.firm.read+' if they count as missed\\) · left unanswered, the oldest count as days off after Monday, Dec 7 \\(score 0\\)$'));
   c.holdOff();const sb2=c.updateBests();assert.equal(sb2.held,false);assert.equal(sb2.best.read,sb2.cur.read,'answered as days off: now it is a real streak');
 });
 

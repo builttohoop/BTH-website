@@ -673,7 +673,7 @@ var activeLogKey=OPERATOR_STATE.activeDayId,saveTimers={},pendingSaves={},trainW
 var toastTimer;
 function toast(msg,dur){dur=dur||2400;var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('show');},dur);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function switchTab(name,btn){if(name==='today'&&activeLogKey!==OPERATOR_STATE.activeDayId){flushFieldSaves();lateLog=false;catchUp='';catchUpWalk=[];activeLogKey=OPERATOR_STATE.activeDayId;}document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active');});document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});document.getElementById('tab-'+name).classList.add('active');btn.classList.add('active');document.querySelectorAll('.nav-btn').forEach(function(b){b.setAttribute('aria-current',b===btn?'page':'false');});var map={today:renderToday,train:renderTrain,nutrition:renderNutrition,week:renderWeek,claude:renderClaude};if(map[name])map[name]();}
+function switchTab(name,btn){var active=document.querySelector('.tab.active'),left='';if(name==='today'&&activeLogKey!==OPERATOR_STATE.activeDayId){var logging=lateLog||catchUp;flushFieldSaves();if(!logging||(active&&active.id==='tab-today')){if(logging)left=formatDate(operatorDate(activeLogKey)).replace(/^[^,]+/,function(s){return s.slice(0,3);});lateLog=false;catchUp='';catchUpWalk=[];activeLogKey=OPERATOR_STATE.activeDayId;}}document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active');});document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});document.getElementById('tab-'+name).classList.add('active');btn.classList.add('active');document.querySelectorAll('.nav-btn').forEach(function(b){b.setAttribute('aria-current',b===btn?'page':'false');});var map={today:renderToday,train:renderTrain,nutrition:renderNutrition,week:renderWeek,claude:renderClaude};if(map[name])map[name]();if(left)toast('Back to today. '+left+' keeps what you saved.');}
 function toggleCollapsible(header){var body=header.nextElementSibling,open=body.classList.contains('open');body.classList.toggle('open',!open);header.classList.toggle('open',!open);header.setAttribute('aria-expanded',String(!open));}
 var operatorAmber=false;
 function applyOperatorTheme(){
@@ -851,7 +851,7 @@ function gapLapsed(){var L=load('bth_gap_lapsed')||[];return L.filter(function(k
 function lapseShown(){var L=gapLapsed();if(!L.length)return [];if(welcomeBackHtml())return [];
   var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),s=load('bth_gap_lapsed_seen')||[];if(s.indexOf(open)<0){s.push(open);save('bth_gap_lapsed_seen',s);}
   if(s.length>7){save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);return [];}return L;}
-function lapseHtml(){var L=lapseShown(),n=L.length;if(!n)return '';return '<div class="card" id="gap-lapsed" style="border-left-color:var(--gold);"><div class="card-title">COUNTED AS DAYS OFF</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+esc(n>7?n+' days between '+reviewDate(L.slice().sort()[0])+' and '+reviewDate(L.slice().sort()[n-1]):gapWhenText(L))+(n===1?' was':' were')+' never answered, so '+(n===1?'it now counts as a day off':'they now count as days off')+'. Your streaks keep going. Those days score 0 in the week grade. If you missed '+(n===1?'it':'them')+', say so.</div><button class="btn-primary" onclick="lapseOk()">OK</button><button class="tw-link" onclick="lapseMissed()">'+(n===1?'IT WAS MISSED':'THEY WERE MISSED')+'</button></div>';}
+function lapseHtml(){var L=lapseShown(),n=L.length;if(!n)return '';return '<div class="card" id="gap-lapsed" style="border-left-color:var(--gold);"><div class="card-title">COUNTED AS DAYS OFF</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+esc(n>7?n+' days between '+reviewDate(L.slice().sort()[0])+' and '+reviewDate(L.slice().sort()[n-1]):gapWhenText(L))+(n===1?' was':' were')+' never answered, so '+(n===1?'it now counts as a day off':'they now count as days off')+'. Your streaks keep going. '+(n===1?'That day scores':'Those days score')+' 0 in the week grade. '+(n===1?'Day off? Mark it off below.':'Days off? Mark them off below.')+' If you missed '+(n===1?'it':'them')+', say so.</div><button class="btn-primary" onclick="lapseOk()">OK</button><button class="tw-link" onclick="lapseMissed()">'+(n===1?'IT WAS MISSED':'THEY WERE MISSED')+'</button></div>';}
 // They are already off; this only clears the notice.
 function lapseOff(){var n=gapLapsed().length;lapseOk();return n;}
 function lapseOk(){save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);renderToday();return true;}
@@ -868,7 +868,7 @@ function lapseMissed(){
 }
 // Opens left before the oldest unanswered day counts as missed (1 = this is the last open).
 function gapLeftText(k){var a=load('bth_gap_asked')||{},open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),due=gapDueOf(k),soon=k.filter(function(x){return gapDue(a[x]||open)===due;}),n=k.length,who=soon.length<n?gapWhenText(soon)+(soon.length===1?' counts':' count'):n===1?'it counts':'they count';
-  return 'Left unanswered, '+who+' as '+(soon.length===1?'a day':'days')+' off after '+formatDate(operatorDate(due))+(soon.length<n?' and the rest later':'')+', so your streaks keep going.';}
+  return 'Left unanswered, '+who+' as '+(soon.length===1?'a day':'days')+' off after '+formatDate(operatorDate(due))+(soon.length<n?' and the rest later':'')+': your streaks keep going, but '+(soon.length===1?'it scores':'they score')+' 0 in the week grade.';}
 // The gap line under Off leaves out the days in his normal gap.
 function unansweredCounts(){return{total:Object.keys(gapPending()).length,held:Object.keys(streakHold()).length};}
 function gapBannerHtml(){var L=lapseShown().length,t='';if(L){var n=unansweredCounts().total;t=n?n+' day'+(n===1?'':'s')+' still to answer · '+L+' now count'+(L===1?'s':'')+' as days off':L+' day'+(L===1?'':'s')+' now count'+(L===1?'s':'')+' as days off';}else if(welcomeBackHtml()){var wk=awayGap().slice();Object.keys(gapPending()).forEach(function(x){if(wk.indexOf(x)<0)wk.push(x);});var w=wk.length;t=w+' day'+(w===1?'':'s')+' not logged · '+(w===1?'was it a day off?':'were they days off?');}else{var n=unansweredCounts().total;if(n)t=n+' day'+(n===1?'':'s')+' not answered in total';}
@@ -2042,7 +2042,8 @@ function offRangeHtml(){
 function setOffDays(keys,sure){
   keys=Array.prototype.filter.call(keys||[],function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k);});if(!keys.length){toast('No days to mark');return 0;}
   if(!sure&&!confirm('Mark '+keys.length+' day'+(keys.length===1?'':'s')+' off? Off days skip grades and streaks.'))return 0;
-  keys.forEach(function(k){var day=findOperatorDay(k);if(!day){day=ensureOperatorDay(k);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;day.log.offAfter=true;});
+  keys.forEach(function(k){var day=findOperatorDay(k);if(!day){day=ensureOperatorDay(k);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;day.log.offAfter=true;delete day.log.offAuto;});
+  var lapsed=(load('bth_gap_lapsed')||[]).filter(function(k){return keys.indexOf(k)<0;});save('bth_gap_lapsed',lapsed);if(!lapsed.length)save('bth_gap_lapsed_seen',[]);
   persistOperator();renderToday();toast(keys.length+' off day'+(keys.length===1?'':'s')+' saved');return keys.length;
 }
 function gapOff(only){var k=awayGap();if(!only)Object.keys(gapPending()).forEach(function(x){if(k.indexOf(x)<0)k.push(x);});return setOffDays(k.sort(),true);}
@@ -2058,7 +2059,8 @@ function setOffRange(from,to){
   var ahead=labels.filter(function(l){return l>max;});
   if(!confirm('Mark '+(labels.length===1?formatDate(operatorDate(labels[0])):labels.length+' days')+' off?'+(ahead.length?(labels.length===1?' It turns off when that day comes.':ahead.length===labels.length?' They turn off as each day comes.':' '+ahead.length+' are still to come and turn off as each day comes.'):'')+' Off days skip grades and streaks.'))return 0;
   if(ahead.length)save('bth_off_planned',offPlanned().concat(ahead).filter(function(k,i,a){return a.indexOf(k)===i;}).sort());
-  labels.filter(function(l){return l<=max;}).forEach(function(label){var day=findOperatorDay(label);if(!day){day=ensureOperatorDay(label);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;});
+  labels.filter(function(l){return l<=max;}).forEach(function(label){var day=findOperatorDay(label);if(!day){day=ensureOperatorDay(label);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;if(day.log.offAuto){delete day.log.offAuto;day.log.offAfter=true;}});
+  var lapsed=(load('bth_gap_lapsed')||[]).filter(function(k){return labels.indexOf(k)<0;});save('bth_gap_lapsed',lapsed);if(!lapsed.length)save('bth_gap_lapsed_seen',[]);
   persistOperator();renderToday();toast(labels.length+' off day'+(labels.length===1?'':'s')+' saved');return labels.length;
 }
 var SCHED_DAYS=['S','M','T','W','T','F','S'],SCHED_DAY_NAMES=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],schedEditing=false,schedFrozenOrder=null;
@@ -2154,7 +2156,7 @@ function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.c
 function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH counts a day with BTH work done or a BTH task finished';}
 // Change C6: no hold clause when no streak depends on the unanswered days (it read "held" at 0).
 function todayHoldText(sb){var n=unansweredCounts().held;if(!n)return '';var m=streakIfMissedText(sb);if(!m)return '';var due=gapDueOf(Object.keys(streakHold()));
-  return ' · '+n+' unanswered day'+(n===1?'':'s')+' still holding streaks ('+m+') · left unanswered, the oldest count as days off after '+formatDate(operatorDate(due));}
+  return ' · '+n+' unanswered day'+(n===1?'':'s')+' still holding streaks ('+m+') · left unanswered, the oldest count as days off after '+formatDate(operatorDate(due))+' (score 0)';}
 function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId)el.textContent=todayStreakText(updateBests());}
 function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?dueHabits(log).filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/'+dueHabits(log).length+' habits':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){

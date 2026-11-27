@@ -26,15 +26,24 @@ const text=h=>String(h).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
 const FULL={habitsV:2,habits:{bthBlock:true},gym:true,posted:true,reading:true};
 const go=(c,day)=>{c.clock(day+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.welcomeBackHtml();c.todayHoldHtml();c.todayHoldHtml(true);};
 
-test('V170 G1 Today nav leaves yesterday, including from another tab, and flushes edits',()=>{
+test('V170 G1 Today nav keeps late logging from another tab, exits on Today, and flushes edits',()=>{
   const c=app(),nav=[c.el('nav-today'),c.el('nav-train')];nav.forEach(b=>b.setAttribute=()=>{});
-  c.document.querySelectorAll=q=>q==='.nav-btn'?nav:[];
+  const tabs=['today','train'].map(n=>c.el('tab-'+n));let active=tabs[0];
+  tabs.forEach((t,i)=>{t.id='tab-'+['today','train'][i];t.classList={add:()=>{active=t;},remove:()=>{}};});
+  c.document.querySelectorAll=q=>q==='.nav-btn'?nav:q==='.tab'?tabs:[];
+  c.document.querySelector=q=>q==='.tab.active'?active:null;
   const today=c.OPERATOR_STATE.activeDayId;
   for(const other of [false,true]){
     c.switchToYesterday();const past=c.activeLogKey;assert.notEqual(past,today);
     if(other)c.switchTab('train',nav[1]);
     c.lateLog=true;c.catchUp=past;c.db('sleep','8');assert.equal(c.editableDay(),true);
     c.switchTab('today',nav[0]);
+    if(other){
+      assert.equal(c.activeLogKey,past);assert.equal(c.lateLog,true);assert.equal(c.catchUp,past);
+      assert.equal(c.getLog(past).sleep,'8');assert.notEqual(c.getLog(today).sleep,'8');
+      c.switchTab('today',nav[0]);
+      assert.equal(c.lastToast,'Back to today. Sun, Nov 15 keeps what you saved.');
+    }
     assert.equal(c.activeLogKey,today);assert.equal(c.lateLog,false);assert.equal(c.catchUp,'');
     assert.equal(c.getLog(past).sleep,'8');assert.notEqual(c.getLog(today).sleep,'8');
   }

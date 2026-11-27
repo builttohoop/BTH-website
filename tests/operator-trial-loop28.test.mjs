@@ -92,6 +92,7 @@ test('V211 O4 catch-up remembers promised days after the first full log',()=>{
   const r=app({},'2026-11-16T21:00:00-05:00');r.clock('2026-11-17T07:00:00-05:00');r.autoRollover();assert.equal(r.dayLabelOf(r.OPERATOR_STATE.activeDayId),'2026-11-17');
   r.catchUpWalk=['2026-11-12'];r.setOpCutoff('09:00');assert.equal(r.dayLabelOf(r.OPERATOR_STATE.activeDayId),'2026-11-16');assert.deepEqual(plain(r.catchUpWalk),[]);
   // Each way out of the walk drops the list: the Today tab, VIEW YESTERDAY, and LOG TO the day just closed.
+  c.document.querySelector=q=>q==='.tab.active'?{id:'tab-today'}:null;
   for(const leave of [()=>{c.activeLogKey='2026-11-01';c.switchTab('today',c.el('nav-today'));},()=>c.switchToYesterday(),()=>{c.clock('2026-11-03T07:00:00-05:00');c.autoRollover();assert.ok(c.lateLogDayId());c.catchUpWalk=['2026-10-30'];assert.equal(c.logToClosedDay(),true);}]){c.catchUpWalk=['2026-10-30'];leave();assert.deepEqual(plain(c.catchUpWalk),[]);}
 });
 
