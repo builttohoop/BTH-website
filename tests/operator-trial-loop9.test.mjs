@@ -314,7 +314,7 @@ test('V69 the day end saves when he leaves the box, not on the first digit',()=>
 test('V70 the hold line gives its deadline and the banner counts what the card lists',()=>{
   const c=afterGap('2026-11-25');
   c.welcomeBackHtml();c.setLog('2026-11-18',{sleep:'7'});
-  assert.match(text(c.welcomeBackHtml()),/\(11 days\)/);assert.match(text(c.gapBannerHtml()),/^11 days not logged/);
+  assert.match(text(c.welcomeBackHtml()),/11 days not logged since Friday, Nov 13\./);assert.match(text(c.gapBannerHtml()),/^11 days not logged/);
   // Asked Nov 25, so held through Dec 9. On Dec 10 Nov 13 no longer holds: it counts as a day off.
   c.clock('2026-12-10T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.ok(!c.streakHold()['2026-11-13']);assert.equal(c.dayState('2026-11-13'),'off');
@@ -322,7 +322,7 @@ test('V70 the hold line gives its deadline and the banner counts what the card l
 test('V71 YES, DAYS OFF says how many days it covers and ONLY THE DAYS AWAY leaves the older ones asked',()=>{
   const c=afterGap('2026-11-25');c.welcomeBackHtml();c.setLog('2026-11-18',{sleep:'7'});
   const h=text(c.welcomeBackHtml());
-  assert.match(h,/Friday, Nov 13 – Tuesday, Nov 17 were before this time away\./);
+  assert.match(h,/11 days not logged since Friday, Nov 13\. Were they days off\?/);
   assert.match(h,/YES, ALL 11 DAYS OFF/);assert.match(h,/ONLY THE 6 DAYS AWAY/);
   assert.equal(c.gapOff(1),6);
   assert.equal(c.getLog('2026-11-20').off,true);assert.ok(!c.getLog('2026-11-13').off,'the older days are not marked off');
@@ -398,7 +398,7 @@ test('V77 a long blank stretch is asked about even on days he opened the app',()
   ['2027-07-06','2027-07-07','2027-07-09','2027-07-11','2027-07-13'].forEach(k=>{openOn(c,k);c.gapSeen();});
   openOn(c,'2027-07-15');
   const w=text(c.welcomeBackHtml());
-  assert.match(w,/NOT LOGGED/,'a card on the way back');assert.match(w,/\(9 days\)/,w);
+  assert.match(w,/NOT LOGGED/,'a card on the way back');assert.match(w,/9 days not logged since Tuesday, Jul 6\./,w);
   const p=Object.keys(plain(c.gapPending()));
   ['2027-07-06','2027-07-13','2027-07-14'].forEach(k=>assert.ok(p.includes(k),k+' is asked about: '+p));
   c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},gym:true,reading:true});

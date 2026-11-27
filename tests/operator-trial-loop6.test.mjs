@@ -181,11 +181,11 @@ test('S13 the not-logged card learns a normal gap: a weekday-only logger is aske
     if(wd>=1&&wd<=5)c.setLog(k,{sleep:'7'});}
   assert.match(seen['2026-11-09'].card,/NOT LOGGED Saturday, Nov 7 – Sunday, Nov 8 \(2 days\)\. Were they days off\?/);
   // Round 12: last weekend (asked Nov 9) still waits on its answer until Nov 23, so the card lists both weekends.
-  assert.match(seen['2026-11-16'].card,/Saturday, Nov 14 – Sunday, Nov 15/,'one weekend is not a pattern yet');
+  assert.match(seen['2026-11-16'].card,/4 days not logged since Saturday, Nov 7\./,'one weekend is not a pattern yet');
   assert.deepEqual(seen['2026-11-23'].gap,['2026-11-21','2026-11-22']);assert.equal(seen['2026-11-23'].card,'','the third weekend does not ask');
   c.clock('2026-11-30T21:00:00-05:00');c.autoRollover();
   // Round 12: Nov 14-15 (asked Nov 16) still waits on its answer through Nov 30, so it is listed with the 6 days away.
-  assert.match(text(c.welcomeBackHtml()),/Tuesday, Nov 24 – Sunday, Nov 29.*ONLY THE 6 DAYS AWAY/,'a gap longer than normal still asks');
+  assert.match(text(c.welcomeBackHtml()),/8 days not logged since Saturday, Nov 14\..*ONLY THE 6 DAYS AWAY/,'a gap longer than normal still asks');
   assert.match(c.welcomeBackHtml(),/YES, ALL 8 DAYS OFF[\s\S]*LOG THEM[\s\S]*NO, MISSED/);
 });
 
@@ -212,7 +212,7 @@ test('S15 a day off in the middle of a gap hides nothing: the days either side a
   assert.deepEqual([...c.awayGap()],['2026-11-13','2026-11-14','2026-11-15','2026-11-16','2026-11-17']);
   assert.equal(c.setOffDays(['2026-11-15'],true),1);
   assert.deepEqual([...c.awayGap()],['2026-11-13','2026-11-14','2026-11-16','2026-11-17'],'the sick day drops out; the days before it stay');
-  assert.match(text(c.welcomeBackHtml()),/Friday, Nov 13 – Tuesday, Nov 17 \(4 days\)/);
+  assert.match(text(c.welcomeBackHtml()),/4 days not logged since Friday, Nov 13\./);
   assert.equal(c.gapOff(),4);assert.deepEqual([...c.awayGap()],[]);assert.equal(c.welcomeBackHtml(),'');
   for(const k of ['2026-11-13','2026-11-14','2026-11-16','2026-11-17'])assert.equal(c.getLog(k).off,true,k);
   assert.equal(c.getLog('2026-11-12').sleep,'7','logged days are untouched');

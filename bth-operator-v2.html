@@ -58,6 +58,7 @@
     .card-title{font-family:'Oswald',sans-serif;font-size:18px;font-weight:700;color:var(--ink);margin-bottom:10px;letter-spacing:.08em;text-transform:uppercase;}
     .input-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--gray);}
     .input-row:last-child{border-bottom:none;}
+    #today-streaks,#tab-today .amber-logged > .input-row{flex:0 0 100%;width:100%;min-width:0;}
     .input-label{font-size:14px;font-weight:500;color:var(--ink);}
     .input-sub{font-family:'DM Sans',sans-serif;font-size:11px;color:var(--muted);}
     .num-input{font-family:'DM Sans',sans-serif;font-variant-numeric:tabular-nums;font-size:16px;font-weight:700;color:var(--gold-text);background:none;border:none;outline:none;width:70px;text-align:right;-webkit-appearance:none;}
@@ -869,7 +870,7 @@ function welcomeBackHtml(){
   var n0=n;Object.keys(gapPending()).forEach(function(k){if(keys.indexOf(k)<0)keys.push(k);});keys.sort();n=keys.length;var b=keys[n-1];gapAsk(keys);
   var away=awayGap(act),older=keys.filter(function(k){return away.indexOf(k)<0;});
   var lo=catchUpMin(),recent=keys.filter(function(k){return k>=lo;}),when=esc(n>n0?gapWhenText(keys):formatDate(operatorDate(a))+(n>1?' – '+formatDate(operatorDate(b)):''));
-  return '<div class="card" id="welcome-back" style="border-left-color:var(--gold);"><div class="card-title">NOT LOGGED</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+when+' ('+n+' day'+(n===1?'':'s')+'). '+(n===1?'Was it a day off?':'Were they days off?')+' Days off skip grades and streaks.'+(older.length?' '+esc(gapWhenText(older))+(older.length===1?' was':' were')+' before this time away.':'')+(recent.length&&recent.length<n?' Only the last 7 days can still be logged.':'')+'</div>'
+  return '<div class="card" id="welcome-back" style="border-left-color:var(--gold);"><div class="card-title">NOT LOGGED</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+(n>3?n+' days not logged since '+esc(formatDate(operatorDate(keys[0])))+'.':when+' ('+n+' day'+(n===1?'':'s')+').')+' '+(n===1?'Was it a day off?':'Were they days off?')+' Days off skip grades and streaks.'+(n<=3&&older.length?' '+esc(gapWhenText(older))+(older.length===1?' was':' were')+' before this time away.':'')+(recent.length&&recent.length<n?' Only the last 7 days can still be logged.':'')+'</div>'
     +'<button class="btn-primary" onclick="gapOff()">'+(older.length?'YES, ALL '+n+' DAYS OFF':'YES, DAY'+(n===1?'':'S')+' OFF')+'</button>'
     +(older.length?'<button class="btn-secondary" onclick="gapOff(1)">ONLY THE '+(away.length===1?'DAY':away.length+' DAYS')+' AWAY</button>':'')
     +(recent.length?'<button class="btn-secondary" onclick="catchUpDay(\''+recent[0]+'\')">LOG '+(recent.length===1?'IT':'THEM · '+esc(formatDayLabel(recent[0])).toUpperCase()+' FIRST')+'</button>':'')
@@ -1480,10 +1481,11 @@ function placeUndate(id){
 // pick: both get one line instead of a sheet.
 // A day Ty typed ("pay the editor Fri") is his, even when it is today: KEEP keeps it, so it can go LATE
 // (heavy round 7 C1). Only a day the app filled in, or the picker's default, comes back off.
+var placeNoRoomDay='';
 function placeNoRoom(id,d,req,quiet,typed){
   var sg=d.suggestion||null,t=hubFind(id);req=req||{};
   if(req.time){toast((t&&t.when&&t.when.start?'Kept at '+dayLabel(whenDay(t))+' '+timeLabelIso(t.when.start):'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':'No BTH block covers that time.'),3600);return;}
-  if(!(sg&&sg.start)){toast('No free BTH block in the next 14 days. It\'s on your list.',3600);return;}
+  if(!(sg&&sg.start)){var day=ckToday(),prefix=typed&&t&&t.date?'Set for '+dayLabel(t.date)+'. ':'';toast(placeNoRoomDay===day?(prefix||'On your list. ')+'Still no free block.':prefix+'No free BTH block in the next 14 days. It\'s on your list.',3600);placeNoRoomDay=day;return;}
   var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||'',typed:!!typed};
   if(quiet){var msg=cockpitSheet&&cockpitSheet.id!==c.id?placeSheetKeep(cockpitSheet,true):'';cockpitSheet=c;if(msg)toast(msg);}else ckShowSheet(c);
 }
@@ -2043,8 +2045,10 @@ function schedIsWake(i){return !!i&&(i.id==='wake'||/\bwake\b/i.test(i.label||''
 // A wake-up before the day's end means the day ends too late for this routine: everything between counts
 // toward the night before. Offer the one-tap fix (an hour before the wake-up).
 function schedEarlyHint(sched){
-  if(scheduleIsSample())return '';var w=sched.filter(function(i){return schedIsWake(i)&&schedShift(i);}).sort(function(a,b){return timeMinutes(a.time)-timeMinutes(b.time);})[0];if(!w)return '';
-  var m=(timeMinutes(w.time)-60+1440)%1440,t=pad(Math.floor(m/60))+':'+pad(m%60);
+  if(scheduleIsSample())return '';var w=sched.filter(function(i){return schedIsWake(i)&&schedShift(i);}).sort(function(a,b){return timeMinutes(a.time)-timeMinutes(b.time);})[0];
+  var bed=!w?sched.filter(function(i){var m=timeMinutes(i.time);return /\b(lights? out|bedtime|bed)\b/i.test(i.label||'')&&m>timeMinutes(cutoffTime())&&m<720;}).sort(function(a,b){return timeMinutes(b.time)-timeMinutes(a.time);})[0]:null;if(!w&&!bed)return '';
+  var m=w?(timeMinutes(w.time)-60+1440)%1440:timeMinutes(bed.time)+60,t=pad(Math.floor(m/60))+':'+pad(m%60);
+  if(bed)return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">'+esc(bed.label)+' ('+esc(bed.time)+') is after your day ends at '+cutoffTime()+', so it lists first.<button class="btn-secondary" style="margin-top:8px;" onclick="setOpCutoff(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
   return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">Your day ends at '+cutoffTime()+', after '+esc(w.label)+' ('+esc(w.time)+'). Anything before '+cutoffTime()+' counts toward the night before.<button class="btn-secondary" style="margin-top:8px;" onclick="setOpCutoff(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
 }
 function schedDaysText(item){var only=item.until?' · this week only':'';if(!Array.isArray(item.days)||!item.days.length||item.days.length===7)return only?'This week only':'Every day';var d=schedClockDays(item);if(d.join()==='1,2,3,4,5')return 'Weekdays'+only;if(d.join()==='0,6')return 'Weekends'+only;return d.map(function(i){return SCHED_DAY_NAMES[i].slice(0,3);}).join(' · ')+only;}
@@ -2333,7 +2337,7 @@ function renderWeekReview(){
   html+='</div></div>';
   var sb=updateBests(),bth=sb.cur.bth,gym=sb.cur.gym,read=sb.cur.read,bthB=sb.best.bth,gymB=sb.best.gym,readB=sb.best.read;
   html+='<div class="card"><div class="card-title">STREAKS'+(reviewOffset?' · AS OF TODAY':'')+'</div><div style="display:flex;">';
-  [{label:'BTH',val:bth,best:bthB},{label:'Gym',val:gym,best:gymB},{label:'Read',val:read,best:readB}].forEach(function(s){html+='<div class="streak-stat"><div class="streak-num">'+s.val+'</div><div class="streak-label">'+s.label+'</div><div style="font-family:\'DM Sans\',sans-serif;font-variant-numeric:tabular-nums;font-size:9px;color:var(--muted);">best '+s.best+'</div></div>';});
+  [{label:'BTH',val:bth,best:bthB},{label:'Gym',val:gym,best:gymB},{label:'Read',val:read,best:readB}].forEach(function(s){html+='<div class="streak-stat"><div class="streak-num">'+s.val+'</div><div class="streak-label">'+s.label+'</div><div style="font-family:\'DM Sans\',sans-serif;font-variant-numeric:tabular-nums;font-size:9px;color:var(--muted);">best '+s.best+(s.val>s.best?' · not banked yet':'')+'</div></div>';});
   html+='</div>';var sm=streakIfMissedText(sb);if(sm)html+='<div class="input-sub" id="review-held" style="margin-top:8px;line-height:1.5;">Held while days are not answered: '+esc(sm)+'.</div>';
   html+='</div>';
   html+='<div class="card"><div class="card-title">DAY BREAKDOWN</div>';
@@ -2425,6 +2429,8 @@ function twShift(d){twOffset=Math.min(1,twOffset+d);twDay=twOffset===0?twTodayId
 function twPickDay(i){twDay=i;renderWeek();}
 function twWeekNavHtml(){return'<div class="tw-weeknav"><button class="tw-arrow" aria-label="Previous week" onclick="twShift(-1)">‹</button><div class="tw-range">'+(twOffset===0?'This week':twRange(twOffset))+(twLetter(twOffset)?' · Week '+twLetter(twOffset):'')+'</div><button class="tw-arrow" aria-label="Next week" onclick="twShift(1)"'+(twOffset>=1?' disabled':'')+'>›</button></div>';}
 function twCheckRow(i,id,on,label,right){return'<div class="task-item"><button class="task-check '+(on?'done':'')+'" aria-pressed="'+on+'" aria-label="'+esc(label)+'" onclick="twToggle('+i+',\''+id+'\')">'+(on?'✓':'')+'</button><div class="task-text '+(on?'done':'')+'" style="font-size:14px;">'+esc(label)+'</div>'+(right||'')+'</div>';}
+// Explain only the finished-task hours that contribute to this displayed week.
+function twBthHoursNote(w,m,off){var total=twMinValue(w,m),auto=0;if(m.src!=='tyweek:bth'||!twBridgeOf(m)||total<=0)return'';for(var i=0;i<7;i++){if(w.off&&w.off[i])continue;var key=dateKey(twDayDate(off,i)),log=getLog(key);if(log.bthHrs!==undefined&&log.bthHrs!=='')continue;auto+=Math.min(twHrs(w,i,m.id),Number(bthAutoHrs(key))||0);}auto=Math.round(auto*10)/10;return auto>0?'<div class="input-sub">'+twNum(total-auto)+' typed + '+twNum(auto)+' from finished tasks</div>':'';}
 function twWeekHtml(){
   if(!twConfig(twWeek(twOffset,false)).goals.length&&!twConfig(twWeek(twOffset,false)).minimums.length)return'<div class="card" style="border-left-color:var(--gold);"><div class="card-title">SET UP YOUR WEEK</div><div class="tw-note">Add the goals you want to check off each day and the minimums you want to hit this week.</div><button class="btn-primary" onclick="twSetView(\'setup\')">SET UP YOUR WEEK</button></div>';
   var w=twRead(twOffset),ws=twWeekStats(w,twOffset),todayI=twOffset===0?twTodayIdx():-1,i;
@@ -2442,7 +2448,7 @@ function twWeekHtml(){
   html+='</div>';}
   if(twConfig(w).minimums.length){
     html+='<div class="card"><div class="card-title">WEEKLY MINIMUMS</div><div class="tw-note" style="margin-bottom:4px;">Check it or log the hours for '+TW_LONG[twDay]+', '+TW_MON[day.getMonth()]+' '+day.getDate()+'.</div>';
-    twConfig(w).minimums.forEach(function(m){var c=twMinValue(w,m),t=twMinTarget(m,twOffset),cnt='<span class="tw-count'+(c>=t?' hit':'')+'">'+twNum(c)+'/'+t+(m.unit==='hrs'?' hrs':'')+'</span>';if(m.unit!=='hrs'){var on=twChecked(w,twDay,m.id);html+='<div class="task-item"><div class="tw-hmain"><div class="task-text" style="font-size:14px;">'+esc(m.label)+'</div></div><div class="tw-hbox"><button class="task-check '+(on?'done':'')+'" aria-pressed="'+on+'" aria-label="'+esc(m.label)+' on '+TW_LONG[twDay]+'" onclick="twToggle('+twDay+',\''+m.id+'\')">'+(on?'✓':'')+'</button></div>'+cnt+'</div>';return;}var h=twHrs(w,twDay,m.id);html+='<div class="task-item"><div class="tw-hmain"><div class="task-text" style="font-size:14px;">'+esc(m.label)+'</div>'+(m.targets?'<div class="tw-note" style="font-size:12px;color:var(--muted);margin-top:2px;">Type your hours here. Week A '+m.targets.A+', Week B '+m.targets.B+'.</div>':'')+'</div><input class="tw-input tw-hrs" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="—" value="'+(h?twNum(h):'')+'" aria-label="'+esc(m.label)+' hours on '+TW_LONG[twDay]+'" onchange="twSetHours('+twDay+',\''+m.id+'\',this.value)">'+cnt+'</div>';});
+    twConfig(w).minimums.forEach(function(m){var c=twMinValue(w,m),t=twMinTarget(m,twOffset),cnt='<span class="tw-count'+(c>=t?' hit':'')+'">'+twNum(c)+'/'+t+(m.unit==='hrs'?' hrs':'')+'</span>';if(m.unit!=='hrs'){var on=twChecked(w,twDay,m.id);html+='<div class="task-item"><div class="tw-hmain"><div class="task-text" style="font-size:14px;">'+esc(m.label)+'</div></div><div class="tw-hbox"><button class="task-check '+(on?'done':'')+'" aria-pressed="'+on+'" aria-label="'+esc(m.label)+' on '+TW_LONG[twDay]+'" onclick="twToggle('+twDay+',\''+m.id+'\')">'+(on?'✓':'')+'</button></div>'+cnt+'</div>';return;}var h=twHrs(w,twDay,m.id);html+='<div class="task-item"><div class="tw-hmain"><div class="task-text" style="font-size:14px;">'+esc(m.label)+'</div>'+twBthHoursNote(w,m,twOffset)+(m.targets?'<div class="tw-note" style="font-size:12px;color:var(--muted);margin-top:2px;">Type your hours here. Week A '+m.targets.A+', Week B '+m.targets.B+'.</div>':'')+'</div><input class="tw-input tw-hrs" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="—" value="'+(h?twNum(h):'')+'" aria-label="'+esc(m.label)+' hours on '+TW_LONG[twDay]+'" onchange="twSetHours('+twDay+',\''+m.id+'\',this.value)">'+cnt+'</div>';});
     html+='</div>';
   }
   html+='<button class="btn-secondary" onclick="twSetView(\'setup\')">EDIT MY WEEK</button>';
@@ -2617,7 +2623,7 @@ function reminderTick(){
     if(!t||t.status==='done'||!t.when||!t.when.start)return;var at=Date.parse(t.when.start);if(isNaN(at))return;
     var elapsed=(now-at)/60000,key='task:'+t.id+':'+t.when.start;
     if(!(elapsed>=0&&elapsed<=15)||fired[key])return;
-    var msg=(t.title||'Task')+' — starts now.';
+    var msg=(t.title||'Task')+(elapsed>=2?' — started '+Math.floor(elapsed)+' min ago.':' — starts now.');
     if(notify('BTH Operator',msg,key)){fired[key]=true;OPERATOR_STATE.reminders.fired=fired;persistOperator();}else if(!toasted[key]){toasted[key]=true;bann.push(msg);}
   });
   // A BTH block starting (from the cached Calendar read) gets one banner while the app is open.
@@ -2625,7 +2631,7 @@ function reminderTick(){
   calBlocks(calCache().events).forEach(function(b){
     var elapsed=(now-Date.parse(b.start))/60000,key='blk:'+b.id+':'+b.start;
     if(!(elapsed>=0&&elapsed<=15)||fired[key])return;
-    var msg=b.title+' starts now';if(!notify('BTH Operator',msg,key))bann.push(msg);
+    var msg=b.title+(elapsed>=2?' started '+Math.floor(elapsed)+' min ago':' starts now');if(!notify('BTH Operator',msg,key))bann.push(msg);
     fired[key]=true;OPERATOR_STATE.reminders.fired=fired;persistOperator();
   });
   if(bann.length)toast(bann.join(' · '),bann.length>1?6000:3200);

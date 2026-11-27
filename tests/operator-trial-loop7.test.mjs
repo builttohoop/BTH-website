@@ -215,7 +215,7 @@ test('V10 the gap card says where LOG THEM starts and what is too old; the quiet
   let c=afterGap('2026-11-16'),h=c.welcomeBackHtml();
   assert.match(h,/onclick="catchUpDay\('2026-11-13'\)">LOG THEM · FRI FIRST</);assert.doesNotMatch(text(h),/Only the last 7 days/);
   c=afterGap('2026-11-23');h=c.welcomeBackHtml();
-  assert.match(text(h),/\(10 days\)\. Were they days off\? Days off skip grades and streaks\. Only the last 7 days can still be logged\./);
+  assert.match(text(h),/10 days not logged since Friday, Nov 13\. Were they days off\? Days off skip grades and streaks\. Only the last 7 days can still be logged\./);
   assert.match(h,/onclick="catchUpDay\('2026-11-16'\)">LOG THEM · MON FIRST</);
   c=afterGap('2026-11-14');assert.match(c.welcomeBackHtml(),/>LOG IT</);
   // Once today has a log the card retires and the quiet line carries both choices.
@@ -429,7 +429,7 @@ test('V23 a task with a time reminds at that time, once; done or untimed tasks d
   const at='2026-11-16T10:00:00-05:00',T=(id,start,extra)=>Object.assign({id,title:'Call '+id,status:'open',addedAt:at,fieldsAt:{},date:'2026-11-16',when:{start,end:''}},extra);
   const c=app({...hub([T('editor','2026-11-16T15:00:00-05:00'),T('bank','2026-11-16T15:00:00-05:00',{status:'done'}),T('ref','',{}),T('late','2026-11-16T14:00:00-05:00')]),bth_schedule:[{id:'read',label:'Reading',time:'21:00'}],bth_schedule_mine:true},'2026-11-16T14:59:00-05:00');
   c.notify=()=>false;c.lastToast='';c.reminderTick();assert.equal(c.lastToast,'','nothing before the time; 14:00 is over 15 minutes past');
-  c.clock('2026-11-16T15:03:00-05:00');c.reminderTick();assert.equal(c.lastToast,'Call editor — starts now.');
+  c.clock('2026-11-16T15:03:00-05:00');c.reminderTick();assert.equal(c.lastToast,'Call editor — started 3 min ago.');
   c.lastToast='';c.reminderTick();assert.equal(c.lastToast,'','once per open app');
   // With notifications on it fires once and is remembered.
   const n=app(hub([T('film','2026-11-16T15:00:00-05:00')]),'2026-11-16T15:01:00-05:00');let sent=[];n.notify=(a,b,k)=>{sent.push(b);return true;};
@@ -438,13 +438,13 @@ test('V23 a task with a time reminds at that time, once; done or untimed tasks d
 
 test('V24 days the app asked about stay in the question for 7 days from the ask, whatever he logs in between (nights C1, C2)',()=>{
   // C1: 12 days sick. He logs one of them through LOG THEM; the older five stay on the card.
-  let c=afterGap('2026-11-25'),h=text(c.welcomeBackHtml());assert.match(h,/\(12 days\)/);
+  let c=afterGap('2026-11-25'),h=text(c.welcomeBackHtml());assert.match(h,/12 days not logged since Friday, Nov 13\./);
   c.setLog('2026-11-18',{sleep:'7'});h=text(c.welcomeBackHtml());
-  assert.match(h,/Friday, Nov 13 – Tuesday, Nov 17, Thursday, Nov 19 – Tuesday, Nov 24 \(11 days\)\. Were they days off\?.*Only the last 7 days can still be logged\./);
+  assert.match(h,/11 days not logged since Friday, Nov 13\. Were they days off\?.*Only the last 7 days can still be logged\./);
   assert.equal(c.dayState('2026-11-14'),'pending');
   assert.equal(c.gapOff(),11);for(const k of ['2026-11-13','2026-11-17','2026-11-24'])assert.equal(c.getLog(k).off,true,k);assert.equal(c.welcomeBackHtml(),'');
   // C2: a 7-day gap he does not answer. He logs today and the day closes; next day the question is still there, all 7 days.
-  c=afterGap('2026-11-20');assert.match(text(c.welcomeBackHtml()),/\(7 days\)/);c.setLog('2026-11-20',{...FULL,reading:true});
+  c=afterGap('2026-11-20');assert.match(text(c.welcomeBackHtml()),/7 days not logged since Friday, Nov 13\./);c.setLog('2026-11-20',{...FULL,reading:true});
   c.clock('2026-11-21T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),['2026-11-13','2026-11-14','2026-11-15','2026-11-16','2026-11-17','2026-11-18','2026-11-19']);
   assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/7 unanswered days still holding streaks \(BTH 1 · Gym 1 · Read 1 if they count as missed\) · left unanswered, the oldest count as days off after Friday, Dec 4$/);

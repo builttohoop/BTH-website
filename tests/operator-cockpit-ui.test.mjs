@@ -308,10 +308,10 @@ test('U12 the calendar status line: not set up, did not load (with RETRY), updat
 
 test('U13 a BTH block starting shows one banner, never twice, and never for a block 20 minutes old',()=>{
   const c=app({...migrated,bth_cal_cache_v1:CAL,bth_notifications_enabled:true},'2026-11-23T14:03:00-05:00');
-  c.reminderTick();assert.equal(c.notes.filter(n=>n.body==='BTH content starts now').length,1);assert.equal(c.notes[0].tag,'bth-blk:blk-pm:2026-11-23T14:00:00-05:00');
-  c.reminderTick();assert.equal(c.notes.filter(n=>n.body==='BTH content starts now').length,1,'fired once');
+  c.reminderTick();assert.equal(c.notes.filter(n=>n.body==='BTH content started 3 min ago').length,1);assert.equal(c.notes[0].tag,'bth-blk:blk-pm:2026-11-23T14:00:00-05:00');
+  c.reminderTick();assert.equal(c.notes.filter(n=>n.body==='BTH content started 3 min ago').length,1,'fired once');
   assert.equal(c.notes.filter(n=>/deep work/.test(n.body)).length,0,'the 9:00 block is long past');
-  const t=app({bth_cal_cache_v1:CAL},'2026-11-23T09:05:00-05:00');t.reminderTick();assert.equal(t.lastToast,'BTH deep work starts now','no notification permission: a banner in the app');
+  const t=app({bth_cal_cache_v1:CAL},'2026-11-23T09:05:00-05:00');t.reminderTick();assert.equal(t.lastToast,'BTH deep work started 5 min ago','no notification permission: a banner in the app');
   const e=app({},'2026-11-23T09:05:00-05:00');e.reminderTick();assert.equal(e.lastToast,undefined,'no calendar yet: nothing');
 });
 
