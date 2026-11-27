@@ -732,7 +732,7 @@ function renderToday(){
   // With the habits row on this screen, its Training button is the gym tick (no second control).
   [{key:'gym',label:gymToday?'Gym session':'Gym (optional)',on:sched.some(isGymItem)&&!habitsV2(log)},{key:'reading',label:'Reading',on:named(['read','reading'],/\bread(ing)?\b/i)},{key:'working',label:'Working today',on:named(['work','working'],/\b(?:work|job|shift)\b/i)}].forEach(function(row){
     if(!row.on)return;
-    html+='<div class="input-row"><div class="input-label">'+row.label+'</div><div role="button" tabindex="0" aria-pressed="'+!!log[row.key]+'" onclick="toggleField(\''+row.key+'\')" style="cursor:pointer;font-size:22px;">'+(log[row.key]?'✓':'○')+'</div></div>';
+    html+='<div class="input-row"><div class="input-label">'+row.label+'</div><div role="button" tabindex="0" aria-pressed="'+!!log[row.key]+'" aria-label="'+esc(row.label)+'" onclick="toggleField(\''+row.key+'\')" style="cursor:pointer;font-size:22px;">'+(log[row.key]?'✓':'○')+'</div></div>';
   });
   html+='</div>';
   // Another day on screen shows its own habits or six boxes. The open day has them in the cockpit, and
@@ -883,13 +883,13 @@ function renderTasksHtml(){
   if(taskData&&taskData.tasks&&taskData.tasks.length){
     var allDone=taskData.completed&&taskData.completed.every(Boolean);
     if(allDone)html+='<div style="text-align:center;color:var(--gold-text);font-family:\'Oswald\',sans-serif;font-size:14px;font-weight:600;padding:6px 0 10px;letter-spacing:1px;">ALL DONE — LOCKED IN</div>';
-    taskData.tasks.forEach(function(t,i){var done=taskData.completed&&taskData.completed[i];html+='<div class="task-item"><div class="task-check '+(done?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!done+'" onclick="toggleTask('+i+')">'+(done?'✓':'')+'</div><div class="task-text '+(done?'done':'')+'" style="flex:1;">'+esc(t)+taskAgeHtml(taskData,i,activeLogKey)+'</div><button class="sched-btn task-del" aria-label="Delete task: '+esc(t)+'" onclick="removeTask('+i+')">✕</button></div>';});
+    taskData.tasks.forEach(function(t,i){var done=taskData.completed&&taskData.completed[i];html+='<div class="task-item"><div class="task-check '+(done?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!done+'" aria-label="'+esc(t)+'" onclick="toggleTask('+i+')">'+(done?'✓':'')+'</div><div class="task-text '+(done?'done':'')+'" style="flex:1;">'+esc(t)+taskAgeHtml(taskData,i,activeLogKey)+'</div><button class="sched-btn task-del" aria-label="Delete task: '+esc(t)+'" onclick="removeTask('+i+')">✕</button></div>';});
     var carried=carriedOpenCount(taskData,activeLogKey);if(carried)html+='<button class="btn-secondary" style="margin:8px 0;" onclick="clearCarried()">CLEAR CARRIED ('+carried+')</button>';
   } else if(taskData&&Array.isArray(taskData.tasks)){
     html+='<div class="no-data">No tasks yet</div>';
   } else if(afterStart){
     html+='<div style="font-size:11px;color:var(--muted);font-style:italic;margin-bottom:8px;">No tasks set — backup tasks:</div>';
-    backups.forEach(function(t,i){var td=getTasks(activeLogKey),done=td&&td.completed&&td.completed[i];html+='<div class="task-item"><div class="task-check '+(done?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!done+'" onclick="checkBackup('+i+')">'+(done?'✓':'')+'</div><div class="task-text '+(done?'done':'')+'">'+esc(t)+'</div></div>';});
+    backups.forEach(function(t,i){var td=getTasks(activeLogKey),done=td&&td.completed&&td.completed[i];html+='<div class="task-item"><div class="task-check '+(done?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!done+'" aria-label="'+esc(t)+'" onclick="checkBackup('+i+')">'+(done?'✓':'')+'</div><div class="task-text '+(done?'done':'')+'">'+esc(t)+'</div></div>';});
   } else {html+='<div class="no-data">No tasks yet<br><span style="font-size:11px;">Backups show after your day starts ('+cutoffTime()+')</span></div>';}
   return html+'<div class="input-row"><input id="new-task" class="tw-input" aria-label="Your task" placeholder="Your task"><button class="btn-secondary" onclick="addOwnTask()">ADD</button></div></div>';
 }
@@ -1243,7 +1243,8 @@ function parseQuickAdd(text,now){
   var s=' '+String(text||'').replace(/[“”]/g,'"').replace(/’/g,"'").replace(/\s+/g,' ').trim()+' ',out={title:'',date:null,time:null,blockHint:null,importance:'normal',estimateMin:null,dayRel:null,dayWk:false};
   var held=[];s=s.replace(QA_NAMED_DAYS,function(m){held.push(m);return String.fromCharCode(0xE000+held.length-1);});
   var od=opDate(new Date(now===undefined?Date.now():now)),today=new Date(od.getFullYear(),od.getMonth(),od.getDate(),12);
-  var tailCut=false;function cut(m){if(!/[^\s.!\uE0FF]/.test(s.slice(m.index+m[0].length)))tailCut=true;s=s.slice(0,m.index)+' '+s.slice(m.index+m[0].length);}
+  // A weekday after about / regarding / re: still dates the task, but belongs to its title.
+  var tailCut=false;function cut(m){var w=/^(?:(?:this|next)\s+)?([a-z]+)\.?[:,]?\s*$/i.exec(m[0].trim());if(w&&QA_DAYS[w[1].toLowerCase()]!==undefined&&/\b(?:about|regarding|re:)\s*$/i.test(s.slice(0,m.index)))return;if(!/[^\s.!\uE0FF]/.test(s.slice(m.index+m[0].length)))tailCut=true;s=s.slice(0,m.index)+' '+s.slice(m.index+m[0].length);}
   function take(re,fn){var m=re.exec(s);if(!m)return false;cut(m);fn(m);return true;}
   function plus(n){var d=new Date(today);d.setDate(d.getDate()+n);return d;}
   // How the day was named travels with it (round 4): "today" / "tomorrow" / "in 3 days" count from the
@@ -1644,7 +1645,7 @@ function ckDayHtml(date,tasks){
   var personal=ag.loose.filter(function(t){return ckPersonal(t)&&t.when&&t.when.start;}),timed=ag.loose.filter(function(t){return !ckPersonal(t)&&t.when&&t.when.start;}),planned=ag.loose.filter(function(t){return !(t.when&&t.when.start)&&t.status!=='done';});
   if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d');});}
   if(planned.length){h+='<div class="ck-sub">Planned, not placed</div>';planned.forEach(function(t){h+=ckChipHtml(t,'d');});}
-  if(ag.other.length||personal.length){h+='<div class="ck-sub">Also on your calendar</div>';ag.other.forEach(function(e){h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';});personal.forEach(function(t){h+=ckChipHtml(t,'d');});}
+  if(ag.other.length||personal.length){h+='<div class="ck-sub">Also on your calendar</div>';var rows=ag.other.map(function(e){return{start:e.start,event:e};}).concat(personal.map(function(t){return{start:t.when.start,task:t};}));rows.sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);}).forEach(function(row){if(row.task)h+=ckChipHtml(row.task,'d');else{var e=row.event;h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';}});}
   return h;
 }
 function ckWeekHtml(tasks){
