@@ -1864,7 +1864,7 @@ function rankListHtml(){
       +'<button class="ck-rank-main" aria-expanded="'+isOpen+'" onclick="ckListTask(\''+t.id+'\')"><span class="ck-rank-n">'+(i+1)+'</span><span class="ck-rank-title">'+esc(t.title)+'</span>'+rankTagsHtml(t)+'</button></div>'+(isOpen?taskDetailHtml(t,'l'):'');
   });
   h+='</div>';
-  if(cockpitShowAll?fresh.length>7:v.hidden>0)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW TOP 7':'SHOW ALL '+fresh.length)+'</button>';
+  if(cockpitShowAll?fresh.length>7:v.hidden>0)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW TOP 7':'SHOW ALL · '+v.hidden+' more')+'</button>';
   if(fresh.length&&(cockpitShowOld?v.old.length:v.oldHidden))h+='<button class="tw-link ck-old-toggle" aria-expanded="'+cockpitShowOld+'" onclick="cockpitShowOld=!cockpitShowOld;renderToday()">'+(cockpitShowOld?'HIDE OLD':'OLD · '+v.oldHidden+' more')+'</button>';
   if(v.old.length&&v.oldOpen)h+='<div class="ck-row ck-list-tools ck-old-tools"><button class="btn-secondary" onclick="rankBringAllBack()">BRING ALL BACK</button><button class="btn-secondary" onclick="rankRemoveAllOld()">REMOVE ALL OLD</button></div>';
   if(done)h+='<div class="input-sub">'+done+' done ·<button class="ck-inline" onclick="hubClearDone()">clear</button></div>';
@@ -1873,9 +1873,13 @@ function rankListHtml(){
 }
 // Habits: BTH block, Training (= the gym log) and Content (= posted). A day keeps the old six boxes
 // until a habit is tapped on it, so every old grade stays the same.
+// Round 13 (breaks C2): he trained Monday, moved his gym days that same night, and the gym he had logged stopped
+// counting. A tick on a day that asks for it keeps that day's answer (the one a closed day keeps anyway);
+// unticking lets the routine decide again. Only the open day: a closed day already holds its answer.
+function habitDayPin(log,field,id){var k=field==='gym'?'gymDay':field==='posted'?'postDay':'';if(!k||id!==OPERATOR_STATE.activeDayId)return;if(!log[field]){if(log[k]===true)delete log[k];return;}if(typeof log[k]==='boolean')return;var d=operatorDate(id);if(field==='gym'?isGymDay(d):isPostDay(d))log[k]=true;}
 function toggleHabit(key){
   if(!editableDay())return false;var h=null;HABITS.forEach(function(x){if(x.key===key)h=x;});if(!h)return false;
-  var log=getLog(activeLogKey);if(h.field)log[h.field]=!log[h.field];else{log.habits=log.habits&&typeof log.habits==='object'?log.habits:{};log.habits[key]=!log.habits[key];}
+  var log=getLog(activeLogKey);if(h.field){log[h.field]=!log[h.field];habitDayPin(log,h.field,activeLogKey);}else{log.habits=log.habits&&typeof log.habits==='object'?log.habits:{};log.habits[key]=!log.habits[key];}
   log.habitsV=2;setLog(activeLogKey,log);if(h.field==='gym')twBridgeIn('gym',log.gym);renderToday();return true;
 }
 function bthChecklistHtml(log){
@@ -2103,7 +2107,7 @@ function queueFieldSave(field,value,barId,colorClass,goal){
 function flushFieldSaves(){Object.keys(pendingSaves).forEach(function(k){clearTimeout(saveTimers[k]);pendingSaves[k]();});}
 function db(field,value,barId,colorClass,goal){queueFieldSave(field,value,barId,colorClass,goal);}
 
-function toggleField(field){if(!editableDay())return;var log=getLog(activeLogKey);log[field]=!log[field];setLog(activeLogKey,log);if(field==='gym')twBridgeIn('gym',log.gym);renderToday();}
+function toggleField(field){if(!editableDay())return;var log=getLog(activeLogKey);log[field]=!log[field];habitDayPin(log,field,activeLogKey);setLog(activeLogKey,log);if(field==='gym')twBridgeIn('gym',log.gym);renderToday();}
 function toggleBTH(key){if(!editableDay())return;var log=getLog(activeLogKey);log[key]=!log[key];setLog(activeLogKey,log);document.querySelectorAll('.btch-item').forEach(function(el){var m=el.getAttribute('onclick').match(/'([^']+)'/);if(!m)return;var k=m[1];el.classList.toggle('done',!!log[k]);el.setAttribute('aria-pressed',String(!!log[k]));el.querySelector('.btch-check').textContent=log[k]?'✓':'';});var allDone=BTH_ITEMS.every(function(it){return log[it.key];});var banner=document.getElementById('btch-all-done');if(banner)banner.style.display=allDone?'block':'none';refreshTodayStreaks();renderMicroSummary();}
 function toggleTask(idx){if(!editableDay())return;var td=getTasks(activeLogKey)||{tasks:[],completed:[]};if(!td.completed)td.completed=[];td.completed[idx]=!td.completed[idx];setTasks(activeLogKey,td);renderToday();}
 function checkBackup(idx){if(!editableDay())return;var backups=["Review weekly goal","30-min walk","Message one person you've been meaning to reach"];var ex=getTasks(activeLogKey);if(!ex||!ex.tasks||!ex.tasks.length){var c=[false,false,false];c[idx]=true;setTasks(activeLogKey,{tasks:backups,completed:c,setAt:new Date().toISOString()});}else{if(!ex.completed)ex.completed=[];ex.completed[idx]=!ex.completed[idx];setTasks(activeLogKey,ex);}renderToday();}

@@ -82,3 +82,48 @@ test('V162 nights C8: a kept answer is dropped when the clock moves on, with not
   assert.notEqual(c.gapQuietFn(),q);
   assert.deepEqual(Object.keys(c.gapPending()).sort(),['2026-12-04','2026-12-05']);
 });
+
+// Round 13, nights C4: "RUNNING LIST · 21", 16 rows on screen, then "SHOW ALL 15" and "OLD · 3 more".
+// The numbers under the list now say how many more rows each link opens, so they add up to the title.
+test('V163 nights C4: rows on screen plus the two "more" counts equal the list title',()=>{
+  const tasks=[];
+  for(let i=0;i<15;i++)tasks.push({id:'f'+i,title:'Fresh job '+i,status:'open',importance:'normal',addedAt:'2026-10-'+String(1+i).padStart(2,'0')+'T10:00:00-04:00',fieldsAt:{}});
+  for(let i=0;i<6;i++)tasks.push({id:'x'+i,title:'Old job '+i,status:'open',importance:'normal',date:'2026-11-0'+(1+i),addedAt:'2026-10-20T10:00:00-04:00',fieldsAt:{}});
+  const c=app(hub(tasks),'2026-11-30T21:00:00-05:00');
+  const v=c.rankView(),h=text(c.rankListHtml());
+  const title=+h.match(/RUNNING LIST · (\d+)/)[1],all=h.match(/SHOW ALL · (\d+) more/),old=h.match(/OLD · (\d+) more/);
+  assert.equal(title,21);
+  assert.ok(all&&old,'both links show: '+h.slice(-200));
+  assert.equal(v.shown.length+(+all[1])+(+old[1]),title,'rows on screen + SHOW ALL more + OLD more = the title');
+  assert.doesNotMatch(h,/SHOW ALL \d/,'the old label counted every fresh row, shown or not');
+});
+
+// Round 13, breaks C2: "I trained Monday. Changing my schedule shouldn't erase that."
+test('V164 breaks C2: gym logged today still counts after he moves his gym days the same day',()=>{
+  const sched=days=>[{id:'wake',label:'Wake up',time:'11:30'},{id:'gym',label:'Gym',time:'14:30',days},{id:'post',label:'Post content',time:'17:00',days}];
+  const c=app({bth_schedule_mine:true,bth_schedule:sched([1,3,5])},'2026-11-16T21:00:00-05:00');
+  const today=c.OPERATOR_STATE.activeDayId,mon=new Date('2026-11-16T12:00:00-05:00');
+  assert.equal(c.isGymDay(mon),true);
+  assert.equal(c.toggleHabit('training'),true);assert.equal(c.toggleHabit('content'),true);
+  assert.equal(c.gymStreak(),1);
+  // Same night: gym and posts move to Tue/Thu/Sat.
+  c.save('bth_schedule',sched([2,4,6]));
+  assert.equal(c.isGymDay(mon),false,'the routine no longer has Monday');
+  assert.equal(c.gymStreak(),1,'the gym he logged today still counts');
+  assert.equal(c.getLog(today).gymDay,true);assert.equal(c.getLog(today).postDay,true);
+  assert.doesNotMatch(text(c.habitsHtml(c.getLog(today))),/rest day|no post today/i,'the habits card still shows both as done, not as a day without them');
+  assert.equal(c.fullBthDay({...c.getLog(today),habits:{bthBlock:true}},today),true);
+  // Unticking hands the day back to the routine: Monday is now a rest day with no post.
+  c.toggleHabit('training');c.toggleHabit('content');
+  assert.equal(c.getLog(today).gymDay,undefined);assert.equal(c.getLog(today).postDay,undefined);
+  assert.equal(c.gymStreak(),0);
+  assert.match(text(c.habitsHtml(c.getLog(today))),/rest day/i);
+});
+
+test('V165 breaks C2: a tick on a day the routine does not ask for pins nothing',()=>{
+  const c=app({bth_schedule_mine:true,bth_schedule:[{id:'wake',label:'Wake up',time:'11:30'},{id:'gym',label:'Gym',time:'14:30',days:[1,3,5]}]},'2026-11-17T21:00:00-05:00');
+  const today=c.OPERATOR_STATE.activeDayId;
+  c.toggleField('gym');
+  assert.equal(c.getLog(today).gym,true);assert.equal(c.getLog(today).gymDay,undefined,'Tuesday is not a gym day: nothing is pinned');
+  assert.equal(c.gymStreak(),0,'extra gym on a rest day does not start a streak (unchanged)');
+});
