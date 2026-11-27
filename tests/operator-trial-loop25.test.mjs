@@ -39,7 +39,7 @@ test('V196 L1 six scattered unanswered days use one date and keep all four butto
   for(const day of gaps.slice(1))assert.ok(!copy.includes(c.formatDate(c.operatorDate(day))),day);
   assert.doesNotMatch(h,/before this time away/);
   assert.deepEqual([...h.matchAll(/<button[^>]*onclick="([^"]*)"[^>]*>(.*?)<\/button>/g)].map(m=>[m[1],text(m[2])]),[
-    ['gapOff()','YES, ALL 6 DAYS OFF'],['gapOff(1)','ONLY THE 2 DAYS AWAY'],["catchUpDay('2026-11-19')",'LOG THEM · THU FIRST'],["dismissGap('2026-11-25')",'NO, MISSED']
+    ['gapOff()','YES, ALL 6 DAYS OFF'],['gapOff(1)','ONLY THE 2 DAYS AWAY'],["catchUpDay('2026-11-19')",'LOG THEM · THU FIRST'],["gapMissed('2026-11-25')",'NO, MISSED']
   ]);
   const d=app({},'2026-11-12T21:00:00-05:00');d.setLog(d.OPERATOR_STATE.activeDayId,{...FULL});go(d,'2026-11-15');
   assert.match(text(d.welcomeBackHtml()),/^NOT LOGGED Friday, Nov 13 – Saturday, Nov 14 \(2 days\)\. Were they days off\? Days off skip grades and streaks\. YES, DAYS OFF LOG THEM · FRI FIRST NO, MISSED$/);

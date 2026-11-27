@@ -51,7 +51,7 @@ test('V91 breaks C1 / nights C2: past the deadline an unanswered day counts as a
   const h=text(c.lapseHtml());
   assert.match(h,/COUNTED AS DAYS OFF/);assert.match(h,/Friday, Nov 13 – Sunday, Nov 15 were never answered, so they now count as days off/);
   assert.match(h,/THEY WERE MISSED/);assert.doesNotMatch(h,/COUNTED AS MISSED/);
-  assert.match(text(c.gapBannerHtml()),/days? now counts? as days off/);
+  assert.match(text(c.gapBannerHtml()),/^4 days still to answer · 3 now count as days off ↓$/);
 });
 
 test('V92 THEY WERE MISSED on the notice counts them as missed, for good',()=>{

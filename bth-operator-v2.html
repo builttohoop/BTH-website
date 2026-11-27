@@ -527,7 +527,7 @@ function catchUpDay(key){
   if(!key){toast('Pick a day in the last 7');return false;}
   if(!catchUpOk(key)){toast('Only the last 7 days can be logged. To skip an older day, mark it off.',3600);return false;}
   flushFieldSaves();var day=findOperatorDay(key);if(!day){day=ensureOperatorDay(canonicalDate(key));day.submitted=true;day.auto=true;persistOperator();}
-  catchUp=day.id;lateLog=true;activeLogKey=day.id;renderToday();toast('Logging '+formatDate(operatorDate(day.id)));return true;
+  catchUp=day.id;lateLog=true;activeLogKey=day.id;renderToday();var el=document.getElementById('tab-today');if(el)el.scrollTop=0;toast('Logging '+formatDate(operatorDate(day.id)));return true;
 }
 function catchUpNext(cur){var open=dayLabelOf(OPERATOR_STATE.activeDayId);return Object.keys(gapPending()).sort().filter(function(k){return k>cur&&k<open&&catchUpOk(k);})[0]||'';}
 var lateSaveTold={};
@@ -751,7 +751,7 @@ function renderToday(){
   try{if(aeId&&typeof ae.selectionStart==='number'){selA=ae.selectionStart;selB=ae.selectionEnd;}}catch(e){}
   document.getElementById('tab-today').innerHTML=html;
   if(aeId){var back=document.getElementById(aeId);if(back&&back!==ae&&back.focus)try{back.focus({preventScroll:true});if(selA!==null&&back.setSelectionRange)back.setSelectionRange(selA,selB);}catch(e){}}
-  renderMicroSummary();
+  renderMicroSummary();rankFocusBind();rankFocusRestore();
 }
 function hubDoneOn(key){var day=findOperatorDay(key),label=canonicalDate(day?day.labelDate:key);return hubLoad().tasks.filter(function(t){var ms=Date.parse(t&&t.doneAt);return t&&t.status==='done'&&!isNaN(ms)&&dateKey(opDate(new Date(ms)))===label;});}
 function doneOnDayHtml(key){var done=hubDoneOn(key),h='<div class="card" id="done-on-day"><div class="card-title">DONE THIS DAY</div>';if(!done.length)return h+'<div class="no-data">Nothing on the running list was finished this day</div></div>';done.forEach(function(t){h+='<div class="task-item"><div class="task-check done" aria-hidden="true">✓</div><div class="task-text done" style="flex:1;">'+esc(t.title)+'</div></div>';});return h+'</div>';}
@@ -850,15 +850,15 @@ function gapLeftText(k){var a=load('bth_gap_asked')||{},open=dateKey(operatorDat
   return 'Left unanswered, '+who+' as '+(soon.length===1?'a day':'days')+' off after '+formatDate(operatorDate(due))+(soon.length<n?' and the rest later':'')+', so your streaks keep going.';}
 // The gap line under Off leaves out the days in his normal gap.
 function unansweredCounts(){return{total:Object.keys(gapPending()).length,held:Object.keys(streakHold()).length};}
-function gapBannerHtml(){var L=lapseShown().length,t='';if(L)t=L+' day'+(L===1?'':'s')+' now count'+(L===1?'s':'')+' as days off';else if(welcomeBackHtml()){var wk=awayGap().slice();Object.keys(gapPending()).forEach(function(x){if(wk.indexOf(x)<0)wk.push(x);});var w=wk.length;t=w+' day'+(w===1?'':'s')+' not logged · '+(w===1?'was it a day off?':'were they days off?');}else{var n=unansweredCounts().total;if(n)t=n+' day'+(n===1?'':'s')+' not answered in total';}
+function gapBannerHtml(){var L=lapseShown().length,t='';if(L){var n=unansweredCounts().total;t=n?n+' day'+(n===1?'':'s')+' still to answer · '+L+' now count'+(L===1?'s':'')+' as days off':L+' day'+(L===1?'':'s')+' now count'+(L===1?'s':'')+' as days off';}else if(welcomeBackHtml()){var wk=awayGap().slice();Object.keys(gapPending()).forEach(function(x){if(wk.indexOf(x)<0)wk.push(x);});var w=wk.length;t=w+' day'+(w===1?'':'s')+' not logged · '+(w===1?'was it a day off?':'were they days off?');}else{var n=unansweredCounts().total;if(n)t=n+' day'+(n===1?'':'s')+' not answered in total';}
   return t?'<button class="ck-inline" id="gap-jump" style="display:block;margin:6px 0 4px;color:var(--gold);text-align:left;" onclick="gapJump()">'+esc(t)+' ↓</button>':'';}
-function gapJump(){var e=document.getElementById('gap-lapsed')||document.getElementById('welcome-back')||document.getElementById('today-hold-top')||document.getElementById('today-hold');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'center'});return !!e;}
+function gapJump(){var e=document.getElementById('welcome-back')||document.getElementById('today-hold')||document.getElementById('gap-lapsed');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'center'});return !!e;}
 function gapLineDays(){var q=gapQuietFn();return awayGap().filter(function(k){return !q(k);});}
 function gapWhenText(keys){var out=[],i=0;while(i<keys.length){var j=i;while(j+1<keys.length){var d=operatorDate(keys[j]);d.setHours(12);d.setDate(d.getDate()+1);if(dateKey(d)!==keys[j+1])break;j++;}out.push(formatDate(operatorDate(keys[i]))+(j>i?' – '+formatDate(operatorDate(keys[j])):''));i=j+1;}return out.join(', ');}
 function todayHoldHtml(top){if(top)return '';var k=Object.keys(gapPending()).sort(),n=k.length;if(!n||welcomeBackHtml())return '';gapAsk(k);var lo=catchUpMin(),rec=k.filter(function(x){return x>=lo;}),old=n-rec.length,when=rec.length?gapWhenText(rec)+(old?' and '+old+' earlier day'+(old===1?'':'s'):''):gapWhenText(k);
-  return (top?'<div class="card" id="today-hold-top" style="border-left-color:var(--gold);"><div class="card-title">ANSWER TODAY</div>':'')+'<div class="input-sub" id="today-hold" style="margin-top:6px;line-height:1.6;">'+esc(when)+(n===1?' is':' are')+' not answered. '+esc(gapLeftText(k))+'<div style="display:flex;flex-wrap:wrap;gap:0 20px;">'+(rec.length?'<button class="tw-link" style="width:auto;" onclick="catchUpDay(\''+rec[0]+'\')">LOG '+(rec.length===1?'IT':esc(formatDayLabel(rec[0])).toUpperCase()+' FIRST')+'</button>':'')+'<button class="tw-link" style="width:auto;" onclick="holdOff()">'+(n===1?'DAY OFF':'DAYS OFF')+'</button><button class="tw-link" style="width:auto;" onclick="holdMissed()">MISSED</button></div></div>'+(top?'</div>':'');}
+  return (top?'<div class="card" id="today-hold-top" style="border-left-color:var(--gold);"><div class="card-title">ANSWER TODAY</div>':'')+'<div class="input-sub" id="today-hold" style="margin-top:6px;line-height:1.6;">'+esc(when)+(n===1?' is':' are')+' not answered. '+esc(gapLeftText(k))+'<div style="display:flex;flex-wrap:wrap;gap:0 20px;">'+(rec.length?'<button class="tw-link" style="width:auto;min-height:40px;" onclick="catchUpDay(\''+rec[0]+'\')">LOG '+(rec.length===1?'IT':esc(formatDayLabel(rec[0])).toUpperCase()+' FIRST')+'</button>':'')+'<button class="tw-link" style="width:auto;min-height:40px;" onclick="holdOff()">'+(n===1?'DAY OFF':'DAYS OFF')+'</button><button class="tw-link" style="width:auto;min-height:40px;" onclick="holdMissed()">MISSED</button></div></div>'+(top?'</div>':'');}
 function holdOff(){return setOffDays(Object.keys(gapPending()).sort(),true);}
-function holdMissed(){var k=Object.keys(gapPending()).sort();if(!k.length)return false;dismissGap(k[k.length-1]);return true;}
+function holdMissed(){var k=Object.keys(gapPending()).sort();if(!k.length)return false;return gapMissed(k[k.length-1]);}
 function loggedRunBefore(k,max){var p=k.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),n=0;for(var i=0;i<60&&n<max;i++){d.setDate(d.getDate()-1);var lg=getLog(dateKey(d));if(lg&&lg.off)continue;if(!lg||!hasLogData(lg))break;n++;}return n;}
 // One missed day asks only when a streak of 3 sat behind it. A gap no longer than this user's normal gap
 // does not ask, and a gap under a week stops asking once the open day has a log. The Off card keeps a
@@ -874,8 +874,9 @@ function welcomeBackHtml(){
     +'<button class="btn-primary" onclick="gapOff()">'+(older.length?'YES, ALL '+n+' DAYS OFF':'YES, DAY'+(n===1?'':'S')+' OFF')+'</button>'
     +(older.length?'<button class="btn-secondary" onclick="gapOff(1)">ONLY THE '+(away.length===1?'DAY':away.length+' DAYS')+' AWAY</button>':'')
     +(recent.length?'<button class="btn-secondary" onclick="catchUpDay(\''+recent[0]+'\')">LOG '+(recent.length===1?'IT':'THEM · '+esc(formatDayLabel(recent[0])).toUpperCase()+' FIRST')+'</button>':'')
-    +'<button class="tw-link" onclick="dismissGap(\''+b+'\')">NO, MISSED</button></div>';
+    +'<button class="tw-link" onclick="gapMissed(\''+b+'\')">NO, MISSED</button></div>';
 }
+function gapMissed(id){var b=String(id||'').split('_').pop(),k=Object.keys(gapPending()).filter(function(x){return x<=b;}),n=k.length;if(!n)return false;var days=n+' day'+(n===1?'':'s'),s=streakFirm(streaksNow);if(!confirm('Count '+days+' as missed? Streaks become BTH '+s.bth+' · Gym '+s.gym+' · Read '+s.read+'.'))return false;dismissGap(id);s=streaksNow();toast(days+' counted as missed. BTH '+s.bth+' · Gym '+s.gym+' · Read '+s.read+'.',3600);return true;}
 function dismissGap(id){var b=String(id||'');if(b.indexOf('_')>0)b=b.split('_')[1];save('bth_gap_floor',b);renderToday();}
 function renderTasksHtml(){
   var taskData=getTasks(activeLogKey),afterStart=operatorDate(activeLogKey).getTime()<=opDate(new Date()).getTime();
@@ -1453,13 +1454,14 @@ function outboxFlush(){
     var it=outboxLoad().items[0];if(!it)return Promise.resolve(sent);
     // A task added offline goes up whole on the first try, built from the phone's copy as it is now.
     var send=it.body;if(it.op==='place'&&it.body&&(it.body.upsert||it.body.autoDay||it.body.typedDay)){send=Object.assign({},it.body);delete send.autoDay;delete send.typedDay;if(send.upsert){delete send.upsert;var cur=hubFind(send.id);if(cur){delete send.id;send.task=cur;}}}
+    if(it.op==='unplace'&&it.body.keepDay){send=Object.assign({},send);delete send.keepDay;}
     return hubApi('POST','/'+it.op,send).then(function(r){
       if(!r)return sent;
       var d=r.data||{},id=outboxId(it.body);
       if(r.status>=500&&!(r.status===503&&it.op==='place'))return sent;
       if(r.status===404&&it.op==='place'&&!it.body.task){var t=hubFind(id);if(t){var b=Object.assign({},it.body);delete b.id;b.task=t;outboxSwap(it.qid,b);return next();}}
       else if(r.status===404){if(hubFind(id))hubPush([id]);}
-      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='place'&&d.ok===false&&d.reason){if(it.body.autoDay)placeUndate(id);placeNoRoom(id,d,it.body,true,it.body.typedDay);}}
+      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='unplace'&&it.body.keepDay){ckClearPlace(id,it.body.keepDay);hubPush([id]);}if(it.op==='place'&&d.ok===false&&d.reason){if(it.body.autoDay)placeUndate(id);placeNoRoom(id,d,it.body,true,it.body.typedDay);}}
       else if(it.op==='place'&&it.body.autoDay)placeUndate(id);
       outboxDrop(it.qid);sent++;return next();
     });
@@ -1484,8 +1486,8 @@ function placeUndate(id){
 var placeNoRoomDay='';
 function placeNoRoom(id,d,req,quiet,typed){
   var sg=d.suggestion||null,t=hubFind(id);req=req||{};
-  if(req.time){toast((t&&t.when&&t.when.start?'Kept at '+dayLabel(whenDay(t))+' '+timeLabelIso(t.when.start):'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':'No BTH block covers that time.'),3600);return;}
-  if(!(sg&&sg.start)){var day=ckToday(),prefix=typed&&t&&t.date?'Set for '+dayLabel(t.date)+'. ':'';toast(placeNoRoomDay===day?(prefix||'On your list. ')+'Still no free block.':prefix+'No free BTH block in the next 14 days. It\'s on your list.',3600);placeNoRoomDay=day;return;}
+  if(req.time){toast((t&&t.when&&t.when.start?'Kept at '+dayLabelFar(whenDay(t))+' '+timeLabelIso(t.when.start):'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':'No BTH block covers that time.'),3600);return;}
+  if(!(sg&&sg.start)){var day=ckToday(),prefix=typed&&t&&t.date?'Set for '+dayLabelFar(t.date)+'. ':'';toast(placeNoRoomDay===day?(prefix||'On your list. ')+'Still no free block.':prefix+'No free BTH block in the next 14 days. It\'s on your list.',3600);placeNoRoomDay=day;return;}
   var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||'',typed:!!typed};
   if(quiet){var msg=cockpitSheet&&cockpitSheet.id!==c.id?placeSheetKeep(cockpitSheet,true):'';cockpitSheet=c;if(msg)toast(msg);}else ckShowSheet(c);
 }
@@ -1555,22 +1557,22 @@ function quickAddHtml(){
 }
 // Personal items (family, kids, food prep, appointments) are not BTH work: a quick add keeps them on their
 // day and never drops them into a BTH block. PLACE in the task detail still puts one in a block if he asks.
-var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(running|new) shoes|clothes)\b|^(?!.*\b(?:promo|camp|sale|email|post|clip|film|record)\b).*\b(?:mom|mother|dad|father|grandma|grandpa|flowers|dinner (?:prep|reservation)|(?:prep|prepare|cook|reserve|book)(?: the| a)? (?:(?:valentine|birthday|anniversary|thanksgiving|christmas) )?dinner|(?:valentine|birthday|anniversary|thanksgiving|christmas|holiday)(?: eve)? (?:gifts?|presents?)|(?:celebrate|celebrating)(?: my| our| the)? (?:valentine|birthday|anniversary|thanksgiving|christmas))\b/i;
+var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(running|new) shoes|clothes)\b|^(?!.*\b(?:promo|camp|sale|email|post|clip|film|record)\b).*\b(?:oil change|car wash|wash the car|dry clean(?:ing|er)?|tak(?:e|ing)(?: out)? the trash|trash (?:day|bags?|cans?|pickup)|garbage(?! time)|recycling|barber|flights?|hotel|vacation|vacuum|dishes|mow|lawn|yard work|plumber|mechanic|(?:the|a) vet|vet (?:appointment|visit|bill)|pharmacy|prescription|DMV|car (?:registration|insurance|inspection)|tires|(?:clean|sweep|organize)(?: out)? the (?:house|kitchen|bathroom|room|apartment|car|garage)|mom|mother|dad|father|grandma|grandpa|flowers|dinner (?:prep|reservation)|(?:prep|prepare|cook|reserve|book)(?: the| a)? (?:(?:valentine|birthday|anniversary|thanksgiving|christmas) )?dinner|(?:valentine|birthday|anniversary|thanksgiving|christmas|holiday)(?: eve)? (?:gifts?|presents?)|(?:celebrate|celebrating)(?: my| our| the)? (?:valentine|birthday|anniversary|thanksgiving|christmas))\b/i;
 var CK_PERSONAL_START=/^\s*(gym|workout|work out|lift(ing)?|leg day|upper body|lower body|cardio|wrap(ping)? ((?:the|a|an) )?(kids'? )?(presents?|gifts?))\b/i;
-function ckPersonal(t){var s=t&&t.title||'';return !!(t&&t.importance!=='money'&&!/\bbth\b/i.test(s)&&(CK_PERSONAL.test(s)||CK_PERSONAL_START.test(s)));}
+function ckPersonal(t){var over=keep('personalOver',function(){return load('bth_personal_over');});if(t&&over&&Object.prototype.hasOwnProperty.call(over,t.id)&&typeof over[t.id]==='boolean')return over[t.id];var s=t&&t.title||'';return !!(t&&t.importance!=='money'&&!/\bbth\b/i.test(s)&&(CK_PERSONAL.test(s)||CK_PERSONAL_START.test(s)));}
 function quickAdd(){
   var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
   if(!p.title){toast('Type the task first');return null;}
   // No day said means today (Ty, 2026-11-23): the next free BTH block today, or the block-full sheet.
   var date=qaDate(p),nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};
   var tk=ckToday(),twin=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&x.date<=tk));})[0]||null;
-  if(twin){var tat=new Date().toISOString();qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});hubPush([twin.id]);var tw=hubFind(twin.id);toast('Already on your list · now set for '+dayLabel(date)+(p.time&&tw.when&&tw.when.start?' '+timeLabelIso(tw.when.start):''),3200);return tw;}
+  if(twin){var tat=new Date().toISOString();qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});hubPush([twin.id]);var tw=hubFind(twin.id);toast('Already on your list · now set for '+dayLabelFar(date)+(p.time&&tw.when&&tw.when.start?' '+timeLabelIso(tw.when.start):''),3200);return tw;}
   if(qaDuplicate(p,date)){toast('Already on your list');return null;}
   var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,when:p.time?qaWhen(date,p.time,p.estimateMin||30):undefined,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
-  if(ckPersonal(t)){hubPush([t.id]);toast('On '+dayLabel(date)+(p.time?' '+timeLabelIso(t.when.start):'')+'. Personal, so it stays out of your BTH blocks',3200);return t;}
+  if(ckPersonal(t)){hubPush([t.id]);toast('On '+dayLabelFar(date)+(p.time?' '+timeLabelIso(t.when.start):'')+'. Personal, so it stays out of your BTH blocks',3200);return t;}
   placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date});
   return t;
 }
@@ -1593,6 +1595,7 @@ function qaMic(){
 function ckToday(){return dateKey(operatorDate(OPERATOR_STATE.activeDayId));}
 function ckAddDays(key,n){var d=new Date(Date.parse(key+'T12:00:00'));d.setDate(d.getDate()+n);return dateKey(d);}
 function dayLabel(key){var d=new Date(Date.parse(String(key)+'T12:00:00'));if(isNaN(d))return '';var o={weekday:'short',month:'short',day:'numeric'};if(String(key).slice(0,4)!==String(opDate(new Date()).getFullYear()))o.year='numeric';return d.toLocaleDateString('en-US',o);}
+function dayLabelFar(d){var label=dayLabel(d),days=(Date.parse(d+'T12:00:00Z')-Date.parse(ckToday()+'T12:00:00Z'))/86400000,year=String(d).slice(0,4);return days>180?(label.indexOf(year)<0?label+', '+year:label):days>=0?label.replace(/, \d{4}$/,''):label;}
 function timeLabelIso(iso){var d=new Date(Date.parse(iso));return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}
 function timeRange(s,e){var a=timeLabelIso(s),b=timeLabelIso(e);return b?a+' – '+b:a;}
 function ckNum(n){n=Number(n)||0;return n.toLocaleString('en-US',{maximumFractionDigits:2});}
@@ -1671,7 +1674,7 @@ function timelineHtml(){
 }
 function taskDetailHtml(t,where){
   var id=t.id,placed=!!(t.when&&t.when.start),wid='ck-pd-'+where+'-'+id,done=t.status==='done';
-  var line=placed?dayLabel(whenDay(t))+' · '+timeRange(t.when.start,t.when.end):t.date?(t.needsPlace?'Its block was cancelled in Calendar. Pick a new day.':'Planned for '+dayLabel(t.date)+' · not in a block yet'):'On the running list';
+  var line=placed?dayLabelFar(whenDay(t))+' · '+timeRange(t.when.start,t.when.end):t.date?(t.needsPlace?'Its block was cancelled in Calendar. Pick a new day.':'Planned for '+dayLabelFar(t.date)+' · not in a block yet'):'On the running list';
   var h='<div class="ck-detail" id="ck-detail-'+where+'-'+id+'"><div class="input-sub ck-when">'+esc(line)+' · '+(t.estimateMin||30)+' min</div>';
   if(t.why)h+='<div class="input-sub ck-why"><strong>Why:</strong> '+esc(t.why)+'</div>';
   (t.steps||[]).forEach(function(st,i){h+='<div class="task-item"><div class="task-check '+(st.done?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!st.done+'" aria-label="Step '+(i+1)+'" onclick="hubStep(\''+id+'\','+i+')">'+(st.done?'✓':'')+'</div><div class="task-text '+(st.done?'done':'')+'" style="flex:1;">'+(i+1)+'. '+esc(st.text)+(st.min?'<div class="input-sub">'+st.min+' min</div>':'')+'</div></div>';});
@@ -1682,8 +1685,10 @@ function taskDetailHtml(t,where){
   h+='<button class="btn-primary" onclick="ckDone(\''+id+'\')">MARK DONE</button>';
   h+='<div class="ck-place"><label class="input-sub" for="'+wid+'">'+(placed?'Move it to a day':'Put it on a day')+'</label><div class="ck-row"><input id="'+wid+'" class="tw-input" type="date" min="'+ckToday()+'" value="'+esc(placed?whenDay(t):t.date&&t.date>=ckToday()?t.date:ckToday())+'"><button class="btn-secondary" onclick="ckPlace(\''+where+'\',\''+id+'\')">'+(placed?'MOVE':'PLACE')+'</button></div></div>';
   if(placed||t.date)h+='<button class="btn-secondary" onclick="ckUnplace(\''+id+'\')">'+(placed?'TAKE OFF CALENDAR':'CLEAR THE DAY')+'</button>';
+  h+='<button class="btn-secondary" onclick="ckSetPersonal(&quot;'+jsArg(id)+'&quot;)">'+(ckPersonal(t)?'COUNT AS BTH WORK':'NOT BTH WORK')+'</button>';
   var rk=rankListFor(id),ri=-1;rk.forEach(function(x,k){if(x.id===id)ri=k;});
   if(ri>=0&&rk.length>1)h+='<div class="ck-row ck-move"><button class="btn-secondary" '+(ri>0?'':'disabled ')+'onclick="rankStep(\''+id+'\',-1)">MOVE UP</button><button class="btn-secondary" '+(ri<rk.length-1?'':'disabled ')+'onclick="rankStep(\''+id+'\',1)">MOVE DOWN</button></div>';
+  if(typeof t.rankOverride==='number'&&isFinite(t.rankOverride)&&!rankPinned(t,Date.now()))h+='<div class="input-sub">Your pin ended after '+RANK_PIN_DAYS+' days.</div>';
   h+='<button class="btn-secondary" onclick="rankMove(\''+id+'\',0)">MOVE TO TOP</button>';
   if(rankPinned(t,Date.now()))h+='<button class="btn-secondary" onclick="rankClear(\''+id+'\')">BACK TO AUTO RANK</button>';
   return h+'<button class="btn-secondary ck-remove" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
@@ -1696,14 +1701,22 @@ function ckPlace(where,id){
   hubEdit(id,function(s,k){var x=s.tasks[k];x.date=date;x.needsPlace=false;x.when={start:'',end:''};x.blockEventId='';x.fieldsAt.place=at;});
   return placeTask(id,{date:date,estimateMin:t.estimateMin||30});
 }
-function ckUnplace(id){
-  var t0=hubFind(id),dayOnly=!!(t0&&t0.date&&!(t0.when&&t0.when.start)),msg=dayOnly?dayLabel(t0.date)+' cleared · it stays on your running list':'Back on your running list';cockpitOpenTask=null;
-  var clear=function(){hubEdit(id,function(s,k){var x=s.tasks[k];x.when={start:'',end:''};x.blockEventId='';x.calEventId='';x.date='';x.needsPlace=false;x.fieldsAt.place=new Date().toISOString();});toast(msg);return true;};
+function ckClearPlace(id,day){hubEdit(id,function(s,k){var x=s.tasks[k],prev=Date.parse(x.fieldsAt&&x.fieldsAt.place||'');x.when={start:'',end:''};x.blockEventId='';x.calEventId='';x.date=day||'';x.needsPlace=false;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=new Date(Math.max(Date.now(),isNaN(prev)?0:prev+1)).toISOString();});}
+function ckSetPersonal(id){
+  var t=hubFind(id);if(!t||t.status==='done')return Promise.resolve(false);var personal=!ckPersonal(t),day=t.when&&t.when.start?whenDay(t):t.date||ckToday(),start=Date.parse(t.when&&t.when.start),inBlock=!!t.blockEventId||calBlocks(calCache().events).some(function(b){return start>=Date.parse(b.start)&&start<Date.parse(b.end);});
+  var finish=function(){var old=load('bth_personal_over')||{},over={};hubLoad().tasks.forEach(function(x){if(Object.prototype.hasOwnProperty.call(old,x.id)&&typeof old[x.id]==='boolean')over[x.id]=old[x.id];});over[id]=personal;save('bth_personal_over',over);cockpitOpenTask=null;renderToday();toast(personal?'Personal. It stays out of your BTH blocks.':'Back on your BTH list.');return true;};
+  if(personal&&inBlock)return ckUnplace(id,day).then(function(ok){return ok?finish():false;});
+  if(personal&&!t.date){hubEdit(id,function(s,k){s.tasks[k].date=day;s.tasks[k].fieldsAt.place=new Date().toISOString();});hubPush([id]);}
+  return Promise.resolve(finish());
+}
+function ckUnplace(id,keepDay){
+  var t0=hubFind(id),dayOnly=!!(t0&&t0.date&&!(t0.when&&t0.when.start)),msg=keepDay?'Personal. It stays out of your BTH blocks.':dayOnly?dayLabel(t0.date)+' cleared · it stays on your running list':'Back on your running list';cockpitOpenTask=null;
+  var clear=function(){ckClearPlace(id,keepDay);if(!keepDay)toast(msg);return true;};
   if(!hubSyncKey())return Promise.resolve(clear());
   return hubApi('POST','/unplace',{id:id}).then(function(r){
-    if(!r){if(hubSyncState==='bad-key'){toast('Sync key not accepted');return false;}outboxAdd('unplace',{id:id});return clear();}
+    if(!r){if(hubSyncState==='bad-key'){toast('Sync key not accepted');return false;}outboxAdd('unplace',keepDay?{id:id,keepDay:keepDay}:{id:id});return clear();}
     if(r.status===404){clear();hubPush([id]);return true;}
-    if(r.status===200&&r.data&&r.data.ok){hubAdopt(r.data.task);renderToday();toast(msg);return true;}
+    if(r.status===200&&r.data&&r.data.ok){hubAdopt(r.data.task);if(keepDay){clear();hubPush([id]);}else{renderToday();toast(msg);}return true;}
     toast('Calendar is not answering. Try again in a minute',3200);return false;
   });
 }
@@ -1765,7 +1778,7 @@ function rankListFor(id,v){v=v||rankView();return v.shown.some(function(t){retur
 function rankMove(id,to){
   var now=Date.now(),v=rankView(now),sets=rankDropSets(rankListFor(id,v),id,to,now,v.ranked);if(!sets)return false;var at=new Date().toISOString();
   hubEdit(id,function(s){sets.forEach(function(x){s.tasks.forEach(function(t){if(t.id===x.id){t.rankOverride=x.k;t.fieldsAt=t.fieldsAt||{};t.fieldsAt.rank=at;}});});});
-  sets.forEach(function(x){rankSend(x.id,{id:x.id,rankOverride:x.k});});return true;
+  sets.forEach(function(x){rankSend(x.id,{id:x.id,rankOverride:x.k});});if(to===0)toast('On top for '+RANK_PIN_DAYS+' days.');return true;
 }
 function rankOwed(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].fieldsAt=s.tasks[i].fieldsAt||{};s.tasks[i].fieldsAt.owed=at;});rankSend(id,{id:id,owed:true});toast('Back with money for '+RANK_MONEY_IDLE+' days');return true;}
 function rankClear(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].rankOverride=null;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:null});toast('Back to auto rank');return true;}
@@ -1848,9 +1861,13 @@ function rankStep(id,dir){
   var ranked=rankListFor(id),i=-1;ranked.forEach(function(t,k){if(t.id===id)i=k;});var to=i+dir;
   if(i<0||to<0||to>=ranked.length)return false;return rankMove(id,to);
 }
+var rankKeyFocus='';
+function rankFocusClear(e){var t=e.target;if(e.type!=='keydown'||e.key!=='ArrowUp'&&e.key!=='ArrowDown'||!t||!t.getAttribute||t.getAttribute('data-rank-handle')!==rankKeyFocus)rankKeyFocus='';}
+function rankFocusBind(){if(rankFocusBind.done||typeof document.addEventListener!=='function')return;rankFocusBind.done=true;document.addEventListener('pointerdown',rankFocusClear,true);document.addEventListener('touchstart',rankFocusClear,true);document.addEventListener("keydown",rankFocusClear,true);}
+function rankFocusRestore(){if(!rankKeyFocus)return;var a=document.activeElement;if(a&&a!==document.body&&!(a.getAttribute&&a.getAttribute('data-rank-handle')))return;var hd=document.querySelector('[data-rank-handle="'+rankKeyFocus+'"]');if(hd&&hd.focus)try{hd.focus({preventScroll:true});}catch(e){hd.focus();}}
 function rankKeyNav(e,id){
-  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return false;e.preventDefault();
-  if(!rankStep(id,e.key==='ArrowUp'?-1:1))return false;var hd=document.querySelector('[data-rank-handle="'+id+'"]');if(hd&&hd.focus)hd.focus();return true;
+  rankKeyFocus='';if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return false;e.preventDefault();
+  if(!rankStep(id,e.key==='ArrowUp'?-1:1))return false;rankKeyFocus=id;rankFocusRestore();return true;
 }
 function ckListTask(id){ckTask('l',id);}
 function ckTimedLate(t,now){
@@ -1863,7 +1880,7 @@ function rankTagsHtml(t){
   if(t.importance==='money')tags.push(rankMoneyIdle(t,now)?'STILL OWED?':'MONEY');if(rankPinned(t,now))tags.push('PINNED');
   if(t.status!=='done'&&late>=1&&!(t.when&&Date.parse(t.when.start)>now))tags.push(rankIsOld(t,now)?'LATE · '+late+' DAYS':'LATE');else if(ckTimedLate(t,now))tags.push('LATE');
   if(t.needsPlace||t.date&&!(t.when&&t.when.start)&&!ckPersonal(t))tags.push('NEEDS A BLOCK');
-  if(t.when&&t.when.start)tags.push(dayLabel(whenDay(t))+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start)));else if(t.date)tags.push(dayLabel(t.date));
+  if(t.when&&t.when.start)tags.push(dayLabelFar(whenDay(t))+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start)));else if(t.date)tags.push(dayLabelFar(t.date));
   return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';
 }
 var ckHelpOpen=false; // the "How it ranks" fold stays open across re-renders
@@ -2136,7 +2153,7 @@ function updateSchedTime(idx,val,el){if(!editableDay())return;var sched=getSched
 // closed, not opDate(now) minus one (ISS-0432, ISS-0549).
 function closedDayKey(){var d=operatorDate(OPERATOR_STATE.activeDayId);d.setDate(d.getDate()-1);return dateKey(d);}
 function switchToYesterday(){flushFieldSaves();lateLog=false;catchUp='';activeLogKey=closedDayKey();renderToday();toast('Viewing yesterday');}
-function returnToToday(){flushFieldSaves();lateLog=false;catchUp='';activeLogKey=OPERATOR_STATE.activeDayId;renderToday();}
+function returnToToday(){flushFieldSaves();lateLog=false;catchUp='';activeLogKey=OPERATOR_STATE.activeDayId;renderToday();var el=document.getElementById('tab-today');if(el)el.scrollTop=0;}
 // One tap to put a late read or night lift on the day just closed, until the cutoff (ISS-0431).
 function logToClosedDay(){var id=lateLogDayId();if(!id)return false;flushFieldSaves();lateLog=true;catchUp='';activeLogKey=id;renderToday();return true;}
 function openNextDay(label,auto){
@@ -2269,7 +2286,7 @@ function renderMyWorkoutsView(){
   var workouts=load('bth_custom_workouts')||[];
   if(!workouts.length)return'<div class="no-data">No custom workouts yet<br><span style="font-size:11px;">Tap CREATE to build one</span></div>';
   var html='';
-  workouts.forEach(function(w,i){html+='<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;"><div><div style="font-family:\'Oswald\',sans-serif;font-size:18px;font-weight:600;text-transform:uppercase;color:var(--ink);">'+esc(w.name)+'</div><div style="font-family:\'DM Sans\',sans-serif;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;">'+esc((w.type||'').toUpperCase())+' · '+(w.exercises?w.exercises.length:0)+' EXERCISES</div></div><div onclick="deleteCustomWorkout('+i+')" style="font-size:13px;color:var(--muted);cursor:pointer;padding:4px;">✕</div></div>';if(w.exercises&&w.exercises.length){w.exercises.forEach(function(ex){html+='<div style="font-size:13px;padding:5px 0;border-bottom:1px solid var(--gray);"><span style="color:var(--ink);font-weight:500;">'+esc(ex.name)+'</span><span style="font-family:\'DM Sans\',sans-serif;font-variant-numeric:tabular-nums;color:var(--gold-text);float:right;">'+esc(ex.sets)+'×'+esc(ex.reps)+'</span></div>';});}html+='</div>';});
+  workouts.forEach(function(w,i){html+='<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;"><div><div style="font-family:\'Oswald\',sans-serif;font-size:18px;font-weight:600;text-transform:uppercase;color:var(--ink);">'+esc(w.name)+'</div><div style="font-family:\'DM Sans\',sans-serif;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;">'+esc((w.type||'').toUpperCase())+' · '+(w.exercises?w.exercises.length:0)+(w.exercises&&w.exercises.length===1?' EXERCISE':' EXERCISES')+'</div></div><div onclick="deleteCustomWorkout('+i+')" style="font-size:13px;color:var(--muted);cursor:pointer;padding:4px;">✕</div></div>';if(w.exercises&&w.exercises.length){w.exercises.forEach(function(ex){html+='<div style="font-size:13px;padding:5px 0;border-bottom:1px solid var(--gray);"><span style="color:var(--ink);font-weight:500;">'+esc(ex.name)+'</span><span style="font-family:\'DM Sans\',sans-serif;font-variant-numeric:tabular-nums;color:var(--gold-text);float:right;">'+esc(ex.sets)+'×'+esc(ex.reps)+'</span></div>';});}html+='</div>';});
   return html;
 }
 function setTrainWeek(w){trainWeek=w;save('bth_train_week',w);renderTrain();}

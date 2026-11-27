@@ -167,7 +167,7 @@ test('V58 the counted-as-days-off notice shows even while a newer day is still o
   let k='2026-11-13';while(k<='2026-11-28'){openOn(c,k);logToday(c);k=nextKey(c,k);}
   const real=c.gapPending;c.gapPending=()=>({'2026-11-27':1});
   assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/,'an open day does not hide it');
-  const b=text(c.gapBannerHtml());assert.match(b,/1 day now counts as days off/,b);assert.doesNotMatch(b,/count as missed/);
+  const b=text(c.gapBannerHtml());assert.match(b,/^1 day still to answer · 1 now counts as days off ↓$/,b);assert.doesNotMatch(b,/count as missed/);
   c.gapPending=real;
 });
 
