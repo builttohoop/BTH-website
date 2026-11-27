@@ -99,22 +99,22 @@ test('V4 a typed clock time means one instant, worked out from how the day was n
   assert.deepEqual(plan('tomorrow: pay the phone bill at 6pm'),['2026-11-19','2026-11-19T18:00:00-05:00']);
   assert.deepEqual(plan('tomorrow call the supplier at 3am'),['2026-11-19','2026-11-20T03:00:00-05:00']);
   assert.deepEqual(plan('in 2 days film at 10pm'),['2026-11-20','2026-11-20T22:00:00-05:00']);
-  // a weekday or a date: that calendar day at that time, as written
-  assert.deepEqual(plan('Thu: call the supplier at 3am'),['2026-11-18','2026-11-19T03:00:00-05:00'],'Thursday 3 AM is Thursday 3 AM');
-  assert.deepEqual(plan('Fri: call the supplier at 3am'),['2026-11-19','2026-11-20T03:00:00-05:00']);
-  assert.deepEqual(plan('Thu: stretch at 1am'),['2026-11-25','2026-11-26T01:00:00-05:00'],'a weekday time already gone by is next week\'s');
+  // A weekday or date names an operator day; early times are the following calendar morning.
+  assert.deepEqual(plan('Thu: call the supplier at 3am'),['2026-11-19','2026-11-20T03:00:00-05:00'],'Thursday 3 AM ends Thursday operator day');
+  assert.deepEqual(plan('Fri: call the supplier at 3am'),['2026-11-20','2026-11-21T03:00:00-05:00']);
+  assert.deepEqual(plan('Thu: stretch at 1am'),['2026-11-19','2026-11-20T01:00:00-05:00'],'Thursday operator day has not reached its early morning yet');
   assert.deepEqual(plan('Wed: film at 4pm'),['2026-11-25','2026-11-25T16:00:00-05:00']);
-  assert.deepEqual(plan('Nov 21: film at 4am'),['2026-11-20','2026-11-21T04:00:00-05:00']);
+  assert.deepEqual(plan('Nov 21: film at 4am'),['2026-11-21','2026-11-22T04:00:00-05:00']);
   assert.deepEqual(plan('next Tue film at 10am'),['2026-11-24','2026-11-24T10:00:00-05:00']);
   // no time: the day words are unchanged
   assert.deepEqual(plan('today film the drill'),['2026-11-18',null]);assert.deepEqual(plan('tomorrow film the drill'),['2026-11-19',null]);
   assert.deepEqual(plan('Thu film the drill'),['2026-11-19',null]);assert.deepEqual(plan('film the drill'),[c.ckToday(),null]);
-  // what the add box says before it is added names the calendar day
+  // The preview names the operator day, matching the row and move box.
   assert.match(c.qaSummary(c.parseQuickAdd('Fri: call the supplier at 3am')),/^Call the supplier → Fri, Nov 20 · 3:00 AM · 30 min$/);
-  assert.match(c.qaSummary(c.parseQuickAdd('today call the supplier at 3am')),/→ Thu, Nov 19 · 3:00 AM · /);
-  // the same rules for a day worker (day ends 06:00): "Fri 5am" is Friday 5 AM, not Saturday
+  assert.match(c.qaSummary(c.parseQuickAdd('today call the supplier at 3am')),/→ Wed, Nov 18 · 3:00 AM · /);
+  // Default 06:00 end: Friday 5 AM ends Friday operator day on Saturday morning.
   const d=app({},'2026-11-16T21:00:00-05:00'),dp=s=>{const p=d.parseQuickAdd(s),k=d.qaDate(p);return[k,p.time?d.qaWhen(k,p.time,30).start:null];};
-  assert.deepEqual(dp('Fri: open the gym at 5am'),['2026-11-19','2026-11-20T05:00:00-05:00']);
+  assert.deepEqual(dp('Fri: open the gym at 5am'),['2026-11-20','2026-11-21T05:00:00-05:00']);
   assert.deepEqual(dp('tomorrow call the bank at 9am'),['2026-11-17','2026-11-17T09:00:00-05:00']);
   assert.deepEqual(dp('today call the bank at 9am'),['2026-11-17','2026-11-17T09:00:00-05:00'],'9 AM has passed today, so it is the next one');
   assert.deepEqual(dp('call the bank at 9am'),['2026-11-17','2026-11-17T09:00:00-05:00']);
@@ -123,7 +123,7 @@ test('V4 a typed clock time means one instant, worked out from how the day was n
 test('V5 a typed task lands on the instant its row names, is not LATE before its time, and the Worker gets the same day',()=>{
   const c=app(NIGHT,'2026-11-19T02:04:00-05:00');
   c.el('qa-input').value='Fri: call the supplier at 3am';const t=c.quickAdd();
-  assert.equal(t.date,'2026-11-19','it belongs to Thursday\'s operator day');assert.equal(t.when.start,'2026-11-20T03:00:00-05:00');
+  assert.equal(t.date,'2026-11-20','it belongs to Friday operator day');assert.equal(t.when.start,'2026-11-21T03:00:00-05:00');
   let h=text(c.rankListHtml());assert.match(h,/Call the supplier .*Fri, Nov 20 3:00 AM/);assert.doesNotMatch(h,/LATE/);
   c.el('qa-input').value='today: pick up the uniform at 4pm';const u=c.quickAdd();
   assert.equal(u.when.start,'2026-11-19T16:00:00-05:00');assert.doesNotMatch(text(c.rankListHtml()),/LATE/,'nothing typed for later today is late');

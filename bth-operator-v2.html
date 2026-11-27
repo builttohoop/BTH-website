@@ -1237,7 +1237,7 @@ function parseQuickAdd(text,now){
   function take(re,fn){var m=re.exec(s);if(!m)return false;cut(m);fn(m);return true;}
   function plus(n){var d=new Date(today);d.setDate(d.getDate()+n);return d;}
   // How the day was named travels with it (round 4): "today" / "tomorrow" / "in 3 days" count from the
-  // operator's day (dayRel); a plain weekday (dayWk) or a date names a calendar day. qaDate reads these
+  // operator's day (dayRel); a plain weekday (dayWk) or a date names an operator day. qaDate reads these
   // when a clock time is typed with the day.
   function day(d,how){if(out.date)return;out.date=dateKey(d);out.dayRel=typeof how==='number'?how:null;out.dayWk=how==='wk';}
   function ymd(y,mo,dd){var d=new Date(y,mo,dd,12);return d.getMonth()===mo?d:null;}
@@ -1492,9 +1492,9 @@ function placeTask(id,req,opts){
   });
 }
 // A typed time is kept on the task itself, so it shows on the row even when no block had room for it.
-// The day a row names is the calendar day of its time: 3 AM Friday reads "Fri", though it belongs to
-// Thursday's operator day (round 4). All-day spans and tasks with no time keep their own day.
-function whenDay(t){var w=t&&t.when,s=w&&w.start;if(!s)return t&&t.date||'';if(/T00:00/.test(s)&&/T23:59/.test(w.end||''))return s.slice(0,10);var ms=Date.parse(s);return isNaN(ms)?(t.date||''):dateKey(new Date(ms));}
+// Rows and the move box name the operator day: 3 AM Saturday reads "Fri" with a 06:00 day end.
+// All-day spans and tasks with no time keep their own day.
+function whenDay(t){var w=t&&t.when,s=w&&w.start;if(!s)return t&&t.date||'';if(/T00:00/.test(s)&&/T23:59/.test(w.end||''))return s.slice(0,10);var ms=Date.parse(s);return isNaN(ms)?(t.date||''):dateKey(opDate(new Date(ms)));}
 function qaWhen(date,time,min){
   var tp=String(time||'').split(':').map(Number);if(tp.length<2||isNaN(tp[0])||isNaN(tp[1]))return null;
   var at=operatorDate(date);at.setHours(tp[0],tp[1],0,0);if(tp[0]*60+tp[1]<cutoffMinutes())at.setDate(at.getDate()+1);
@@ -1508,7 +1508,7 @@ var qaText='',qaVoice=false,qaRec=null;
 // time now means one instant, worked out from how the day was named:
 //   no day, or today / tonight   the next time the clock reads that time
 //   tomorrow / in N days         that many operator days on (a time before the day end counts from the clock's date)
-//   a weekday or a date          that calendar day at that time, as written (a weekday already gone by is next week's)
+//   a weekday or a date          that operator day (before day end means the following calendar morning)
 // The task's day is the operator day that instant falls in, so qaWhen and the Worker both rebuild the same instant.
 function qaDate(p){
   var now=Date.now(),opNow=dateKey(opDate(new Date(now))),act=ckToday(),base=act>opNow?act:opNow,rel=typeof p.dayRel==='number'?p.dayRel:null;
@@ -1517,7 +1517,7 @@ function qaDate(p){
   var tp=p.time.split(':').map(Number),cal=dateKey(new Date(now)),at;
   function on(key){var d=operatorDate(key);d.setHours(tp[0],tp[1],0,0);return d.getTime();}
   function opOf(ms){return dateKey(opDate(new Date(ms)));}
-  if(p.date&&rel===null){at=on(p.date);if(p.dayWk&&at<=now)at=on(add(p.date,7));return opOf(at);}
+  if(p.date&&rel===null){var named=add(p.date,tp[0]*60+tp[1]<cutoffMinutes()?1:0);at=on(named);if(p.dayWk&&at<=now)at=on(add(named,7));return opOf(at);}
   if(!rel){at=on(cal);if(at<=now)at=on(add(cal,1));}
   else at=on(add(tp[0]*60+tp[1]<cutoffMinutes()?cal:base,rel));
   // Never on a day already closed: after an early submit the next open day is the first one a task can land on.
@@ -1540,8 +1540,8 @@ function quickAddHtml(){
 }
 // Personal items (family, kids, food prep, appointments) are not BTH work: a quick add keeps them on their
 // day and never drops them into a BTH block. PLACE in the task detail still puts one in a block if he asks.
-var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(christmas|birthday|holiday) (gifts?|presents?)|(running|new) shoes|clothes)\b/i;
-var CK_PERSONAL_START=/^\s*(gym|workout|work out|lift(ing)?|leg day|upper body|lower body|cardio|wrap(ping)? (the )?(kids'? )?(presents|gifts))\b/i;
+var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(running|new) shoes|clothes)\b|^(?!.*\b(?:promo|camp|sale|email|post|clip|film|record)\b).*\b(?:mom|mother|dad|father|grandma|grandpa|flowers|dinner (?:prep|reservation)|(?:prep|prepare|cook|reserve|book)(?: the| a)? (?:(?:valentine|birthday|anniversary|thanksgiving|christmas) )?dinner|(?:valentine|birthday|anniversary|thanksgiving|christmas|holiday)(?: eve)? (?:gifts?|presents?)|(?:celebrate|celebrating)(?: my| our| the)? (?:valentine|birthday|anniversary|thanksgiving|christmas))\b/i;
+var CK_PERSONAL_START=/^\s*(gym|workout|work out|lift(ing)?|leg day|upper body|lower body|cardio|wrap(ping)? ((?:the|a|an) )?(kids'? )?(presents?|gifts?))\b/i;
 function ckPersonal(t){var s=t&&t.title||'';return !!(t&&t.importance!=='money'&&!/\bbth\b/i.test(s)&&(CK_PERSONAL.test(s)||CK_PERSONAL_START.test(s)));}
 function quickAdd(){
   var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
@@ -1663,7 +1663,7 @@ function taskDetailHtml(t,where){
   if(done)return h+'<button class="btn-secondary" onclick="hubRemove(\''+id+'\')">REMOVE</button></div>';
   if(rankMoneyIdle(t,Date.now()))h+='<div class="input-sub ck-why">Untouched for '+RANK_MONEY_IDLE+' days. Still owed? STILL OWED puts it back with money; paid, MARK DONE.</div><button class="btn-secondary" onclick="rankOwed(\''+id+'\')">STILL OWED</button>';
   h+='<button class="btn-primary" onclick="ckDone(\''+id+'\')">MARK DONE</button>';
-  h+='<div class="ck-place"><label class="input-sub" for="'+wid+'">'+(placed?'Move it to a day':'Put it on a day')+'</label><div class="ck-row"><input id="'+wid+'" class="tw-input" type="date" min="'+ckToday()+'" value="'+esc(t.date&&t.date>=ckToday()?t.date:ckToday())+'"><button class="btn-secondary" onclick="ckPlace(\''+where+'\',\''+id+'\')">'+(placed?'MOVE':'PLACE')+'</button></div></div>';
+  h+='<div class="ck-place"><label class="input-sub" for="'+wid+'">'+(placed?'Move it to a day':'Put it on a day')+'</label><div class="ck-row"><input id="'+wid+'" class="tw-input" type="date" min="'+ckToday()+'" value="'+esc(placed?whenDay(t):t.date&&t.date>=ckToday()?t.date:ckToday())+'"><button class="btn-secondary" onclick="ckPlace(\''+where+'\',\''+id+'\')">'+(placed?'MOVE':'PLACE')+'</button></div></div>';
   if(placed||t.date)h+='<button class="btn-secondary" onclick="ckUnplace(\''+id+'\')">'+(placed?'TAKE OFF CALENDAR':'CLEAR THE DAY')+'</button>';
   var rk=rankListFor(id),ri=-1;rk.forEach(function(x,k){if(x.id===id)ri=k;});
   if(ri>=0&&rk.length>1)h+='<div class="ck-row ck-move"><button class="btn-secondary" '+(ri>0?'':'disabled ')+'onclick="rankStep(\''+id+'\',-1)">MOVE UP</button><button class="btn-secondary" '+(ri<rk.length-1?'':'disabled ')+'onclick="rankStep(\''+id+'\',1)">MOVE DOWN</button></div>';
@@ -1721,7 +1721,7 @@ function rankSend(id,body){
 // night the launch sat at row 11 behind seven money rows). OLD work (over a week past its day)
 // sits behind its own OLD · N toggle, after the fresh rows, in the same list so a drag spans both.
 function rankView(now){
-  now=now===undefined?Date.now():now;var s=hubLoad(),ranked=rankTasks(s.tasks,now),today=ckToday();
+  now=now===undefined?Date.now():now;var s=hubLoad(),ranked=rankTasks(s.tasks.filter(function(t){return !ckPersonal(t);}),now),today=ckToday();
   var fresh=ranked.filter(function(t){return !rankIsOld(t,now);}),old=ranked.filter(function(t){return rankIsOld(t,now);});
   // Round 4 (TR-20261125-09): a task typed with no day ranks under every older one, so the morning after it
   // was added it was behind SHOW ALL for good. The three newest tasks of the last 14 days stay on the first
@@ -1843,7 +1843,7 @@ function rankTagsHtml(t){
 }
 var ckHelpOpen=false; // the "How it ranks" fold stays open across re-renders
 function rankListHtml(){
-  var v=rankView(),s=v.s,ranked=v.ranked,fresh=v.fresh,vis=hubVisible(s),done=vis.length-ranked.length,shown=v.shown;
+  var v=rankView(),s=v.s,ranked=v.ranked,fresh=v.fresh,vis=hubVisible(s).filter(function(t){return !ckPersonal(t);}),done=vis.length-ranked.length,shown=v.shown;
   var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+ranked.length+'</div>'+(ranked.length?'<details class="input-sub ck-list-note"'+(ckHelpOpen?' open':'')+' ontoggle="ckHelpOpen=this.open"><summary>How it ranks</summary><div style="margin-top:4px;">Ranked: money first, then due day, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD; money and no-day tasks never do. Money untouched for 30 days asks STILL OWED? and waits with the rest.</div></details>':'')+'<div id="ck-rank-list">';
   if(!vis.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">No open tasks</div>';else if(!fresh.length)h+='<div class="no-data">Every task left is over a week past its day</div>';
   shown.forEach(function(t,i){
