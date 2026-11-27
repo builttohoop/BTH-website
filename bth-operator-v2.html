@@ -450,6 +450,7 @@ function cutoffTime(){var t=load('bth_opday_cutoff');return /^([01]\d|2[0-3]):[0
 function timeMinutes(t){var p=String(t).split(':').map(Number);return p[0]*60+p[1];}
 function cutoffMinutes(){return timeMinutes(cutoffTime());}
 function opDate(d){var out=new Date(d===undefined?new Date():d);if(out.getHours()*60+out.getMinutes()<cutoffMinutes())out.setDate(out.getDate()-1);return out;}
+function opDayKeyAt(ms,hist){var h=hist||load('bth_sched_hist')||[];for(var i=0;i<h.length;i++){var e=h[i];if(!e||typeof e.cut!=='number'||!isFinite(e.cut))continue;var d=new Date(ms);if(d.getHours()*60+d.getMinutes()<e.cut)d.setDate(d.getDate()-1);var k=dateKey(d);if(k<=e.until)return k;}return dateKey(opDate(new Date(ms)));}
 function tyNow(){return opDate(new Date());}
 function nightMinutes(t,cut){return /^\d\d:\d\d$/.test(t||'')?(timeMinutes(t)-(cut===undefined?cutoffMinutes():cut)+1440)%1440:1440;}
 function setOpCutoff(t){
@@ -482,7 +483,7 @@ function cutoffReopen(prev){
   if(!prev.tasks&&cur.tasks)prev.tasks=cur.tasks;
   delete OPERATOR_STATE.days[cur.id];OPERATOR_STATE.order=OPERATOR_STATE.order.filter(function(id){return id!==cur.id;});
   prev.submitted=false;prev.auto=false;prev.submittedAt=null;delete prev.log.gymDay;delete prev.log.postDay;
-  OPERATOR_STATE.activeDayId=prev.id;activeLogKey=prev.id;lateLog=false;catchUp='';OPERATOR_STATE.lastSubmit=null;persistOperator();
+  OPERATOR_STATE.activeDayId=prev.id;activeLogKey=prev.id;lateLog=false;catchUp='';catchUpWalk=[];OPERATOR_STATE.lastSubmit=null;persistOperator();
   toast('Back on '+formatDate(operatorDate(prev.id)),3200);
 }
 function canonicalDate(k){var p=String(k).split('-');return p.length===3?p[0]+'-'+pad(p[1])+ '-'+pad(p[2]):k;}
@@ -518,7 +519,7 @@ function lateLogDayId(){
 }
 // A missed day inside the last 7 can be logged after the fact (round 2, nights C1, heavy C7): the
 // welcome-back card, VIEW YESTERDAY and "Log a missed day" all open it here.
-var catchUp='';
+var catchUp='',catchUpWalk=[];
 function dayLabelOf(ref){var d=findOperatorDay(ref);return canonicalDate(d?d.labelDate:ref);}
 function catchUpMin(){var d=operatorDate(OPERATOR_STATE.activeDayId);d.setHours(12);d.setDate(d.getDate()-7);return dateKey(d);}
 function catchUpOk(ref){var label=dayLabelOf(ref),open=dayLabelOf(OPERATOR_STATE.activeDayId);return /^\d{4}-\d{2}-\d{2}$/.test(label)&&label>=catchUpMin()&&label<open;}
@@ -526,10 +527,11 @@ function catchUpDay(key){
   if(!key){var el=document.getElementById('catch-up-date');key=el&&el.value;}
   if(!key){toast('Pick a day in the last 7');return false;}
   if(!catchUpOk(key)){toast('Only the last 7 days can be logged. To skip an older day, mark it off.',3600);return false;}
+  if(!catchUpWalk.length)catchUpWalk=Object.keys(gapPending()).filter(catchUpOk).concat(dayLabelOf(key)).filter(function(k,i,a){return a.indexOf(k)===i;}).sort();
   flushFieldSaves();var day=findOperatorDay(key);if(!day){day=ensureOperatorDay(canonicalDate(key));day.submitted=true;day.auto=true;persistOperator();}
   catchUp=day.id;lateLog=true;activeLogKey=day.id;renderToday();var el=document.getElementById('tab-today');if(el)el.scrollTop=0;toast('Logging '+formatDate(operatorDate(day.id)));return true;
 }
-function catchUpNext(cur){var open=dayLabelOf(OPERATOR_STATE.activeDayId);return Object.keys(gapPending()).sort().filter(function(k){return k>cur&&k<open&&catchUpOk(k);})[0]||'';}
+function catchUpNext(cur){var next=catchUpWalk.filter(function(k){return k>cur&&catchUpOk(k)&&!getLog(k).off;})[0];if(next)return next;var open=dayLabelOf(OPERATOR_STATE.activeDayId);return Object.keys(gapPending()).sort().filter(function(k){return k>cur&&k<open&&catchUpOk(k);})[0]||'';}
 var lateSaveTold={};
 function isLateLog(){if(!lateLog)return false;if(catchUp&&activeLogKey===catchUp)return catchUpOk(catchUp);var id=lateLogDayId(),day=findOperatorDay(activeLogKey);return !!id&&!!day&&day.id===id;}
 
@@ -643,7 +645,7 @@ function bthCountText(l){l=l||{};if(l.habitsV===2)return HABITS.filter(function(
 // Round 7 (breaks C4, quick C5): "BTH" means BTH work. The BTH streak and the review's BTH days count a day
 // with "BTH work done" ticked or a BTH task finished; Training and Content keep their own lines, and the day's
 // grade still weighs all three. A day from before the habits card keeps its six-box rule.
-function hubDoneDayMap(){return keep('doneDays',function(){var m={};hubLoad().tasks.forEach(function(t){var ms=Date.parse(t&&t.doneAt);if(t&&t.status==='done'&&!isNaN(ms)&&!(CK_PERSONAL&&ckPersonal(t))){var k=dateKey(opDate(new Date(ms)));m[k]=(m[k]||0)+1;}});return m;});}
+function hubDoneDayMap(){return keep('doneDays',function(){var m={},hist=load('bth_sched_hist')||[];hubLoad().tasks.forEach(function(t){var ms=Date.parse(t&&t.doneAt);if(t&&t.status==='done'&&!isNaN(ms)&&!(CK_PERSONAL&&ckPersonal(t))){var k=opDayKeyAt(ms,hist);m[k]=(m[k]||0)+1;}});return m;});}
 function bthWorkDay(l,key,done){l=l||{};if(l.off)return false;if(done&&done[key])return true;if(l.habitsV===2)return habitOn(l,HABITS[0]);return hasLogData(l)&&BTH_ITEMS.every(function(it){return l[it.key];});}
 function bthStreak(){var done=hubDoneDayMap(),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var k=dateKey(d);if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[h.key]);}
@@ -662,7 +664,7 @@ var activeLogKey=OPERATOR_STATE.activeDayId,saveTimers={},pendingSaves={},trainW
 var toastTimer;
 function toast(msg,dur){dur=dur||2400;var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('show');},dur);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function switchTab(name,btn){if(name==='today'&&activeLogKey!==OPERATOR_STATE.activeDayId){flushFieldSaves();lateLog=false;catchUp='';activeLogKey=OPERATOR_STATE.activeDayId;}document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active');});document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});document.getElementById('tab-'+name).classList.add('active');btn.classList.add('active');document.querySelectorAll('.nav-btn').forEach(function(b){b.setAttribute('aria-current',b===btn?'page':'false');});var map={today:renderToday,train:renderTrain,nutrition:renderNutrition,week:renderWeek,claude:renderClaude};if(map[name])map[name]();}
+function switchTab(name,btn){if(name==='today'&&activeLogKey!==OPERATOR_STATE.activeDayId){flushFieldSaves();lateLog=false;catchUp='';catchUpWalk=[];activeLogKey=OPERATOR_STATE.activeDayId;}document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active');});document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});document.getElementById('tab-'+name).classList.add('active');btn.classList.add('active');document.querySelectorAll('.nav-btn').forEach(function(b){b.setAttribute('aria-current',b===btn?'page':'false');});var map={today:renderToday,train:renderTrain,nutrition:renderNutrition,week:renderWeek,claude:renderClaude};if(map[name])map[name]();}
 function toggleCollapsible(header){var body=header.nextElementSibling,open=body.classList.contains('open');body.classList.toggle('open',!open);header.classList.toggle('open',!open);header.setAttribute('aria-expanded',String(!open));}
 var operatorAmber=false;
 function applyOperatorTheme(){
@@ -684,7 +686,7 @@ function toggleOperatorTheme(){
 function amberPercent(value,goal){value=Number(value);goal=Number(goal);return goal>0&&isFinite(goal)&&isFinite(value)?Math.max(0,Math.min(100,value/goal*100)):0;}
 function amberValue(value,unit){return value===undefined||value===null||value===''?'—':esc(value)+(unit||'');}
 function amberHead(title,sub){return '<div class="page-head"><div class="amber-wordmark">BTH <span>OPERATOR</span></div><div class="page-title">'+title+'</div><div class="page-sub">'+sub+'</div></div>';}
-function amberTodayHero(){var w=twRead(0),ws=twWeekStats(w),off=Object.keys(w.off||{}).length===7;return '<div class="card amber-hero"><div><div class="section-label">WEEKLY MOMENTUM</div><div class="amber-value" id="amber-today-pct">'+(off?'OFF':ws.pct+'%')+'</div><div class="input-sub">Weekly minimums'+(ws.goalsTotal?' + scheduled goals':'')+'</div></div><div class="amber-ring" style="--progress:'+ws.pct+'%" aria-hidden="true"><span>'+ (off?'OFF':ws.pct+'%')+'</span></div></div>';}
+function amberTodayHero(){var d=operatorDate(activeLogKey),m=twMonday(0);d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()===0?6:d.getDay()-1));var offset=Math.min(0,Math.round((d-m)/604800000)),w=twRead(offset),ws=twWeekStats(w,offset),off=Object.keys(w.off||{}).length===7;return '<div class="card amber-hero"><div><div class="section-label">WEEKLY MOMENTUM</div><div class="amber-value" id="amber-today-pct">'+(off?'OFF':ws.pct+'%')+'</div><div class="input-sub">Weekly minimums'+(ws.goalsTotal?' + scheduled goals':'')+'</div></div><div class="amber-ring" style="--progress:'+ws.pct+'%" aria-hidden="true"><span>'+ (off?'OFF':ws.pct+'%')+'</span></div></div>';}
 function amberMetrics(log,goals){return '<div class="amber-metrics">'+[['sleep','Sleep','h'],['energy','Energy','/7'],['water','Water','/'+goals.water+' glasses']].map(function(m){return '<button class="amber-metric" aria-label="Edit '+m[1]+'" onclick="focusTodayMetric(\''+m[0]+'\')"><div class="input-sub">'+m[1]+'</div><div class="amber-metric-value" id="amber-'+m[0]+'">'+amberValue(log[m[0]],m[2])+'</div></button>';}).join('')+'</div>';}
 function refreshAmberData(){
   if(!operatorAmber)return;
@@ -753,7 +755,7 @@ function renderToday(){
   if(aeId){var back=document.getElementById(aeId);if(back&&back!==ae&&back.focus)try{back.focus({preventScroll:true});if(selA!==null&&back.setSelectionRange)back.setSelectionRange(selA,selB);}catch(e){}}
   renderMicroSummary();rankFocusBind();rankFocusRestore();
 }
-function hubDoneOn(key){var day=findOperatorDay(key),label=canonicalDate(day?day.labelDate:key);return hubLoad().tasks.filter(function(t){var ms=Date.parse(t&&t.doneAt);return t&&t.status==='done'&&!isNaN(ms)&&dateKey(opDate(new Date(ms)))===label;});}
+function hubDoneOn(key){var day=findOperatorDay(key),label=canonicalDate(day?day.labelDate:key),hist=load('bth_sched_hist')||[];return hubLoad().tasks.filter(function(t){var ms=Date.parse(t&&t.doneAt);return t&&t.status==='done'&&!isNaN(ms)&&opDayKeyAt(ms,hist)===label;});}
 function doneOnDayHtml(key){var done=hubDoneOn(key),h='<div class="card" id="done-on-day"><div class="card-title">DONE THIS DAY</div>';if(!done.length)return h+'<div class="no-data">Nothing on the running list was finished this day</div></div>';done.forEach(function(t){h+='<div class="task-item"><div class="task-check done" aria-hidden="true">✓</div><div class="task-text done" style="flex:1;">'+esc(t.title)+'</div></div>';});return h+'</div>';}
 // Days the app was never opened, right before the open day (the rollover stubs). Two or more in a row
 // means Ty was away: offer to mark them off once (year trial: breaks C5, quick C21, heavy C18).
@@ -767,7 +769,7 @@ function gapActive(){return keep('active',function(){var t=gapTaskActive(),m={};
 function gapSeenDays(){return load('bth_seen_days')||[];}
 function gapSeen(){if(typeof document!=='undefined'&&document.hidden)return false;var k=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),s=gapSeenDays();if(s.indexOf(k)>=0)return false;if(k>dateKey(opDate()))return false;s.push(k);s.sort();if(s.length>400)s=s.slice(-400);save('bth_seen_days',s);return true;}
 // Days with a task finished or added in the app (opens not counted).
-function gapTaskActive(){return keep('taskActive',function(){var m={};hubLoad().tasks.forEach(function(t){if(!t)return;var a=Date.parse(t.doneAt||''),b=Date.parse(t.addedAt||'');if(t.status==='done'&&!isNaN(a))m[dateKey(opDate(new Date(a)))]=true;if((t.source==='app'||t.source==='voice')&&!isNaN(b))m[dateKey(opDate(new Date(b)))]=true;});return m;});}
+function gapTaskActive(){return keep('taskActive',function(){var m={},hist=load('bth_sched_hist')||[];hubLoad().tasks.forEach(function(t){if(!t)return;var a=Date.parse(t.doneAt||''),b=Date.parse(t.addedAt||'');if(t.status==='done'&&!isNaN(a))m[opDayKeyAt(a,hist)]=true;if((t.source==='app'||t.source==='voice')&&!isNaN(b))m[opDayKeyAt(b,hist)]=true;});return m;});}
 // The second-longest run of not-logged days in the six weeks before day a: what a normal gap looks like.
 // A weekday-only logger stops being asked about weekends, and one long trip does not hide later gaps.
 function gapUsual(a,act){var runs=gapRuns(a,act);return runs.length>1?runs[1]:0;}
@@ -1242,7 +1244,7 @@ var QA_MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov'
 // Named days are part of the title, never the due day: "Black Friday email" is not due Friday (year trials, TR-20261124).
 var QA_NAMED_DAYS=/\b(?:black|cyber|good|giving|travel|fat|ash|holy|easter|super\s+bowl|small\s+business|motivation|transformation|wellness|throwback|flashback|self[- ]care|taco|fun)\s+(?:sun|mon|tues|wednes|thurs|fri|satur)day\b|\b(?:sun|mon|tues|wednes|thurs|fri|satur)day\s+(?:motivation|vibes|funday|night\s+lights)\b/gi;
 function parseQuickAdd(text,now){
-  var s=' '+String(text||'').replace(/[“”]/g,'"').replace(/’/g,"'").replace(/\s+/g,' ').trim()+' ',out={title:'',date:null,time:null,blockHint:null,importance:'normal',estimateMin:null,dayRel:null,dayWk:false};
+  var s=' '+String(text||'').replace(/[“”]/g,'"').replace(/’/g,"'").replace(/\s+/g,' ').trim()+' ',out={title:'',date:null,badDate:null,time:null,blockHint:null,importance:'normal',estimateMin:null,dayRel:null,dayWk:false};
   var held=[];s=s.replace(QA_NAMED_DAYS,function(m){held.push(m);return String.fromCharCode(0xE000+held.length-1);});
   var od=opDate(new Date(now===undefined?Date.now():now)),today=new Date(od.getFullYear(),od.getMonth(),od.getDate(),12);
   // A weekday after about / regarding / re: still dates the task, but belongs to its title.
@@ -1254,6 +1256,8 @@ function parseQuickAdd(text,now){
   // when a clock time is typed with the day.
   function day(d,how){if(out.date)return;out.date=dateKey(d);out.dayRel=typeof how==='number'?how:null;out.dayWk=how==='wk';}
   function ymd(y,mo,dd){var d=new Date(y,mo,dd,12);return d.getMonth()===mo?d:null;}
+  // A date that does not exist this year ("Feb 29") still means next year once its month has gone by.
+  function past(mo){return mo<today.getMonth();}
   // Importance markers (removed) and money words (kept in the title).
   take(/(^|\s)(?:money\s*[:\-]|\${1,2}(?=\s)|\$\$?\s*:)/i,function(){out.importance='money';});
   take(/\s*!!+/,function(){out.importance='money';});
@@ -1300,14 +1304,15 @@ function parseQuickAdd(text,now){
   take(/(^|\s)(?:for\s+)?today\b(?!'s)/i,function(){day(today,0);});
   take(/(^|\s)(?:for\s+)?(?:tomorrow|tmrw|tmr)\b/i,function(){day(plus(1),1);});
   take(/(^|\s)in\s+(\d{1,2})\s+days?\b/i,function(m){day(plus(+m[2]),+m[2]);});
+  take(/(^|\s)in\s+(\d{1,2}|a)\s+weeks?\b/i,function(m){day(plus(7*(m[2].toLowerCase()==='a'?1:+m[2])));});
   // "weekend" is the due day after this / on the / over the / by the, as a prefix, or at the end of the line.
   // Inside a title it stays: "July 4 weekend recap post".
   scan(/(^|\s)((?:this|on the|over the|by the)\s+)?weekend\b/ig,function(m,before,after){return !!m[2]||!/\S/.test(before)&&/^\s*[:,\-–]/.test(after)||/^[\s.!]*$/.test(after)&&!/(?:\b(?:the|a|my|long|holiday|whole|all)|\d(?:st|nd|rd|th)?)\s*$/i.test(before);},function(){day(plus((6-today.getDay()+7)%7));});
   take(/(^|\s)next\s+week\b(?!'s)/i,function(){day(plus(((1-today.getDay()+7)%7)||7));});
-  take(/(^|\s)(?:on\s+|by\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s|$|[,.;:])/,function(m){var y=m[4]?(+m[4]<100?2000+(+m[4]):+m[4]):today.getFullYear(),d=ymd(y,+m[2]-1,+m[3]);if(d&&!m[4]&&d<today)d=ymd(y+1,+m[2]-1,+m[3]);if(d)day(d);});
+  take(/(^|\s)(?:on\s+|by\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s|$|[,.;:])/,function(m){var y=m[4]?(+m[4]<100?2000+(+m[4]):+m[4]):today.getFullYear(),d=ymd(y,+m[2]-1,+m[3]);if(!m[4]&&(d?d<today:past(+m[2]-1)))d=ymd(++y,+m[2]-1,+m[3]);if(d)day(d);else if(!out.date){out.badDate=+m[2]+'/'+(+m[3]);out.badDateYear=y;}});
   // A month date is the due day at the head or the tail of the line, or after on / by. Inside a sentence, or
   // in front of an occasion word, it is part of the title.
-  scan(/(^|\s)(on\s+|by\s+)?(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=\s|$|[,.;:])/ig,function(m,before,after){return !/^\s+(?:weekend|sale|special|party|bbq|cookout|event|tournament|promo|giveaway|holiday)\b/i.test(after)&&edge(m,before,after);},function(m){var mo=QA_MONTHS.indexOf(m[3].slice(0,3).toLowerCase()),y=m[5]?+m[5]:today.getFullYear(),d=ymd(y,mo,+m[4]);if(d&&!m[5]&&d<today)d=ymd(y+1,mo,+m[4]);if(d)day(d);});
+  scan(/(^|\s)(on\s+|by\s+)?(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=\s|$|[,.;:])/ig,function(m,before,after){return !/^\s+(?:weekend|sale|special|party|bbq|cookout|event|tournament|promo|giveaway|holiday)\b/i.test(after)&&edge(m,before,after);},function(m){var mo=QA_MONTHS.indexOf(m[3].slice(0,3).toLowerCase()),y=m[5]?+m[5]:today.getFullYear(),d=ymd(y,mo,+m[4]);if(!m[5]&&(d?d<today:past(mo)))d=ymd(++y,mo,+m[4]);if(d)day(d);else if(!out.date){out.badDate=QA_MONTHS[mo].charAt(0).toUpperCase()+QA_MONTHS[mo].slice(1)+' '+(+m[4]);out.badDateYear=y;}});
   scan(/(^|\s)(on\s+|by\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)\b/ig,edge,function(m){var d=ymd(today.getFullYear(),today.getMonth(),+m[3]);if(!d||d<today)d=ymd(today.getFullYear(),today.getMonth()+1,+m[3]);if(d)day(d);});
   // A weekday is the due day when it leads the line, follows on / by / next / this, ends the line, or
   // comes before a part of the day. Inside a sentence it is part of the title ("hooks for Friday carousel").
@@ -1563,6 +1568,7 @@ function ckPersonal(t){var over=keep('personalOver',function(){return load('bth_
 function quickAdd(){
   var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
   if(!p.title){toast('Type the task first');return null;}
+  if(p.badDate){toast('No '+p.badDate+' in '+p.badDateYear+'. Fix the date and add it again.',3600);return null;}
   // No day said means today (Ty, 2026-11-23): the next free BTH block today, or the block-full sheet.
   var date=qaDate(p),nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};
   var tk=ckToday(),twin=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&x.date<=tk));})[0]||null;
@@ -1894,7 +1900,7 @@ function rankListHtml(){
       +'<button class="ck-rank-main" aria-expanded="'+isOpen+'" onclick="ckListTask(\''+t.id+'\')"><span class="ck-rank-n">'+(i+1)+'</span><span class="ck-rank-title">'+esc(t.title)+'</span>'+rankTagsHtml(t)+'</button></div>'+(isOpen?taskDetailHtml(t,'l'):'');
   });
   h+='</div>';
-  if(cockpitShowAll?fresh.length>7:v.hidden>0)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW TOP 7':'SHOW ALL · '+v.hidden+' more')+'</button>';
+  if(cockpitShowAll?fresh.length>7:v.hidden>0)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW FEWER':'SHOW ALL · '+v.hidden+' more')+'</button>';
   if(fresh.length&&(cockpitShowOld?v.old.length:v.oldHidden))h+='<button class="tw-link ck-old-toggle" aria-expanded="'+cockpitShowOld+'" onclick="cockpitShowOld=!cockpitShowOld;renderToday()">'+(cockpitShowOld?'HIDE OLD':'OLD · '+v.oldHidden+' more')+'</button>';
   if(v.old.length&&v.oldOpen)h+='<div class="ck-row ck-list-tools ck-old-tools"><button class="btn-secondary" onclick="rankBringAllBack()">BRING ALL BACK</button><button class="btn-secondary" onclick="rankRemoveAllOld()">REMOVE ALL OLD</button></div>';
   if(done)h+='<div class="input-sub">'+done+' done ·<button class="ck-inline" onclick="hubClearDone()">clear</button></div>';
@@ -2030,7 +2036,7 @@ function setOffRange(from,to){
   while(dateKey(d)<=to&&labels.length<=366){labels.push(dateKey(d));d.setDate(d.getDate()+1);}
   if(labels.length>366){toast('Pick a year or less');return 0;}
   var ahead=labels.filter(function(l){return l>max;});
-  if(!confirm('Mark '+labels.length+' day'+(labels.length===1?'':'s')+' off?'+(ahead.length?' '+ahead.length+' still to come turn off when they arrive.':'')+' Off days skip grades and streaks.'))return 0;
+  if(!confirm('Mark '+(labels.length===1?formatDate(operatorDate(labels[0])):labels.length+' days')+' off?'+(ahead.length?(labels.length===1?' It turns off when that day comes.':ahead.length===labels.length?' They turn off as each day comes.':' '+ahead.length+' are still to come and turn off as each day comes.'):'')+' Off days skip grades and streaks.'))return 0;
   if(ahead.length)save('bth_off_planned',offPlanned().concat(ahead).filter(function(k,i,a){return a.indexOf(k)===i;}).sort());
   labels.filter(function(l){return l<=max;}).forEach(function(label){var day=findOperatorDay(label);if(!day){day=ensureOperatorDay(label);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;});
   persistOperator();renderToday();toast(labels.length+' off day'+(labels.length===1?'':'s')+' saved');return labels.length;
@@ -2133,7 +2139,7 @@ function refreshTodayStreaks(){var el=document.getElementById('today-streaks');i
 function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?dueHabits(log).filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/'+dueHabits(log).length+' habits':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
   if(!editableDay())return;var dayId=activeLogKey,key=dayId+':'+field;clearTimeout(saveTimers[key]);
-  pendingSaves[key]=function(){delete pendingSaves[key];delete saveTimers[key];var log=getLog(dayId);log[field]=value;setLog(dayId,log);if(lateLog&&dayId!==OPERATOR_STATE.activeDayId&&!lateSaveTold[dayId]){lateSaveTold[dayId]=1;toast('Saved to '+formatDate(operatorDate(dayId))+', not today',3200);}if(dayId===activeLogKey){if(field==='sleep'){twBridgeIn('sleep',value);twRefreshSum();}if(field==='bthHrs'){twBridgeIn('bthHrs',value===''?bthAutoHrs(dayId):value,dayId);twRefreshSum();}var bar=barId&&document.getElementById(barId);if(bar&&goal){var pct=Math.min(100,((parseFloat(value)||0)/goal)*100);bar.style.width=pct+'%';bar.className='bar-fill '+(pct>=100?'bar-green':colorClass);}renderMicroSummary();refreshAmberData();}};
+  pendingSaves[key]=function(){delete pendingSaves[key];delete saveTimers[key];var log=getLog(dayId);log[field]=value;setLog(dayId,log);if(field==='protein'){var protein=nutritionProtein(value,getGoals().protein),lab=dayLabelOf(dayId),fill=document.getElementById('nutrition-protein-fill-'+lab),val=document.getElementById('nutrition-protein-value-'+lab);if(fill){fill.style.width=protein.pct+'%';fill.style.background=protein.pct>=100?'var(--gold)':'';}if(val)val.textContent=protein.text;}if(lateLog&&dayId!==OPERATOR_STATE.activeDayId&&!lateSaveTold[dayId]){lateSaveTold[dayId]=1;toast('Saved to '+formatDate(operatorDate(dayId))+', not today',3200);}if(dayId===activeLogKey){if(field==='sleep'){twBridgeIn('sleep',value);twRefreshSum();}if(field==='bthHrs'){twBridgeIn('bthHrs',value===''?bthAutoHrs(dayId):value,dayId);twRefreshSum();}var bar=barId&&document.getElementById(barId);if(bar&&goal){var pct=Math.min(100,((parseFloat(value)||0)/goal)*100);bar.style.width=pct+'%';bar.className='bar-fill '+(pct>=100?'bar-green':colorClass);}renderMicroSummary();refreshAmberData();}};
   saveTimers[key]=setTimeout(pendingSaves[key],600);
 }
 function flushFieldSaves(){Object.keys(pendingSaves).forEach(function(k){clearTimeout(saveTimers[k]);pendingSaves[k]();});}
@@ -2152,10 +2158,10 @@ function updateSchedTime(idx,val,el){if(!editableDay())return;var sched=getSched
 // Yesterday is the day before the OPEN operator day: after a night submit that is the day just
 // closed, not opDate(now) minus one (ISS-0432, ISS-0549).
 function closedDayKey(){var d=operatorDate(OPERATOR_STATE.activeDayId);d.setDate(d.getDate()-1);return dateKey(d);}
-function switchToYesterday(){flushFieldSaves();lateLog=false;catchUp='';activeLogKey=closedDayKey();renderToday();toast('Viewing yesterday');}
-function returnToToday(){flushFieldSaves();lateLog=false;catchUp='';activeLogKey=OPERATOR_STATE.activeDayId;renderToday();var el=document.getElementById('tab-today');if(el)el.scrollTop=0;}
+function switchToYesterday(){flushFieldSaves();lateLog=false;catchUp='';catchUpWalk=[];activeLogKey=closedDayKey();renderToday();toast('Viewing yesterday');}
+function returnToToday(){flushFieldSaves();lateLog=false;catchUp='';catchUpWalk=[];activeLogKey=OPERATOR_STATE.activeDayId;renderToday();var el=document.getElementById('tab-today');if(el)el.scrollTop=0;}
 // One tap to put a late read or night lift on the day just closed, until the cutoff (ISS-0431).
-function logToClosedDay(){var id=lateLogDayId();if(!id)return false;flushFieldSaves();lateLog=true;catchUp='';activeLogKey=id;renderToday();return true;}
+function logToClosedDay(){var id=lateLogDayId();if(!id)return false;flushFieldSaves();lateLog=true;catchUp='';catchUpWalk=[];activeLogKey=id;renderToday();return true;}
 function openNextDay(label,auto){
   flushFieldSaves();var current=findOperatorDay(OPERATOR_STATE.activeDayId),oldTasks=current.tasks||{tasks:[],completed:[]};
   current.submitted=true;current.auto=!!auto;current.submittedAt=new Date().toISOString();
@@ -2169,7 +2175,7 @@ function openNextDay(label,auto){
   // (bth_d_YYYY-MM-DD), so no operator day is added; existing days and logs are never touched.
   var gap=operatorDate(current.id);gap.setHours(12);gap.setDate(gap.getDate()+1);
   for(var n=0;n<366&&dateKey(gap)<label;n++){var gk=dateKey(gap);if(!findOperatorDay(gk)&&!legacyLoad('bth_d_',gk)){var st={gymDay:isGymDay(gap),stub:true};if(!isPostDay(gap))st.postDay=false;if(offPlanned().indexOf(gk)>=0)st.off=true;save('bth_d_'+gk,st);}gap.setDate(gap.getDate()+1);}
-  lateLog=false;catchUp='';
+  lateLog=false;catchUp='';catchUpWalk=[];
   var next=findOperatorDay(label);if(!next){var id=operatorDayId();next={id:id,labelDate:label,createdAt:new Date().toISOString(),submitted:false,submittedAt:null,log:{},tasks:carry.length?{tasks:carry,completed:carry.map(function(){return false;}),origin:origin,setAt:new Date().toISOString()}:null};OPERATOR_STATE.days[id]=next;OPERATOR_STATE.order.push(id);}
   var plan=offPlanned();if(plan.indexOf(label)>=0){next.log=next.log||{};next.log.off=true;}if(plan.length)save('bth_off_planned',plan.filter(function(k){return k>label;}));
   OPERATOR_STATE.activeDayId=next.id;activeLogKey=next.id;OPERATOR_STATE.lastSubmit=null;persistOperator();
@@ -2296,6 +2302,7 @@ function addCreatorEx(){creatorKeep();var name=((document.getElementById('ex-nam
 var creatorDraft={name:'',type:''};function creatorKeep(){var n=document.getElementById('creator-name'),t=document.getElementById('creator-type');if(n)creatorDraft.name=n.value;if(t)creatorDraft.type=t.value;}function creatorRestore(){var n=document.getElementById('creator-name'),t=document.getElementById('creator-type');if(n&&creatorDraft.name)n.value=creatorDraft.name;if(t&&creatorDraft.type)t.value=creatorDraft.type;}function removeCreatorEx(i){creatorKeep();var list=load('bth_creator_exercises')||[];list.splice(i,1);save('bth_creator_exercises',list);renderTrain();}
 function saveCreatorWorkout(){var exv=function(id,d){return ((document.getElementById(id)||{}).value||d).trim();},exn=exv('ex-name','');if(exn){var el=load('bth_creator_exercises')||[];el.push({name:exn,sets:exv('ex-sets','3'),reps:exv('ex-reps','10'),rest:exv('ex-rest','90 sec')});save('bth_creator_exercises',el);}if(!(load('bth_creator_exercises')||[]).length){toast('Add at least one exercise');return;}creatorDraft={name:'',type:''};var name=((document.getElementById('creator-name')||{}).value||'Custom Workout').trim();var type=((document.getElementById('creator-type')||{}).value)||'full';var exercises=load('bth_creator_exercises')||[];var workouts=load('bth_custom_workouts')||[];workouts.push({name:name,type:type,exercises:exercises,created:new Date().toISOString()});save('bth_custom_workouts',workouts);save('bth_creator_exercises',[]);toast('Workout saved');trainView='my';renderTrain();}
 function deleteCustomWorkout(i){var workouts=load('bth_custom_workouts')||[];if(workouts[i]&&!confirm('Delete the workout "'+(workouts[i].name||'Custom Workout')+'"? This cannot be undone.'))return false;workouts.splice(i,1);save('bth_custom_workouts',workouts);renderTrain();}
+function nutritionProtein(value,goal){var val=parseFloat(value)||0;return{pct:amberPercent(val,goal),text:val?val+'g':'—'};}
 function renderNutrition(){
   var log=getLog(activeLogKey),goals=getGoals();
   var macros=[{key:'protein',label:'Protein',unit:'g',icon:'P',color:'bar-gold',goal:goals.protein},{key:'carbs',label:'Carbs',unit:'g',icon:'C',color:'bar-blue',goal:goals.carbs},{key:'fat',label:'Fat',unit:'g',icon:'F',color:'bar-green',goal:goals.fat},{key:'cals',label:'Calories',unit:'kcal',icon:'K',color:'bar-red',goal:goals.cals},{key:'water',label:'Water',unit:'glasses',icon:'W',color:'bar-blue',goal:goals.water}];
@@ -2309,7 +2316,7 @@ function renderNutrition(){
   html+='<button class="btn-primary" style="margin-top:12px;" onclick="saveGoals()">SAVE GOALS</button></div></div></div>';
   var keys=weekKeys();
   html+='<div class="card"><div class="card-title">THIS WEEK — PROTEIN</div>';
-  keys.forEach(function(k){var lg=getLog(k),val=parseFloat(lg.protein)||0,pct=amberPercent(val,goals.protein),isToday=k===todayKey();html+='<div class="week-day-bar"><div class="wdb-label" style="'+(isToday?'color:var(--gold-text)':'')+'">'+formatDayLabel(k)+'</div><div class="wdb-bar"><div class="wdb-fill" style="width:'+pct+'%;'+(pct>=100?'background:var(--gold)':'')+'"></div></div><div class="wdb-val">'+(val?val+'g':'—')+'</div></div>';});
+  keys.forEach(function(k){var lg=getLog(k),protein=nutritionProtein(lg.protein,goals.protein),pct=protein.pct,isToday=k===todayKey();html+='<div class="week-day-bar"><div class="wdb-label" style="'+(isToday?'color:var(--gold-text)':'')+'">'+formatDayLabel(k)+'</div><div class="wdb-bar"><div class="wdb-fill" id="nutrition-protein-fill-'+k+'" style="width:'+pct+'%;'+(pct>=100?'background:var(--gold)':'')+'"></div></div><div class="wdb-val" id="nutrition-protein-value-'+k+'">'+protein.text+'</div></div>';});
   html+='</div>';
   document.getElementById('tab-nutrition').innerHTML=html;
 }
@@ -2384,7 +2391,8 @@ function twClone(x){return JSON.parse(JSON.stringify(x));}
 function twSnapshot(w){if(!w.snapshot)w.snapshot={goals:twClone(TW.goals),minimums:twClone(TW.minimums),moneyGoal:TW.moneyGoal};return w;}
 function twConfig(w){return w&&w.snapshot?w.snapshot:TW;}
 // Edits reach the weeks still ahead, and this week too unless it is Sunday: a Sunday edit plans next
-// week and leaves the week being closed as it was (year trial, change C2).
+// week and leaves the week being closed as it was (year trial, change C2). The money goal is the one
+// exception: it is not graded, so saving or removing it reaches this week on any day (round 14, nights C9).
 function twSave(){var now=twKeyTime(twWeekKey(0)),sun=twTodayIdx()===6;Object.keys(TW.weeks).forEach(function(k){var t=twKeyTime(k);if(t>now||(t===now&&!sun))TW.weeks[k].snapshot={goals:twClone(TW.goals),minimums:twClone(TW.minimums),moneyGoal:TW.moneyGoal};});save(TYWEEK_KEY,TW);}
 function twId(p){return p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function twFind(list,id){for(var i=0;i<list.length;i++)if(list[i].id===id)return list[i];return null;}
@@ -2511,8 +2519,8 @@ function twMoneyHtml(){
   return html+'</div>';
 }
 function twMoneyEdit(on){twMoneyEditing=!!on;renderWeek();}
-function twClearMoneyGoal(){if(!confirm('Remove your weekly money goal? Logged entries stay; past weeks keep the goal they had.'))return;TW.moneyGoal=null;twMoneyEditing=false;twSave();renderWeek();toast('Money goal removed');}
-function twSetMoneyGoal(){var el=document.getElementById('tw-money-goal'),v=parseFloat(el.value);if(!(v>0)){toast('Enter a goal above $0');el.focus();return;}TW.moneyGoal=Math.round(v*100)/100;twMoneyEditing=false;twSave();renderWeek();toast('Money goal saved');}
+function twClearMoneyGoal(){if(!confirm('Remove your weekly money goal? Logged entries stay; past weeks keep the goal they had.'))return;TW.moneyGoal=null;twWeek(0,true).snapshot.moneyGoal=null;twMoneyEditing=false;twSave();renderWeek();toast('Money goal removed');}
+function twSetMoneyGoal(){var el=document.getElementById('tw-money-goal'),v=parseFloat(el.value);if(!(v>0)){toast('Enter a goal above $0');el.focus();return;}TW.moneyGoal=Math.round(v*100)/100;twWeek(0,true).snapshot.moneyGoal=TW.moneyGoal;twMoneyEditing=false;twSave();renderWeek();toast('Money goal saved');}
 function twAddMoney(){var a=document.getElementById('tw-amt'),n=document.getElementById('tw-note'),v=parseFloat(a.value);if(!v){toast('Enter an amount');a.focus();return;}var w=twWeek(twOffset,true);w.money.push({id:twId('e'),amt:Math.round(v*100)/100,note:(n.value||'').trim(),ts:new Date().toISOString(),opDate:todayKey()});twSave();renderWeek();toast('Logged '+twFmt(v));}
 function twDelMoney(id){var w=twWeek(twOffset,true),e=twFind(w.money,id);if(!e||!confirm('Delete '+twFmt(e.amt,true)+(e.note?' ('+e.note+')':'')+'?'))return;w.money=w.money.filter(function(x){return x.id!==id;});twSave();renderWeek();}
 function twTodayCardHtml(){
