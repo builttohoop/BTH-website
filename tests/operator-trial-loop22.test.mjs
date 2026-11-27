@@ -51,12 +51,14 @@ test('V184 I1 overdue personal tasks stay on today only, oldest first and action
   assert.match(detail,/id="ck-detail-d-mom"/);assert.match(detail,/>MARK DONE<\/button>/);assert.match(detail,/>REMOVE<\/button>/);
 });
 
-test('V185 I2 same-day timed LATE tags respect block ends without reordering',()=>{
+test('V185 I2 same-day timed LATE tags follow start times and block ends without reordering',()=>{
   const c=app(hub([]));go(c,'2026-11-27');const day=c.ckToday();
   c.calCache=()=>({events:[{id:'block',title:'BTH work',start:day+'T16:00:00-05:00',end:day+'T19:00:00-05:00'}]});
   const tasks=[
     {id:'editor',title:'Call the editor',when:{start:day+'T15:00:00-05:00',end:day+'T15:30:00-05:00'}},
     {id:'slot',title:'Edit the reel',when:{start:day+'T16:30:00-05:00',end:day+'T17:00:00-05:00'}},
+    {id:'edge',title:'Cut the trailer',when:{start:day+'T16:00:00-05:00',end:day+'T16:30:00-05:00'}},
+    {id:'after',title:'Text the editor',when:{start:day+'T19:30:00-05:00',end:day+'T19:45:00-05:00'}},
     {id:'all',title:'Film the drill',when:{start:day+'T00:00:00-05:00',end:day+'T23:59:00-05:00'}},
     {id:'fallback',title:'Email the leads',estimateMin:45,when:{start:day+'T13:00:00-05:00'}},
     {id:'default',title:'Review the reel',when:{start:day+'T13:45:00-05:00'}},
@@ -65,16 +67,17 @@ test('V185 I2 same-day timed LATE tags respect block ends without reordering',()
   c.save(c.HUB_KEY,{version:1,schema:2,tasks});
   const at=time=>{c.clock(day+'T'+time+':00-05:00');c.autoRollover();};
   const late=id=>/<span class="ck-tag">LATE<\/span>/.test(c.rankTagsHtml(tasks.find(t=>t.id===id)));
-  at('13:40');assert.equal(late('fallback'),false,'a 45 minute estimate is not over at 40 minutes');
-  at('14:00');const order=plain(c.rankView().ranked.map(t=>t.id));assert.equal(late('editor'),false);assert.equal(late('fallback'),true);assert.equal(late('default'),false);
+  at('13:40');assert.equal(late('fallback'),true,'the start has passed even with a 45 minute estimate');
+  at('14:00');const order=plain(c.rankView().ranked.map(t=>t.id));assert.equal(late('editor'),false);assert.equal(late('fallback'),true);assert.equal(late('default'),true);
   at('17:00');assert.equal(late('editor'),true);assert.equal(late('default'),true);
   assert.deepEqual(plain(c.rankView().ranked.map(t=>t.id)),order);
-  at('17:30');assert.equal(late('slot'),false);
-  at('19:30');assert.equal(late('slot'),true);assert.equal(late('all'),false);assert.equal(late('done'),false);
+  at('17:30');assert.equal(late('slot'),false,'a task in a running BTH block is not late until the block ends');assert.equal(late('edge'),false,'a task at the block start sits in that block');
+  at('19:20');assert.equal(late('after'),false,'a block that ended before the task does not make it late');
+  at('19:30');assert.equal(late('slot'),true);assert.equal(late('edge'),true);assert.equal(late('all'),false);assert.equal(late('done'),false);
   assert.deepEqual(plain(c.rankView().ranked.map(t=>t.id)),order);
   c.clock(c.ckAddDays(day,1)+'T01:00:00-05:00');c.autoRollover();assert.equal(c.ckToday(),day,'1 AM is still the same operator day');
   assert.equal(late('all'),false,'an all-day task is not late after midnight of its own day');
-  const oldDone={...tasks[5],date:'2026-11-20',when:{start:'2026-11-20T12:00:00-05:00'}};assert.doesNotMatch(c.rankTagsHtml(oldDone),/>LATE/);
+  const oldDone={...tasks.find(t=>t.id==='done'),date:'2026-11-20',when:{start:'2026-11-20T12:00:00-05:00'}};assert.doesNotMatch(c.rankTagsHtml(oldDone),/>LATE/);
 });
 
 test('V186 I3 whole habit rows are single keyboard-accessible toggle controls',()=>{

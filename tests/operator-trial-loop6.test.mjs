@@ -270,7 +270,7 @@ test('S20 clearing finished tasks says what is kept and what goes; the catch-up 
   let said='';c.confirm=m=>{said=m;return true;};
   assert.equal(c.hubClearDone(),2);
   assert.equal(said,'Clear 2 finished tasks from the list? Tasks finished in the last 90 days stay on their day\'s record. Older ones are removed for good.');
-  assert.equal(c.lastToast,'2 cleared · 1 over 90 days old removed');
+  assert.equal(c.lastToast,'2 cleared · 1 older finished record (90+ days) also removed');
   assert.deepEqual(Array.from(c.hubLoad().tasks,t=>t.id),['bbb','ccc'],'only the one past 90 days leaves the phone');
   const d=app(hub([{id:'o1',title:'Late one',status:'open',date:'2026-11-01',fieldsAt:{}}]));
   assert.equal(d.rankBringAllBack(),1);assert.equal(d.lastToast,'1 back on your list, with no day set');

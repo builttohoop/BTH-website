@@ -268,7 +268,7 @@ test('V14 week review: a week of days off says so; reminders due together show t
   // Gym and Post content both at 17:00, opened at 17:02 with no notification permission.
   const r=app({bth_schedule:[{id:'gym',label:'Gym',time:'17:00'},{id:'post',label:'Post content',time:'17:00'}],bth_schedule_mine:true},'2026-11-16T17:02:00-05:00');
   r.notify=()=>false;r.lastToast='';r.reminderTick();
-  assert.equal(r.lastToast,'Gym — time to move. · Post content — starts now.');
+  assert.equal(r.lastToast,'Gym — started 2 min ago. · Post content — started 2 min ago.');
   r.lastToast='';r.reminderTick();assert.equal(r.lastToast,'','once per open app');
 });
 

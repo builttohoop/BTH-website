@@ -33,7 +33,7 @@ test('V208 O1 first money save closes the form and preserves past snapshots',()=
   for(const value of ['0','']){c.el('tw-money-goal').value=value;c.twSetMoneyGoal();assert.equal(c.lastToast,'Enter a goal above $0');assert.match(c.twMoneyHtml(),/SAVE GOAL/);}
   c.el('tw-money-goal').value='500';c.twSetMoneyGoal();assert.doesNotMatch(c.twMoneyHtml(),/SAVE GOAL/);assert.match(text(c.twMoneyHtml()),/\$0 of \$500 · \$500 to go/);
   c.twMoneyEdit(true);assert.match(c.twMoneyHtml(),/SAVE GOAL/);c.twMoneyEdit(false);assert.doesNotMatch(c.twMoneyHtml(),/SAVE GOAL/);
-  assert.equal(old.snapshot.moneyGoal,null);c.twOffset=-1;assert.match(c.twMoneyHtml(),/SAVE GOAL/);
+  assert.equal(old.snapshot.moneyGoal,null);c.twOffset=-1;assert.doesNotMatch(c.twMoneyHtml(),/SAVE GOAL/);assert.match(c.twMoneyHtml(),/no goal that week/);
   const sun=app({},'2026-11-22T21:00:00-05:00');sun.twWeek(0,true);sun.el('tw-money-goal').value='500';sun.twSetMoneyGoal();assert.doesNotMatch(sun.twMoneyHtml(),/SAVE GOAL/);
   // On a Sunday an edit or a removal still reaches this week; a past week keeps the goal it had.
   const prev=sun.twWeek(-1,true);prev.snapshot.moneyGoal=300;
