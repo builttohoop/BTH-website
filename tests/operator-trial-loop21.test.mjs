@@ -88,7 +88,7 @@ test('V183 H4 Today toggle labels use row text and escape attribute characters',
   for(const [key,label] of [['reading','Reading'],['working','Working today']]){
     const tags=c.originalToday().match(/<div[^>]+role="button"[^>]*>/g)||[];
     const rows=tags.filter(tag=>tag.includes("toggleField('"+key+"')"));
-    assert.equal(rows.length,1);assert.ok(rows[0].includes('aria-label="'+label+'"'),rows[0]);
+    assert.equal(rows.length,1);assert.ok(rows[0].includes('class="input-row"'),rows[0]);assert.ok(rows[0].includes('aria-label="'+label+'"'),rows[0]);
   }
   const task='Review "clip" <draft> & notes';
   c.setTasks(today,{tasks:[task],completed:[false]});

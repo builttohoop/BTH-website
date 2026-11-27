@@ -607,7 +607,7 @@ function scoreParts(d,when){
   var goals=getGoals(),sl=parseFloat(d.sleep)||0,en=parseInt(d.energy)||0,bth=0;
   // Round 9 (quick C6): a habit not due that day (Training on a rest day, Content off a post day) leaves the
   // denominator, so a rest day with the BTH work done grades like a good day instead of a D.
-  if(d.habitsV===2){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=HABITS.filter(function(h){return habitOn(d,h);}).length;bth=Math.min(1,on/(due.length||1))*30;}
+  if(d.habitsV===2){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=due.filter(function(h){return habitOn(d,h);}).length;bth=Math.min(1,on/(due.length||1))*30;}
   else BTH_ITEMS.forEach(function(it){if(d[it.key])bth+=5;});
   return{sleep:fieldTracked(d,'sleep')?Math.min(20,(sl/8)*20):null,energy:fieldTracked(d,'energy')?Math.min(10,(en/7)*10):null,bth:bth,gym:d.gym||!logIsGymDay(d,when)?20:(!d.working?10:0),protein:proteinTracked(d)?Math.min(1,(parseFloat(d.protein)||0)/goals.protein)*15:null,water:fieldTracked(d,'water')?Math.min(1,(parseFloat(d.water)||0)/goals.water)*5:null};
 }
@@ -732,7 +732,7 @@ function renderToday(){
   // With the habits row on this screen, its Training button is the gym tick (no second control).
   [{key:'gym',label:gymToday?'Gym session':'Gym (optional)',on:sched.some(isGymItem)&&!habitsV2(log)},{key:'reading',label:'Reading',on:named(['read','reading'],/\bread(ing)?\b/i)},{key:'working',label:'Working today',on:named(['work','working'],/\b(?:work|job|shift)\b/i)}].forEach(function(row){
     if(!row.on)return;
-    html+='<div class="input-row"><div class="input-label">'+row.label+'</div><div role="button" tabindex="0" aria-pressed="'+!!log[row.key]+'" aria-label="'+esc(row.label)+'" onclick="toggleField(\''+row.key+'\')" style="cursor:pointer;font-size:22px;">'+(log[row.key]?'✓':'○')+'</div></div>';
+    html+='<div class="input-row" role="button" tabindex="0" aria-pressed="'+!!log[row.key]+'" aria-label="'+esc(row.label)+'" onclick="toggleField(\''+row.key+'\')" style="cursor:pointer;display:flex;justify-content:space-between;"><div class="input-label">'+row.label+'</div><div style="font-size:22px;">'+(log[row.key]?'✓':'○')+'</div></div>';
   });
   html+='</div>';
   // Another day on screen shows its own habits or six boxes. The open day has them in the cockpit, and
@@ -1485,7 +1485,7 @@ function placeNoRoom(id,d,req,quiet,typed){
   if(req.time){toast((t&&t.when&&t.when.start?'Kept at '+dayLabel(whenDay(t))+' '+timeLabelIso(t.when.start):'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':'No BTH block covers that time.'),3600);return;}
   if(!(sg&&sg.start)){toast('No free BTH block in the next 14 days. It\'s on your list.',3600);return;}
   var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||'',typed:!!typed};
-  if(quiet)cockpitSheet=c;else ckShowSheet(c);
+  if(quiet){var msg=cockpitSheet&&cockpitSheet.id!==c.id?placeSheetKeep(cockpitSheet,true):'';cockpitSheet=c;if(msg)toast(msg);}else ckShowSheet(c);
 }
 function placeTask(id,req,opts){
   opts=opts||{};var t=hubFind(id);if(!t)return Promise.resolve(false);
@@ -1602,7 +1602,7 @@ function ckSetView(v){cockpitView=v==='week'?'week':'day';cockpitOpenTask=null;r
 function ckOpenDay(key){cockpitView='day';cockpitDate=key===ckToday()?null:key;cockpitOpenBlock=null;cockpitOpenTask=null;renderToday();}
 function ckBlock(id){cockpitOpenBlock=ckRenderedBlock===id?'':id;cockpitOpenTask=null;renderToday();}
 function ckTask(where,id){var k=where+':'+id;cockpitOpenTask=cockpitOpenTask===k?null:k;renderToday();}
-function ckShowSheet(sheet){cockpitSheet=sheet;renderToday();var el=document.getElementById('ck-sheet');if(el){try{if(el.scrollIntoView)el.scrollIntoView({block:'center'});var b=el.querySelector&&el.querySelector('button');if(b&&b.focus)b.focus({preventScroll:true});}catch(e){}}}
+function ckShowSheet(sheet){var msg=cockpitSheet&&cockpitSheet.id!==sheet.id?placeSheetKeep(cockpitSheet,true):'';cockpitSheet=sheet;renderToday();if(msg)toast(msg);var el=document.getElementById('ck-sheet');if(el){try{if(el.scrollIntoView)el.scrollIntoView({block:'center'});var b=el.querySelector&&el.querySelector('button');if(b&&b.focus)b.focus({preventScroll:true});}catch(e){}}}
 function calStatusHtml(){
   var c=calCache(),btn=function(label,fn){return '<button class="ck-inline" onclick="'+fn+'">'+label+'</button>';};
   if(!hubSyncKey())return '<div class="input-sub ck-cal-status">Calendar is off on this phone ·'+btn('turn on sync','hubOpenForm(\'sync\')')+'</div>';
@@ -1611,19 +1611,19 @@ function calStatusHtml(){
   if(calState==='error')return '<div class="input-sub ck-cal-status">Calendar did not load ·'+btn('RETRY','calPull(true)')+'</div>';
   return '<div class="input-sub ck-cal-status">Updated '+esc(timeLabelIso(c.pulledAt))+' ·'+btn('REFRESH','calPull(true)')+'</div>';
 }
-function ckChipHtml(t,where){
+function ckChipHtml(t,where,lead){
   var key=where+':'+t.id,isOpen=cockpitOpenTask===key,done=t.status==='done',st=t.when&&t.when.start;
-  return '<button class="ck-chip'+(done?' done':'')+'" aria-expanded="'+isOpen+'" onclick="ckTask(\''+where+'\',\''+t.id+'\')"><span class="ck-time">'+esc(st?timeLabelIso(st):'Any time')+'</span><span class="ck-chip-title">'+(done?'✓ ':'')+esc(t.title)+'</span>'+(t.importance==='money'&&!done?'<span class="ck-tag">MONEY</span>':'')+'</button>'+(isOpen?taskDetailHtml(t,where):'');
+  return '<button class="ck-chip'+(done?' done':'')+'" aria-expanded="'+isOpen+'" onclick="ckTask(\''+where+'\',\''+t.id+'\')"><span class="ck-time">'+esc(lead===undefined?(st?timeLabelIso(st):'Any time'):lead)+'</span><span class="ck-chip-title">'+(done?'✓ ':'')+esc(t.title)+'</span>'+(t.importance==='money'&&!done?'<span class="ck-tag">MONEY</span>':'')+'</button>'+(isOpen?taskDetailHtml(t,where):'');
 }
 // A live block is a separate shortcut card; the running list keeps its ranked places.
 function ckNowHtml(){
   var now=Date.now(),tasks=hubVisible(hubLoad()).filter(function(t){return t.status!=='done'&&!ckPersonal(t);}),h='';
   dayAgenda(ckToday(),calCache().events,tasks).blocks.forEach(function(x){
-    var b=x.block,bs=Date.parse(b.start),be=Date.parse(b.end);if(now<bs||now>=be)return;
+    var b=x.block,bs=Date.parse(b.start),be=Date.parse(b.end);if(h||now<bs||now>=be)return;
     var placed=x.tasks.filter(function(t){var start=Date.parse(t.when&&t.when.start);return start>=bs&&start<be;});
-    if(!placed.length)return;
     h+='<div class="card" id="ck-now"><div class="card-title">NOW · '+esc(b.title)+'</div>';
-    placed.forEach(function(t){h+=ckChipHtml(t,'now');});h+='</div>';
+    if(!placed.length){var first=rankView().shown[0];h+='<div class="input-sub">'+(first?'Nothing placed. Start with: '+esc(first.title)+'.':'Nothing placed in this block yet.')+'</div>';}
+    else placed.forEach(function(t){h+=ckChipHtml(t,'now');});h+='</div>';
   });
   return h;
 }
@@ -1646,6 +1646,7 @@ function ckDayHtml(date,tasks){
   if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d');});}
   if(planned.length){h+='<div class="ck-sub">Planned, not placed</div>';planned.forEach(function(t){h+=ckChipHtml(t,'d');});}
   if(ag.other.length||personal.length){h+='<div class="ck-sub">Also on your calendar</div>';var rows=ag.other.map(function(e){return{start:e.start,event:e};}).concat(personal.map(function(t){return{start:t.when.start,task:t};}));rows.sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);}).forEach(function(row){if(row.task)h+=ckChipHtml(row.task,'d');else{var e=row.event;h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';}});}
+  if(date===ckToday()){var overdue=tasks.filter(function(t){var day=t.when&&t.when.start?whenDay(t):t.date;return ckPersonal(t)&&t.status!=='done'&&day&&day<date;});overdue.sort(function(a,b){var ad=a.when&&a.when.start?whenDay(a):a.date,bd=b.when&&b.when.start?whenDay(b):b.date;return ad<bd?-1:ad>bd?1:0;});if(overdue.length){h+='<div class="ck-sub">Personal, still open</div>';overdue.forEach(function(t){h+=ckChipHtml(t,'d','LATE · '+dayLabel(t.when&&t.when.start?whenDay(t):t.date));});}}
   return h;
 }
 function ckWeekHtml(tasks){
@@ -1708,17 +1709,20 @@ function placeSheetHtml(){
   var c=cockpitSheet;if(!c)return '';var t=hubFind(c.id);if(!t||t.status==='done'){cockpitSheet=null;return '';}
   var head=c.reason==='slot_taken'?'That time was just taken':c.reason==='no_block'?(c.date===ckToday()?'No BTH block left today':'No BTH block that day'):'Not enough room in that block',sg=c.suggestion;
   var h='<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+head+'</div><div class="input-sub">'+esc(t.title)+(c.date?' · '+esc(dayLabel(c.date)):'')+'</div>';
-  if(sg&&sg.start)h+='<button class="btn-primary" onclick="placeSheetAccept()">PUT IT IN '+esc(String(sg.blockTitle||'BTH block').toUpperCase())+' · '+esc(dayLabel(sg.date||c.date))+' '+esc(timeLabelIso(sg.start))+'</button>';
+  var keepFor=t.date&&(t.date>ckToday()||c.typed&&t.date===ckToday())&&!(t.when&&t.when.start),keepFirst=!!(c.typed&&keepFor&&sg&&sg.start&&sg.date>t.date);
+  var keepBtn='<button class="'+(keepFirst?'btn-primary':'btn-secondary')+'" onclick="placeSheetClose()">'+(keepFor?'KEEP FOR '+(t.date===ckToday()?'TODAY':esc(dayLabel(t.date).toUpperCase())):'KEEP ON THE LIST')+'</button>';
+  if(keepFirst)h+=keepBtn;
+  if(sg&&sg.start)h+='<button class="'+(keepFirst?'btn-secondary':'btn-primary')+'" onclick="placeSheetAccept()">PUT IT IN '+esc(String(sg.blockTitle||'BTH block').toUpperCase())+' · '+esc(dayLabel(sg.date||c.date))+' '+esc(timeLabelIso(sg.start))+'</button>';
   else h+='<div class="input-sub ck-why">No free BTH block in the next 14 days. It\'s on your list.</div>';
-  var keepFor=t.date&&(t.date>ckToday()||c.typed&&t.date===ckToday())&&!(t.when&&t.when.start);
-  return h+'<button class="btn-secondary" onclick="placeSheetClose()">'+(keepFor?'KEEP FOR '+(t.date===ckToday()?'TODAY':esc(dayLabel(t.date).toUpperCase())):'KEEP ON THE LIST')+'</button></div>';
+  return h+(keepFirst?'':keepBtn)+'</div>';
 }
 function placeSheetAccept(){
   var c=cockpitSheet;if(!c||!c.suggestion)return null;cockpitSheet=null;var sg=c.suggestion,t=hubFind(c.id);if(!t){renderToday();return null;}
   var at=new Date().toISOString();hubEdit(c.id,function(s,k){s.tasks[k].date=sg.date;s.tasks[k].needsPlace=false;s.tasks[k].fieldsAt.place=at;});
   return placeTask(c.id,{date:sg.date,slot:{blockId:sg.blockId,start:sg.start},estimateMin:t.estimateMin||30});
 }
-function placeSheetClose(){var c=cockpitSheet,t=c&&hubFind(c.id);cockpitSheet=null;if(t&&t.date&&t.date<=ckToday()&&!(c.typed&&t.date===ckToday()))placeUndate(t.id);renderToday();}
+function placeSheetKeep(c,replaced){var t=c&&hubFind(c.id);if(!t)return '';var keepFor=t.date&&(t.date>ckToday()||c.typed&&t.date===ckToday())&&!(t.when&&t.when.start),msg=(replaced?t.title+': kept':'Kept')+(keepFor?' for '+(t.date===ckToday()?'today':dayLabel(t.date)):' on your list')+'.';if(t.date&&t.date<=ckToday()&&!(c.typed&&t.date===ckToday())){if(!replaced)placeUndate(t.id);else if(!(t.when&&t.when.start)){var s=hubLoad(),x=s.tasks.filter(function(x){return x.id===t.id;})[0],prev=Date.parse(x.fieldsAt&&x.fieldsAt.place||'');x.date='';x.needsPlace=false;x.fieldsAt.place=new Date(Math.max(Date.now(),isNaN(prev)?0:prev+1)).toISOString();save(HUB_KEY,s);if(hubSyncKey())hubPush([t.id]);}}return msg;}
+function placeSheetClose(){var msg=placeSheetKeep(cockpitSheet,false);cockpitSheet=null;renderToday();if(msg)toast(msg);}
 // Ranking: Ty's drag (or MOVE TO TOP, or the arrow keys on the handle) stores rankOverride.
 function rankSend(id,body){
   if(!hubSyncKey())return Promise.resolve(false);
@@ -1742,11 +1746,11 @@ function rankView(now){
   // screen (in their ranked place); the rank itself is unchanged.
   var recent={};fresh.map(function(t){return{id:t.id,a:Date.parse(t.addedAt||'')};}).filter(function(x){return !isNaN(x.a)&&x.a<=now&&now-x.a<RANK_RECENT_DAYS*864e5;}).sort(function(x,y){return y.a-x.a;}).filter(function(x,i){return i<3||now-x.a<RANK_BATCH_DAYS*864e5;}).slice(0,RANK_BATCH_MAX).forEach(function(x){recent[x.id]=1;});
   // Round 5 (breaks C1): money with no day, or due in the next 14 days, is never behind SHOW ALL.
-  var tp=String(today).split('-').map(Number),hz=dateKey(new Date(tp[0],tp[1]-1,tp[2]+14,12));
+  var tomorrow=ckAddDays(today,1),tp=String(today).split('-').map(Number),hz=dateKey(new Date(tp[0],tp[1]-1,tp[2]+14,12));
   var mf=function(t){var due=rankDue(t);return t.importance==='money'&&(!due||due<=hz)&&!rankMoneyIdle(t,now);},win={};fresh.filter(function(t){return !mf(t)&&!rankMoneyIdle(t,now);}).slice(0,7).forEach(function(t){win[t.id]=1;});
   // Surface the three longest-idle money questions, using the same last-touch dates as rankMoneyIdle.
   var idle={};fresh.filter(function(t){return rankMoneyIdle(t,now);}).map(function(t){var f=t.fieldsAt||{},due=rankDue(t);return{t:t,last:Math.max(Date.parse(t.addedAt||'')||0,Date.parse(f.owed||'')||0,Date.parse(f.rank||'')||0,Date.parse(f.place||'')||0,due?Date.parse(due+'T12:00:00Z'):0)};}).sort(function(a,b){return a.last-b.last;}).slice(0,3).forEach(function(x){idle[x.t.id]=1;});
-  var shown=cockpitShowAll?fresh.slice():fresh.filter(function(t){var a=Date.parse(t.addedAt||''),due=rankDue(t);return win[t.id]===1||mf(t)||idle[t.id]===1||recent[t.id]===1||!isNaN(a)&&dateKey(opDate(new Date(a)))===today||!!due&&due<=today&&!rankMoneyIdle(t,now);});
+  var shown=cockpitShowAll?fresh.slice():fresh.filter(function(t){var a=Date.parse(t.addedAt||''),due=rankDue(t);return !!due&&(due===today||due===tomorrow)||win[t.id]===1||mf(t)||idle[t.id]===1||recent[t.id]===1||!isNaN(a)&&dateKey(opDate(new Date(a)))===today||!!due&&due<=today&&!rankMoneyIdle(t,now);});
   // With no fresh work the old rows show by themselves: the list never reads empty over hidden work.
   var oldOpen=cockpitShowOld||!fresh.length,fs=shown.length,oldKeep={};
   old.slice().sort(function(a,b){return rankDays(rankDue(b),rankDue(a));}).slice(0,3).forEach(function(t){oldKeep[t.id]=1;});
@@ -1847,10 +1851,15 @@ function rankKeyNav(e,id){
   if(!rankStep(id,e.key==='ArrowUp'?-1:1))return false;var hd=document.querySelector('[data-rank-handle="'+id+'"]');if(hd&&hd.focus)hd.focus();return true;
 }
 function ckListTask(id){ckTask('l',id);}
+function ckTimedLate(t,now){
+  var w=t.when;if(t.status==='done'||!w||!w.start||whenDay(t)!==ckToday()||/T00:00/.test(w.start)&&/T23:59/.test(w.end||''))return false;
+  var start=Date.parse(w.start),block=calBlocks(calCache().events).find(function(b){return start>=Date.parse(b.start)&&start<Date.parse(b.end);}),end=block?Date.parse(block.end):w.end?Date.parse(w.end):start+(t.estimateMin||30)*60000;
+  return end<now;
+}
 function rankTagsHtml(t){
   var now=Date.now(),tags=[],due=rankDue(t),late=due?-rankDays(due,ckToday()):0;
   if(t.importance==='money')tags.push(rankMoneyIdle(t,now)?'STILL OWED?':'MONEY');if(rankPinned(t,now))tags.push('PINNED');
-  if(late>=1&&!(t.when&&Date.parse(t.when.start)>now))tags.push(rankIsOld(t,now)?'LATE · '+late+' DAYS':'LATE');
+  if(t.status!=='done'&&late>=1&&!(t.when&&Date.parse(t.when.start)>now))tags.push(rankIsOld(t,now)?'LATE · '+late+' DAYS':'LATE');else if(ckTimedLate(t,now))tags.push('LATE');
   if(t.needsPlace||t.date&&!(t.when&&t.when.start)&&!ckPersonal(t))tags.push('NEEDS A BLOCK');
   if(t.when&&t.when.start)tags.push(dayLabel(whenDay(t))+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start)));else if(t.date)tags.push(dayLabel(t.date));
   return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';

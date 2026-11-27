@@ -60,14 +60,14 @@ test('V87 live BTH card precedes list, uses time order and existing task details
  assert.deepEqual(plain(c.rankView().shown.map(t=>t.id)),before);
 });
 
-test('V88 live BTH card is absent outside block and with no eligible tasks',()=>{
+test('V88 live BTH card is absent outside block and names empty live blocks',()=>{
  const {b,tasks}=blockFixture(),c=app(hub(tasks),'2026-11-16T20:59:00-05:00');c.calCache=()=>({events:[b]});
  assert.equal(typeof c.ckNowHtml,'function');assert.equal(c.ckNowHtml(),'');
  c.clock('2026-11-16T23:30:00-05:00');assert.equal(c.ckNowHtml(),'');
  c.clock('2026-11-16T21:00:00-05:00');assert.match(c.ckNowHtml(),/NOW ·/);
  c.calCache=()=>({events:[]});assert.equal(c.ckNowHtml(),'');
  for(const ts of [[],tasks.filter(t=>t.id==='personal')]){
-  const empty=app(hub(ts),'2026-11-16T22:00:00-05:00');empty.calCache=()=>({events:[b]});assert.equal(empty.ckNowHtml(),'');
+  const empty=app(hub(ts),'2026-11-16T22:00:00-05:00');empty.calCache=()=>({events:[b]});assert.match(empty.ckNowHtml(),/Nothing placed in this block yet\./);
  }
 });
 
