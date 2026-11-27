@@ -71,18 +71,20 @@ test('V48 the countdown names the soonest days when the asks started on differen
   openOn(c,'2026-11-13');logToday(c);
   openOn(c,'2026-11-14');openOn(c,'2026-11-15');logToday(c);
   const h=text(c.todayHoldHtml());
-  assert.match(h,/are not answered\. Left unanswered, Tuesday, Nov 10 counts as missed after you open the app on 5 more days\. The rest have longer\./,h);
+  // Round 12: a date per ask. Nov 10 was asked Nov 13 (-> Nov 27); Nov 14 was asked Nov 15 (-> Nov 29).
+  assert.match(h,/are not answered\. Left unanswered, Tuesday, Nov 10 counts as a day off after Friday, Nov 27 and the rest later, so your streaks keep going\./,h);
 });
 
 // quick C5: the COUNTED AS MISSED notice goes away by itself after 7 more opens; the days stay missed.
-test('V49 the counted-as-missed notice ages out after 7 opens',()=>{
+// Round 12: the notice now says COUNTED AS DAYS OFF and comes 14 days after the ask (Nov 13 -> Nov 28).
+test('V49 the counted-as-days-off notice ages out after 7 opens',()=>{
   const c=app(undefined,'2026-11-13T21:00:00-05:00');daily(c,'2026-10-20','2026-11-13',['2026-11-10']);
-  let k='2026-11-13';for(let i=0;i<8;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
-  assert.match(c.lapseHtml(),/COUNTED AS MISSED/);
+  let k='2026-11-13';while(k<='2026-11-28'){openOn(c,k);logToday(c);k=nextKey(c,k);}
+  assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/);
   for(let i=0;i<6;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
-  assert.match(c.lapseHtml(),/COUNTED AS MISSED/,'still there on the 6th open after');
+  assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/,'still there on the 6th open after');
   openOn(c,k);logToday(c);
-  assert.equal(c.lapseHtml(),'');assert.equal(c.gapBannerHtml(),'');assert.equal(c.dayState('2026-11-10'),'missed');
+  assert.equal(c.lapseHtml(),'');assert.equal(c.gapBannerHtml(),'');assert.equal(c.dayState('2026-11-10'),'off');
 });
 
 // quick C9, C10: "1 day", and the header counts habits.
@@ -92,14 +94,14 @@ test('V50 one day away reads singular; the header counter says habits',()=>{
 });
 
 // quick C4: one question at a time. The counted-as-missed notice waits behind the return card.
-test('V51 the counted-as-missed notice waits while the return card asks, then comes back',()=>{
+test('V51 the counted-as-days-off notice waits while the return card asks, then comes back',()=>{
   const c=app(undefined,'2026-11-13T21:00:00-05:00');daily(c,'2026-10-20','2026-11-13',['2026-11-10']);
-  let k='2026-11-13';for(let i=0;i<8;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
-  assert.match(c.lapseHtml(),/COUNTED AS MISSED/);
+  let k='2026-11-13';while(k<='2026-11-28'){openOn(c,k);logToday(c);k=nextKey(c,k);}
+  assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/);
   openOn(c,nextKey(c,k,6));
   assert.match(c.welcomeBackHtml(),/welcome-back/);assert.equal(c.lapseHtml(),'','only the return card asks');
-  assert.doesNotMatch(c.gapBannerHtml(),/now count as missed/);
-  c.gapOff();assert.match(c.lapseHtml(),/COUNTED AS MISSED/,'once that is answered the notice is back');
+  assert.doesNotMatch(c.gapBannerHtml(),/now count as days off/);
+  c.gapOff();assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/,'once that is answered the notice is back');
 });
 
 // quick C6: a rest day with the BTH work done is not a D.
@@ -111,14 +113,14 @@ test('V52 Training off a gym day and Content off a post day leave the grade',()=
 });
 
 // change C2 (round 9): an unanswered day from weeks ago no longer props up the headline streak.
-test('V53 the streak holds across unanswered days from the last 14 days only',()=>{
+// Round 12 (change C6): one rule. Every day the card still asks about holds the streak; a day past its deadline
+// is no longer asked about at all (it became a day off), so the banner, the card and the streak count the same days.
+test('V53 the streak holds across every unanswered day the card still asks about',()=>{
   const c=app(undefined,'2026-11-16T21:00:00-05:00');
   daily(c,'2026-10-20','2026-11-16',['2026-10-30','2026-11-12']);c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   const real=c.gapPending;c.gapPending=()=>({'2026-10-30':1,'2026-11-12':1});
-  assert.deepEqual(plain(c.streakHold()),{'2026-11-12':1},'Oct 30 is 17 days back: still answerable, no longer held');
-  const now=c.streaksNow().bth;
-  c.streakHold=c.gapPending;const old=c.streaksNow().bth;
-  assert.ok(now<old,'new '+now+' < old '+old);assert.ok(now>=15,'the recent gap is still stepped over: '+now);
+  assert.deepEqual(plain(c.streakHold()),{'2026-10-30':1,'2026-11-12':1},'Oct 30 is still asked about, so it still holds');
+  assert.ok(c.streaksNow().bth>=20,'both gaps are stepped over: '+c.streaksNow().bth);
   c.gapPending=real;
 });
 
@@ -159,14 +161,14 @@ test('V57 a later day end reopens yesterday when answered gap days were saved af
 });
 
 // nights C1/C2 (round 9): an open question beats old missed days, in the card and in the gold line.
-test('V58 a day he can still answer comes before the counted-as-missed notice',()=>{
+// Round 12: the notice no longer waits for newer open days. A part-timer always has one, so it never showed.
+test('V58 the counted-as-days-off notice shows even while a newer day is still open',()=>{
   const c=app(undefined,'2026-11-13T21:00:00-05:00');daily(c,'2026-10-20','2026-11-13',['2026-11-10']);
-  let k='2026-11-13';for(let i=0;i<8;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
-  assert.match(c.lapseHtml(),/COUNTED AS MISSED/);
-  const real=c.gapPending;c.gapPending=()=>({'2026-11-20':1});
-  assert.equal(c.lapseHtml(),'','the notice waits');
-  const b=text(c.gapBannerHtml());assert.match(b,/1 day not answered/,b);assert.doesNotMatch(b,/count as missed/);
-  c.gapPending=real;assert.match(c.lapseHtml(),/COUNTED AS MISSED/,'back once nothing is open');
+  let k='2026-11-13';while(k<='2026-11-28'){openOn(c,k);logToday(c);k=nextKey(c,k);}
+  const real=c.gapPending;c.gapPending=()=>({'2026-11-27':1});
+  assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/,'an open day does not hide it');
+  const b=text(c.gapBannerHtml());assert.match(b,/1 day now counts as days off/,b);assert.doesNotMatch(b,/count as missed/);
+  c.gapPending=real;
 });
 
 // breaks C6 (round 9): a once-a-week user's 7-day gap after 6-day gaps is his rhythm, not a question.
@@ -227,16 +229,16 @@ const afterGap=open=>{
   for(const d of ['09','10','11','12']){c.clock('2026-11-'+d+'T21:00:00-05:00');c.autoRollover();c.setLog('2026-11-'+d,{...FULL,reading:true});}
   c.clock(open+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;return c;
 };
-// quick C1 (round 10): the streak stops holding a day over 2 weeks back while the card can still ask about it.
-// The card now says so, so its words and the streak numbers agree.
-test('V64 the card names the unanswered days the streaks already count as missed',()=>{
+// quick C1 (round 10) made the card say "over 2 weeks back, counted as missed". Round 12 replaced that: a day
+// past its deadline (14 days from the ask) stops being a question and counts as a day off, so nothing to explain.
+test('V64 a day asked about over 2 weeks ago becomes a day off by itself, with no "over 2 weeks back" wording',()=>{
   const c=afterGap('2026-11-16');c.welcomeBackHtml();c.setLog('2026-11-16',{...FULL,reading:true});
   for(const k of ['2026-11-30','2026-12-01','2026-12-02','2026-12-03']){c.clock(k+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.welcomeBackHtml();c.gapPending();if(k<'2026-12-03')c.setLog(k,{...FULL,reading:true});}
   assert.equal(c.welcomeBackHtml(),'','he is back and logging');
-  assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'Nov 13 can still be answered');
-  assert.ok(!c.streakHold()['2026-11-13'],'but it is 20 days back, so the streak no longer waits on it');
+  assert.ok(!Object.keys(plain(c.gapPending())).includes('2026-11-13'),'asked Nov 16, so after Nov 30 it is no longer a question');
+  assert.equal(c.dayState('2026-11-13'),'off');assert.equal(c.getLog('2026-11-13').offAuto,true);
   const h=text(c.todayHoldHtml()+c.todayHoldHtml(true));
-  assert.match(h,/over 2 weeks back, so your streaks count (it|them) as missed until you answer/,h);
+  assert.doesNotMatch(h,/over 2 weeks back|count (it|them) as missed/,h);
   // A gap inside the last 2 weeks says nothing extra.
   const d=afterGap('2026-11-16');d.welcomeBackHtml();
   assert.doesNotMatch(text(d.todayHoldHtml()+d.todayHoldHtml(true)),/over 2 weeks back/);
@@ -307,15 +309,15 @@ test('V69 the day end saves when he leaves the box, not on the first digit',()=>
 
 // nights C2 + C3 (round 10): a streak "held" dropped with no tap, the banner and card counted different days,
 // and YES, DAYS OFF marked older days (launch nights he worked) off along with the time away.
+// Round 12: at BTH 0 there is no hold clause (change C6), so the deadline is read from the card line instead;
+// and past it the day counts as a day off, never as missed.
 test('V70 the hold line gives its deadline and the banner counts what the card lists',()=>{
   const c=afterGap('2026-11-25');
-  assert.doesNotMatch(c.todayStreakText(c.updateBests()),/answer by/,'all held days are the time away: no deadline');
   c.welcomeBackHtml();c.setLog('2026-11-18',{sleep:'7'});
-  assert.match(c.todayStreakText(c.updateBests()),/ · answer by Wednesday, Dec 9 at the latest to keep them$/);
   assert.match(text(c.welcomeBackHtml()),/\(11 days\)/);assert.match(text(c.gapBannerHtml()),/^11 days not logged/);
-  // The day after the deadline, Nov 13 no longer holds the streak, as the line said.
+  // Asked Nov 25, so held through Dec 9. On Dec 10 Nov 13 no longer holds: it counts as a day off.
   c.clock('2026-12-10T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
-  assert.ok(!c.streakHold()['2026-11-13']);
+  assert.ok(!c.streakHold()['2026-11-13']);assert.equal(c.dayState('2026-11-13'),'off');
 });
 test('V71 YES, DAYS OFF says how many days it covers and ONLY THE DAYS AWAY leaves the older ones asked',()=>{
   const c=afterGap('2026-11-25');c.welcomeBackHtml();c.setLog('2026-11-18',{sleep:'7'});
@@ -328,14 +330,14 @@ test('V71 YES, DAYS OFF says how many days it covers and ONLY THE DAYS AWAY leav
   // A single stretch keeps the plain button.
   const d=afterGap('2026-11-16');assert.match(text(d.welcomeBackHtml()),/YES, DAYS OFF/);assert.doesNotMatch(text(d.welcomeBackHtml()),/ONLY THE/);
 });
-test('V72 THEY WERE DAYS OFF over more than 7 days asks once more before rewriting them',()=>{
-  const c=afterGap('2026-11-16');const L=span(c,'2026-10-01','2026-10-10');
-  c.save('bth_gap_lapsed',L);
-  assert.equal(c.lapseOff(),0,'first tap only asks');assert.ok(!c.getLog('2026-10-01').off);
-  assert.equal(c.lapseConfirm,true);
-  assert.equal(c.lapseOff(1),10);assert.equal(c.getLog('2026-10-01').off,true);assert.equal(c.lapseConfirm,false);
-  // Up to 7 days stays one tap.
-  const d=afterGap('2026-11-16');d.save('bth_gap_lapsed',span(d,'2026-10-01','2026-10-03'));assert.equal(d.lapseOff(),3);
+// Round 12: lapsed days are already off, so OK only clears the notice (no confirm step to rewrite them);
+// THEY WERE MISSED is the answer that rewrites them, all of them.
+test('V72 OK on the lapse notice only clears it; THEY WERE MISSED takes Off back off every lapsed day',()=>{
+  const lapsed=c=>{const L=span(c,'2026-10-01','2026-10-10');L.forEach(k=>{const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{off:true,offAuto:true});});c.save('bth_gap_lapsed',L);return L;};
+  const c=afterGap('2026-11-16');lapsed(c);
+  assert.equal(c.lapseOff(),10,'one tap');assert.equal(c.getLog('2026-10-01').off,true,'still off');assert.equal(c.lapseHtml(),'');
+  const d=afterGap('2026-11-16');const L=lapsed(d);
+  assert.equal(d.lapseMissed(),true);for(const k of L)assert.ok(!d.getLog(k).off,k);assert.equal(d.lapseHtml(),'');
 });
 
 // quick C1 (round 11): changing his post days re-graded past days (Nov 26 C 70 -> A+ 100).
@@ -373,7 +375,7 @@ test('V75 the 2 weeks to answer run from the day he is first asked, not the day 
   c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},reading:true});
   openOn(c,'2026-12-17');
   const h=c.streakHold();assert.ok(h['2026-12-01']&&h['2026-12-14'],'all 14 days away still hold: '+Object.keys(plain(h)));
-  assert.match(c.todayStreakText(c.updateBests()),/answer by Tuesday, Dec 29 at the latest/);
+  assert.match(c.todayStreakText(c.updateBests()),/count as days off after Tuesday, Dec 29/);
   assert.doesNotMatch(c.todayStreakText(c.updateBests()),/Streaks · BTH 1 /);
 });
 

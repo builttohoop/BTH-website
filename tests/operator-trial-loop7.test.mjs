@@ -186,7 +186,7 @@ test('V9 "ask me first, then count": an unanswered gap holds the streak and does
   assert.deepEqual([...c.awayGap()],['2026-11-13','2026-11-14','2026-11-15']);
   assert.deepEqual(Object.keys(plain(c.gapPending())),['2026-11-13','2026-11-14','2026-11-15']);
   let s=c.updateBests();assert.equal(s.cur.bth,4,'the BTH streak is held');assert.equal(s.cur.read,4);assert.equal(s.cur.gym,2,'Mon and Wed, held too');
-  assert.match(c.todayStreakText(s),/^Streaks · BTH 4 · Gym 2 · Read 4 · 3 unanswered days still holding streaks \(BTH 0 · Gym 0 · Read 0 if they count as missed\)$/);
+  assert.match(c.todayStreakText(s),/^Streaks · BTH 4 · Gym 2 · Read 4 · 3 unanswered days still holding streaks \(BTH 0 · Gym 0 · Read 0 if they count as missed\) · left unanswered, the oldest count as days off after Monday, Nov 30$/);
   assert.equal(c.dayState('2026-11-14'),'pending');
   assert.equal(c.reviewShift(-1),true);let w=text(c.renderWeekReview());
   assert.match(w,/Not answered yet/);assert.doesNotMatch(w,/Missed/);assert.match(w,/THAT WEEK — BTH PIPELINE/);assert.match(w,/STREAKS · AS OF TODAY/);
@@ -202,13 +202,13 @@ test('V9 "ask me first, then count": an unanswered gap holds the streak and does
   // (held) and the line under the streaks still asks.
   c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});assert.equal(Object.keys(plain(c.gapPending())).length,3);
   assert.equal(c.updateBests().cur.bth,4);assert.equal(c.dayState('2026-11-14'),'pending');assert.equal(c.welcomeBackHtml(),'');
-  assert.match(text(c.todayHoldHtml()),/Nov 13.*Nov 15.*are not answered\. Left unanswered, they count as missed after you open the app on 7 more days\..*LOG .* FIRST DAYS OFF MISSED/);
+  assert.match(text(c.todayHoldHtml()),/Nov 13.*Nov 15.*are not answered\. Left unanswered, they count as days off after Monday, Nov 30, so your streaks keep going\..*LOG .* FIRST DAYS OFF MISSED/);
   // A week or more away is still asked about after he logs today, so it is still held.
   c=afterGap('2026-11-21');c.setLog('2026-11-21',{sleep:'7'});
   assert.equal(c.awayGap().length,8);assert.equal(Object.keys(plain(c.gapPending())).length,8);assert.equal(c.updateBests().cur.read,4);
-  assert.match(c.todayStreakText(c.updateBests()),/8 unanswered days still holding streaks \(BTH 0 · Gym 0 · Read 0 if they count as missed\)$/);
+  assert.match(c.todayStreakText(c.updateBests()),/8 unanswered days still holding streaks \(BTH 0 · Gym 0 · Read 0 if they count as missed\) · left unanswered, the oldest count as days off after Saturday, Dec 5$/);
   // One day: singular.
-  c=afterGap('2026-11-14');assert.match(c.todayStreakText(c.updateBests()),/1 unanswered day still holding streaks \(BTH 0 · Gym 0 · Read 0 if they count as missed\)$/);
+  c=afterGap('2026-11-14');assert.match(c.todayStreakText(c.updateBests()),/1 unanswered day still holding streaks \(BTH 0 · Gym 0 · Read 0 if they count as missed\) · left unanswered, the oldest count as days off after Saturday, Nov 28$/);
 });
 
 test('V10 the gap card says where LOG THEM starts and what is too old; the quiet line can log too',()=>{
@@ -447,17 +447,18 @@ test('V24 days the app asked about stay in the question for 7 days from the ask,
   c=afterGap('2026-11-20');assert.match(text(c.welcomeBackHtml()),/\(7 days\)/);c.setLog('2026-11-20',{...FULL,reading:true});
   c.clock('2026-11-21T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),['2026-11-13','2026-11-14','2026-11-15','2026-11-16','2026-11-17','2026-11-18','2026-11-19']);
-  assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/7 unanswered days still holding streaks \(BTH 1 · Gym 1 · Read 1 if they count as missed\) · answer by Friday, Dec 4 at the latest to keep them$/);
+  assert.equal(c.dayState('2026-11-13'),'pending');assert.match(c.todayStreakText(c.updateBests()),/7 unanswered days still holding streaks \(BTH 1 · Gym 1 · Read 1 if they count as missed\) · left unanswered, the oldest count as days off after Friday, Dec 4$/);
   // heavy round 7 C5: the line starts where the button starts; the day too old to log is a count.
   assert.match(text(c.todayHoldHtml()),/^Saturday, Nov 14 – Thursday, Nov 19 and 1 earlier day are not answered\..*LOG SAT FIRST/);
   // MISSED answers it for good.
   assert.equal(c.holdMissed(),true);assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'missed');
-  // Left alone, the ask runs out after 7 more days he opens the app (asked Nov 20, opened daily, missed from Nov 27).
+  // Round 12: left alone, the ask runs out 14 days after it was first asked (asked Nov 20, held through Dec 4),
+  // and then the days count as days off by themselves, never as missed.
   c=afterGap('2026-11-20');c.welcomeBackHtml();c.setLog('2026-11-20',{...FULL,reading:true});
-  for(const d of ['21','22','23','24','25','26']){c.clock('2026-11-'+d+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapPending();c.setLog('2026-11-'+d,{...FULL,reading:true});}
-  c.activeLogKey=c.OPERATOR_STATE.activeDayId;assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'still held on Nov 26');
-  c.clock('2026-11-27T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
-  assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'missed');
+  for(let i=21;i<=34;i++){const k=new Date(Date.UTC(2026,10,i)).toISOString().slice(0,10);c.clock(k+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapPending();c.setLog(k,{...FULL,reading:true});}
+  c.activeLogKey=c.OPERATOR_STATE.activeDayId;assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'still held on Dec 4');
+  c.clock('2026-12-05T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.deepEqual(Object.keys(plain(c.gapPending())),[]);assert.equal(c.dayState('2026-11-13'),'off');
 });
 
 test('V25 round-5 minors: money words, trailing due, empty workouts, hours note, past-week wording, duplicate adds',()=>{
@@ -627,7 +628,7 @@ test('V35 the weekly grade counts a missed day as 0 and says so; a day not answe
   const w2=text(d.renderWeekReview());assert.match(w2,new RegExp(Math.round(sum/4)+'/100 AVG · 4 days logged'));assert.doesNotMatch(w2,/missed|not answered/);
 });
 
-test('V36 held days stay held while the app is closed; the ask runs out only after 7 days he opened it (breaks round 7 C5)',()=>{
+test('V36 held days stay held while the app is closed; the ask runs out 14 days after it was first asked (breaks round 7 C5, round 12)',()=>{
   const c=afterGap('2026-11-16');assert.match(text(c.welcomeBackHtml()),/Were they days off\?/);
   c.setLog('2026-11-16',{...FULL,reading:true});
   // Vacation: the app stays closed for two weeks.
@@ -639,12 +640,11 @@ test('V36 held days stay held while the app is closed; the ask runs out only aft
   const d=afterGap('2026-11-16');d.welcomeBackHtml();d.setLog('2026-11-16',{...FULL,reading:true});
   d.clock('2026-11-30T21:00:00-05:00');d.autoRollover();d.activeLogKey=d.OPERATOR_STATE.activeDayId;
   d.holdOff();assert.equal(d.getLog('2026-11-13').off,true);assert.equal(d.getLog('2026-11-15').off,true);
-  // Back home, he opens it daily and ignores it: on the 7th open after the first ask, the old days count as missed.
-  for(let i=1;i<=5;i++){c.clock('2026-12-0'+i+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapPending();}
-  assert.ok(Object.keys(plain(c.gapPending())).includes('2026-11-13'),'6 opens after Nov 16 (Nov 30, Dec 1-5): still held');
-  c.clock('2026-12-06T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
-  assert.ok(!Object.keys(plain(c.gapPending())).includes('2026-11-13'),'7th open: no longer held');
-  assert.equal(c.dayState('2026-11-13'),'missed');
+  // Round 12: the deadline is a date, 14 days from the first ask (Nov 16 -> Nov 30), opens or not. From Dec 1
+  // the old days count as days off by themselves, never as missed.
+  c.clock('2026-12-01T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.ok(!Object.keys(plain(c.gapPending())).includes('2026-11-13'),'Dec 1: no longer held');
+  assert.equal(c.dayState('2026-11-13'),'off');
 });
 
 // Round 7, quick C1: Gym moved 06:00 -> 05:45 (before the 06:00 day end) and switched Mon/Wed/Fri to Tue/Thu/Sat
@@ -703,7 +703,7 @@ test('V37 a part-time pattern: normal gaps are not asked about and do not break 
   // A gap longer than his normal one is asked about, and holds the streak until he answers.
   for(const k of ['2026-11-16','2026-11-18','2026-11-20'])c.setLog(c.ensureOperatorDay(k).id,{});
   const p=Object.keys(plain(c.gapPending())).sort();assert.equal(p[0],'2026-11-14');assert.equal(p[p.length-1],'2026-11-22');
-  assert.match(c.todayStreakText(c.updateBests()),/9 unanswered days still holding streaks \(BTH 0 · Read 0 if they count as missed\)$/);
+  assert.match(c.todayStreakText(c.updateBests()),/9 unanswered days still holding streaks \(BTH 0 · Read 0 if they count as missed\) · left unanswered, the oldest count as days off after Monday, Dec 7$/);
   // A daily logger who skips one day (two rare skips before it) is asked, as before.
   const e=app(undefined,'2026-11-23T21:00:00-05:00');const g=new e.Date('2026-10-05T12:00:00');
   while(e.dateKey(g)<'2026-11-23'){const k=e.dateKey(g),day=e.ensureOperatorDay(k);day.submitted=true;e.setLog(day.id,['2026-10-20','2026-11-04','2026-11-19'].includes(k)?{}:{reading:true});g.setDate(g.getDate()+1);}

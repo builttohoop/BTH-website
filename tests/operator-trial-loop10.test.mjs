@@ -59,6 +59,6 @@ test('V83 duplicate preview matches add refusal and allows distinct dates and do
 });
 
 test('V84 unanswered labels distinguish all pending days from days holding streaks',()=>{
- const c=app();c.gapPending=()=>({'2026-10-01':1,'2026-11-15':1});c.streakHold=()=>({'2026-11-15':1});c.lapseShown=()=>[];c.welcomeBackHtml=()=>'';c.todayHoldHtml=()=>'';c.streakIfMissedText=()=>'';c.awayGap=()=>[];
+ const c=app();c.gapPending=()=>({'2026-10-01':1,'2026-11-15':1});c.streakHold=()=>({'2026-11-15':1});c.lapseShown=()=>[];c.welcomeBackHtml=()=>'';c.todayHoldHtml=()=>'';c.streakIfMissedText=()=>'BTH 2 if they count as missed';c.awayGap=()=>[];
  assert.match(text(c.gapBannerHtml()),/2 days not answered in total/);assert.match(c.todayHoldText({}),/1 unanswered day still holding streaks/);
 });

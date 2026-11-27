@@ -48,32 +48,32 @@ test('V38 a day he opened the app is not asked about; for a daily logger it stil
 });
 
 // quick C2, breaks C2, nights C9/C11, heavy C1: days left unanswered count down, then a notice says they now count.
-test('V39 the hold counts down by opens, moves to the top with 2 left, then lapses into COUNTED AS MISSED',()=>{
+// Round 12 (change C2, nights C2/C7, breaks C1): the old open countdown, the ANSWER TODAY top card and the
+// COUNTED AS MISSED lapse are gone. One date, 14 days from the ask; then the days count as days off on their own.
+test('V39 the hold runs to a date 14 days after the ask, never moves to the top, then the days count as days off',()=>{
   const c=app(undefined,'2026-11-13T21:00:00-05:00');
   daily(c,'2026-10-20','2026-11-13',['2026-11-10','2026-11-11']);
   let k='2026-11-13';openOn(c,k);logToday(c);
   let h=text(c.todayHoldHtml());
-  assert.match(h,/are not answered\. Left unanswered, they count as missed after you open the app on 7 more days\./);
-  assert.equal(c.todayHoldHtml(true),'','not urgent yet: the line stays under the list');
-  for(let i=0;i<5;i++){k=nextKey(c,k);openOn(c,k);logToday(c);}
-  assert.equal(c.todayHoldHtml(),'','with 2 opens left the line leaves the list...');
-  h=c.todayHoldHtml(true);assert.match(h,/id="today-hold-top"/);assert.match(text(h),/^ANSWER TODAY .*after you open the app on 2 more days\./);
-  assert.match(c.gapBannerHtml(),/id="gap-jump".*Answer today: 2 days not answered/);
-  k=nextKey(c,k);openOn(c,k);logToday(c);
-  assert.match(text(c.todayHoldHtml(true)),/Answer today: from your next open, they count as missed\./);
+  assert.match(h,/are not answered\. Left unanswered, they count as days off after Friday, Nov 27, so your streaks keep going\./);
+  assert.equal(c.todayHoldHtml(true),'','never a top card');
+  const held=c.readStreak();
+  while(k<'2026-11-27'){k=nextKey(c,k);openOn(c,k);logToday(c);}
+  assert.notEqual(c.todayHoldHtml(),'','on the deadline day it is still the line under the list');assert.equal(c.todayHoldHtml(true),'');
+  assert.doesNotMatch(c.gapBannerHtml(),/Answer today/);assert.equal(c.dayState('2026-11-10'),'pending');
   k=nextKey(c,k);openOn(c,k);logToday(c);
   assert.equal(c.todayHoldHtml(true)+c.todayHoldHtml(),'','spent: no more hold line');
   const L=text(c.lapseHtml());
-  assert.match(L,/^COUNTED AS MISSED .*were never answered, so they now count as missed\. If they were days off, say so and your streaks come back\. THEY WERE DAYS OFF OK, MISSED$/);
-  assert.match(c.gapBannerHtml(),/2 days now count as missed/);
-  const before=c.readStreak();assert.equal(before,9,'the lapsed days end the streak: Nov 12-20 only');
-  c.lapseOff();
-  assert.equal(c.getLog('2026-11-10').off,true);assert.equal(c.getLog('2026-11-11').off,true);
-  assert.ok(c.readStreak()>before+10,'days off: the streak comes back');assert.equal(c.lapseHtml(),'');
-  // OK, MISSED just clears the notice.
+  assert.match(L,/^COUNTED AS DAYS OFF .*were never answered, so they now count as days off\. Your streaks keep going\. If you missed them, say so\. OK THEY WERE MISSED$/);
+  assert.match(c.gapBannerHtml(),/2 days now count as days off/);
+  assert.equal(c.dayState('2026-11-10'),'off');assert.equal(c.getLog('2026-11-10').offAuto,true);
+  assert.ok(c.readStreak()>held,'the streak was not broken: '+held+' -> '+c.readStreak());
+  // OK clears the notice; the days stay off.
+  c.lapseOk();assert.equal(c.lapseHtml(),'');assert.equal(c.dayState('2026-11-11'),'off');
+  // THEY WERE MISSED is his answer, and it counts them as missed.
   const e=app(undefined,'2026-11-13T21:00:00-05:00');daily(e,'2026-10-20','2026-11-13',['2026-11-10']);
-  let j='2026-11-13';for(let i=0;i<8;i++){openOn(e,j);logToday(e);j=nextKey(e,j);}
-  assert.match(e.lapseHtml(),/COUNTED AS MISSED/);e.lapseOk();assert.equal(e.lapseHtml(),'');assert.equal(e.dayState('2026-11-10'),'missed');
+  let j='2026-11-13';while(j<='2026-11-28'){openOn(e,j);logToday(e);j=nextKey(e,j);}
+  assert.match(e.lapseHtml(),/COUNTED AS DAYS OFF/);assert.equal(e.lapseMissed(),true);assert.equal(e.lapseHtml(),'');assert.equal(e.dayState('2026-11-10'),'missed');
 });
 
 // nights C9, heavy C2: DAYS OFF on the return card covers every day the app is holding.
@@ -98,7 +98,7 @@ test('V41 a held streak shows what it drops to if the days count as missed, and 
   const sb=c.updateBests();
   assert.equal(sb.held,true);assert.ok(sb.cur.read>sb.firm.read,JSON.stringify(plain(sb)));
   assert.equal(sb.best.read,sb.firm.read,'best never takes the held '+sb.cur.read);
-  assert.match(c.todayStreakText(sb),new RegExp('3 unanswered days still holding streaks \\(BTH '+sb.firm.bth+' · Read '+sb.firm.read+' if they count as missed\\) · answer by Wednesday, Dec 2 at the latest to keep them$'));
+  assert.match(c.todayStreakText(sb),new RegExp('3 unanswered days still holding streaks \\(BTH '+sb.firm.bth+' · Read '+sb.firm.read+' if they count as missed\\) · left unanswered, the oldest count as days off after Monday, Dec 7$'));
   c.holdOff();const sb2=c.updateBests();assert.equal(sb2.held,false);assert.equal(sb2.best.read,sb2.cur.read,'answered as days off: now it is a real streak');
 });
 
