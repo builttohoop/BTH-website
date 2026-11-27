@@ -236,12 +236,12 @@ test('C12 year trials: late work sinks to OLD, a drag holds 14 days, a pin made 
   assert.equal(c.rankPinned(lateT,now),true);assert.equal(c.rankTasks(L,now)[0].id,'late');assert.equal(c.rankIsOld(lateT,now),false);
   // ...and 14 days on, the pin lapses and it sinks again.
   c.setNow('2026-12-02T10:00:00-05:00');assert.equal(c.rankPinned(lateT,c.now()),false);assert.equal(c.rankIsOld(lateT,c.now()),true);
-  // The view: top 7 fresh plus the task added today (it ranks low, 14th) plus the late-but-fresh one (round 4), OLD behind its toggle.
+  // The view keeps fresh work and now surfaces the three most recently due OLD rows too.
   c.setNow('2026-11-18T10:00:00-05:00');
   const v=c.rankView(c.now());assert.ok(v.shown.some(t=>t.id==='added-today'),'a task added today is on screen even below the top 7');
   assert.ok(v.shown.some(t=>t.id==='slip'),'a task 3 days late is on screen behind eight money rows');
-  assert.equal(v.shown.length,14,'round 11 (breaks C10): eight money rows no longer use up the top 7, so all 14 fresh rows show');assert.deepEqual(plain(v.old.map(t=>t.id)),['late']);assert.ok(!v.shown.some(t=>t.id==='late'),'OLD is hidden until opened');
-  let h=c.rankListHtml();assert.match(h,/RUNNING LIST · 15/,'round 10 (quick C2): the title counts every open task, OLD included');assert.match(h,/OLD · 1/);assert.doesNotMatch(h,/SHOW ALL/);
+  assert.equal(v.shown.length,15,'all 14 fresh rows plus the OLD row show');assert.deepEqual(plain(v.old.map(t=>t.id)),['late']);assert.ok(v.shown.some(t=>t.id==='late'),'recently due OLD work stays visible');
+  let h=c.rankListHtml();assert.match(h,/RUNNING LIST · 15/,'round 10 (quick C2): the title counts every open task, OLD included');assert.doesNotMatch(h,/OLD · 1/);assert.doesNotMatch(h,/SHOW ALL/);
   assert.match(c.rankTagsHtml(get('slip')),/LATE/);assert.doesNotMatch(c.rankTagsHtml(get('fresh-a')),/LATE/);
   assert.doesNotMatch(c.rankTagsHtml(get('stale-pin')),/PINNED/,'a lapsed drag is not called pinned');
   c.cockpitShowOld=true;h=c.rankListHtml();assert.match(h,/RUNNING LIST · 15/);assert.match(h,/ck-rank-row ck-rank-old" data-id="late"/);assert.match(h,/HIDE OLD/);

@@ -48,7 +48,7 @@ test('V2 a task due today or late is on the first screen, even behind seven mone
   assert.ok(ids.includes('today'),'due today shows without SHOW ALL');assert.ok(ids.includes('late'),'three days late shows too');
   assert.ok(ids.includes('later')&&ids.includes('none'),'round 11 (breaks C10): money does not use up the top 7, so the next plain work shows too');
   assert.ok(ids.includes('m7'),'round 5 (breaks C1): the eighth money row is on the first screen too');
-  assert.ok(!ids.includes('gone'),'over a week late is OLD, behind its own toggle');
+  assert.ok(ids.includes('gone'),'the three most recently due OLD rows remain visible');
   assert.equal(v.hidden,0,'every fresh row fits: 8 money plus 4 plain');
   const h=text(c.rankListHtml());assert.match(h,/Go live with the launch/);assert.match(h,/Renew the domain .*LATE/);assert.doesNotMatch(h,/SHOW ALL/);
   c.clock('2026-11-17T21:00:00-05:00');

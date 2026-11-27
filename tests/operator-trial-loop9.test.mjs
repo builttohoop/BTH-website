@@ -415,7 +415,7 @@ test('V77b one day he opened and did not log is still his usual skip',()=>{
 });
 
 // breaks C10 (round 11): launch day, rows 1-9 money, 2026 STILL OWED? rows on screen, launch work behind SHOW ALL.
-test('V78 money does not use up the first screen and a year-old STILL OWED? row is not forced onto it',()=>{
+test('V78 money does not use up the first screen and oldest STILL OWED? rows stay visible',()=>{
   const tasks=[];
   for(let i=0;i<9;i++)tasks.push({id:'m'+i,title:'Launch spend '+i,importance:'money',status:'open',addedAt:'2027-09-0'+(1+i%5)+'T10:00:00-04:00',fieldsAt:{}});
   tasks.push({id:'i1',title:'Order the banner $120',importance:'money',status:'open',date:'2026-11-27',addedAt:'2026-11-20T10:00:00-05:00',fieldsAt:{}});
@@ -424,8 +424,8 @@ test('V78 money does not use up the first screen and a year-old STILL OWED? row 
   const c=app(hub(tasks),'2027-09-06T21:00:00-04:00'),v=c.rankView(),ids=Array.from(v.shown,t=>t.id);
   for(let i=0;i<7;i++)assert.ok(ids.includes('L'+i),'L'+i+' on the first screen: '+ids.join(','));
   for(let i=0;i<9;i++)assert.ok(ids.includes('m'+i),'money due now still shows');
-  assert.ok(!ids.includes('i1')&&!ids.includes('i2'),'STILL OWED? rows from 2026 wait behind SHOW ALL: '+ids.join(','));
-  assert.equal(v.hidden,2);assert.match(c.rankListHtml(),/SHOW ALL 18/);
+  assert.ok(ids.includes('i1')&&ids.includes('i2'),'oldest STILL OWED? questions stay on screen: '+ids.join(','));
+  assert.equal(v.hidden,0);assert.doesNotMatch(c.rankListHtml(),/SHOW ALL 18/);
 });
 
 // heavy C1 (round 11): his own gym sessions asked for a BTH block and a done one counted as BTH work.

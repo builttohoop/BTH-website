@@ -137,5 +137,5 @@ test('V45 the gap banner sits above the running list and names what is waiting',
   openOn(c,'2026-11-21');
   assert.match(c.gapBannerHtml(),/id="gap-jump"[^>]*onclick="gapJump\(\)">7 days not logged · were they days off\? ↓</);
   const src=c.renderCockpitHtml?String(c.renderCockpitHtml):'';
-  assert.match(src,/gapBannerHtml\(\)\+rankListHtml\(\)\+lapseHtml\(\)\+welcomeBackHtml\(\)\+todayHoldHtml\(true\)/);
+  assert.match(src,/gapBannerHtml\(\)\+ckNowHtml\(\)\+rankListHtml\(\)\+lapseHtml\(\)\+welcomeBackHtml\(\)\+todayHoldHtml\(true\)/);
 });
