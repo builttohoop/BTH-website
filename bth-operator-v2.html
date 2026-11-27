@@ -586,7 +586,7 @@ function schedSnap(id){var e=schedSnapAt(id);return e?e.sched:null;}
 // A log counts as logged only when a real value is in it. `off` and the frozen `gymDay` flag are
 // bookkeeping, and an unticked box (false) or a cleared input ('') is not a log (ISS-0436).
 // `stub` marks a day the app was never opened (written on rollover, ISS-0555); it is bookkeeping too.
-var LOG_META_KEYS=['off','offAfter','gymDay','stub'];
+var LOG_META_KEYS=['off','offAfter','offAuto','gymDay','stub'];
 function hasLogData(d){if(!d)return false;return Object.keys(d).some(function(k){var v=d[k];return LOG_META_KEYS.indexOf(k)===-1&&v!==false&&v!==''&&v!==null&&v!==undefined;});}
 // Whether a logged day was a gym day: its frozen answer first, else the schedule for that date.
 // With neither (no date given), it counts as a gym day, the old rule.
@@ -766,9 +766,11 @@ function gapTaskActive(){var m={};hubLoad().tasks.forEach(function(t){if(!t)retu
 function gapUsual(a,act){var runs=gapRuns(a,act);return runs.length>1?runs[1]:0;}
 // Round 9 (quick C2): a day he answered as off after the fact (offAfter) is still a gap in his pattern, so
 // answering the question never shrinks his normal gap and never lowers a streak. Days off he planned skip.
+// Round 13 (change C1, breaks C1): a day that lapsed to a day off unanswered (offAuto) is a gap too. Left
+// out, his later usual skips stopped being usual once the first asked days lapsed, and read as missed.
 function gapRuns(a,act){
   var p=a.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),runs=[],run=0,seen=false;act=act||gapActive();
-  for(var i=0,j=0;i<42&&j<400;j++){d.setDate(d.getDate()-1);var k=dateKey(d),day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(!lg)lg={};if(lg.off&&!lg.offAfter)continue;i++;
+  for(var i=0,j=0;i<42&&j<400;j++){d.setDate(d.getDate()-1);var k=dateKey(d),day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(!lg)lg={};if(lg.off&&!lg.offAfter&&!lg.offAuto)continue;i++;
     if(hasLogData(lg)||act[k]){if(seen&&run)runs.push(run);run=0;seen=true;}else if(seen)run++;}
   runs.sort(function(x,y){return y-x;});return runs;
 }
