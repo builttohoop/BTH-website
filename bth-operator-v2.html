@@ -1991,7 +1991,7 @@ function setOffRange(from,to){
   labels.filter(function(l){return l<=max;}).forEach(function(label){var day=findOperatorDay(label);if(!day){day=ensureOperatorDay(label);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;});
   persistOperator();renderToday();toast(labels.length+' off day'+(labels.length===1?'':'s')+' saved');return labels.length;
 }
-var SCHED_DAYS=['S','M','T','W','T','F','S'],SCHED_DAY_NAMES=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],schedEditing=false;
+var SCHED_DAYS=['S','M','T','W','T','F','S'],SCHED_DAY_NAMES=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],schedEditing=false,schedFrozenOrder=null;
 function schedOnDay(item,dow){return !Array.isArray(item.days)||!item.days.length||item.days.indexOf(dow)!==-1;}
 // "Is today a gym day?" follows the days he picked on the pills, even for a time before the day ends: Gym at
 // 05:45 on Tue/Thu/Sat asks for Training on Tue/Thu/Sat (round 7, quick C1). Reminders and the calendar
@@ -2024,8 +2024,8 @@ function renderScheduleHtml(){
     html+=snap?'<div class="input-sub" id="sched-past" style="margin-top:10px;">The routine this day had. Change your routine on today.</div>':schedEarlyHint(sched)+'<button class="btn-secondary" style="margin-top:12px;" onclick="schedSetEditing(true)">EDIT ROUTINE</button>';
     return html+'</div></div></div>';
   }
-  html+='<div class="input-sub" style="margin-bottom:6px;line-height:1.5;">Rename, re-time or remove. Tap a day to turn it off; all seven lit = every day. THIS WEEK ONLY ends an item after Sunday. The list runs in time order from when your operator day starts.</div>'+schedEarlyHint(sched);
-  sched.slice().sort(function(a,b){return nightMinutes(a.time)-nightMinutes(b.time);}).forEach(function(item){var idx=sched.indexOf(item);
+  html+='<div class="input-sub" style="margin-bottom:6px;line-height:1.5;">Rename, re-time or remove. Tap a day to turn it off; all seven lit = every day. THIS WEEK ONLY ends an item after Sunday. Rows hold their place while you edit. DONE puts them in time order.</div>'+schedEarlyHint(sched);
+  schedEditorOrder(sched).forEach(function(idx){var item=sched[idx];
     html+='<div class="sched-edit" style="padding:10px 0;border-bottom:1px solid var(--gray);">'
       +'<div style="display:flex;align-items:center;gap:8px;"><input class="sched-name" data-sched-index="'+idx+'" aria-label="Item name" maxlength="40" value="'+esc(item.label)+'" onchange="schedRename('+idx+',this.value)" style="flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--mid);border:1px solid var(--gray);border-radius:2px;padding:8px;">'
       +'<button class="sched-btn" aria-label="Remove '+esc(item.label)+'" onclick="schedRemove('+idx+')">✕</button></div>'
@@ -2040,8 +2040,11 @@ function renderScheduleHtml(){
     +'<button class="sched-reset" onclick="schedReset()">Reset to the starting schedule</button>';
   return html+'</div></div></div>';
 }
+// Stored indices identify rows even across fresh reads, renames and duplicate legacy labels.
+// This order is view state only; add/remove maintain it until DONE releases it.
+function schedEditorOrder(sched){if(schedFrozenOrder&&schedFrozenOrder.length!==sched.length)schedFrozenOrder=null;if(!schedFrozenOrder)schedFrozenOrder=sched.map(function(item,idx){return idx;}).sort(function(a,b){return nightMinutes(sched[a].time)-nightMinutes(sched[b].time);});return schedFrozenOrder;}
 var schedHold=false,schedReorder=false;function schedRedraw(){if(schedHold){schedReorder=true;return;}schedReorder=false;schedRerender();}function schedRerender(){var card=document.getElementById('sched-card');if(!card){renderToday();return;}var tmp=document.createElement('div');tmp.innerHTML=renderScheduleHtml();card.innerHTML=tmp.firstChild.innerHTML;}
-function schedSetEditing(on){if(!on)schedTimeFlush();var kept=getSchedule().filter(function(i){return schedNoDay[schedKeyOf(i)];}).map(function(i){return i.label||'An item';});schedNoDay={};schedEditing=!!on;if(!on)save('bth_schedule_mine',true);schedRerender();if(!on){var st=icsStale(),kt=kept.length?' · '+kept.join(', ')+' kept '+(kept.length>1?'their':'its')+' days: no new day was picked':'';toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
+function schedSetEditing(on){if(!on)schedTimeFlush();var kept=getSchedule().filter(function(i){return schedNoDay[schedKeyOf(i)];}).map(function(i){return i.label||'An item';});schedNoDay={};if(on&&!schedEditing){schedFrozenOrder=null;schedEditorOrder(getSchedule());}if(!on)schedFrozenOrder=null;schedEditing=!!on;if(!on)save('bth_schedule_mine',true);schedRerender();if(!on){var st=icsStale(),kt=kept.length?' · '+kept.join(', ')+' kept '+(kept.length>1?'their':'its')+' days: no new day was picked':'';toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
 function schedRename(idx,val){var sched=getSchedule(),v=String(val).trim().slice(0,40);if(!v){toast('Name can\'t be empty');schedRerender();return;}sched[idx].label=v;save('bth_schedule',sched);}
 // The Sunday a THIS WEEK ONLY item ends on. On a Sunday, or when the item has no day left this week,
 // that is next week's Sunday: an item never ends before it has run once (round 2, quick C2).
@@ -2056,14 +2059,14 @@ function schedPrune(){
   var sched=load('bth_schedule');if(!Array.isArray(sched))return 0;var d=tyNow();d.setDate(d.getDate()-7);var line=dateKey(d);
   var keep=sched.filter(function(i){return !i.until||i.until>=line;}),n=sched.length-keep.length;if(n)save('bth_schedule',keep);return n;
 }
-function schedRemove(idx){var sched=getSchedule();if(!confirm('Remove "'+sched[idx].label+'" from your schedule?'))return;sched.splice(idx,1);save('bth_schedule',sched);renderToday();toast('Removed');}
+function schedRemove(idx){var sched=getSchedule();if(!confirm('Remove "'+sched[idx].label+'" from your schedule?'))return;sched.splice(idx,1);if(schedFrozenOrder)schedFrozenOrder=schedFrozenOrder.filter(function(i){return i!==idx;}).map(function(i){return i>idx?i-1:i;});save('bth_schedule',sched);renderToday();toast('Removed');}
 // `day` is a clock weekday (what the chip says).
 // Round 7 (quick C1): switching Mon/Wed/Fri to Tue/Thu/Sat one tap at a time used to refuse the last old day,
 // so Friday stayed on quietly. Now the pills can go empty while he picks; DONE keeps the old days if he picks none.
 var schedNoDay={};function schedKeyOf(i){return i?String(i.id||i.label||''):'';}
 function schedToggleDay(idx,day){var sched=getSchedule(),it=sched[idx];if(!it)return false;var k=schedKeyOf(it),none=!!schedNoDay[k],d=none?[]:schedClockDays(it);if(!none&&!d.length)d=[0,1,2,3,4,5,6];var at=d.indexOf(day);if(at===-1)d.push(day);else d.splice(at,1);if(!d.length){schedNoDay[k]=true;toast('Pick a day for '+(it.label||'this item')+'. With none picked, DONE keeps the days it had.',3600);schedRerender();return true;}delete schedNoDay[k];schedSetClockDays(it,d);save('bth_schedule',sched);schedRerender();return true;}
-function schedAdd(){var sched=getSchedule();sched.push({id:'c'+Date.now().toString(36),label:'New item',time:'09:00'});save('bth_schedule',sched);schedRerender();var input=document.querySelector('#sched-card .sched-name[data-sched-index="'+(sched.length-1)+'"]');if(input){input.focus();input.select();}}
-function schedReset(){if(!confirm('Reset your schedule to the starting 8 items? Your edits will be lost.'))return;save('bth_schedule',DEFAULT_SCHEDULE.map(function(s){return Object.assign({},s);}));save('bth_schedule_mine',false);schedRerender();toast('Schedule reset');}
+function schedAdd(){var sched=getSchedule();if(schedEditing)schedEditorOrder(sched).push(sched.length);sched.push({id:'c'+Date.now().toString(36),label:'New item',time:'09:00'});save('bth_schedule',sched);schedRerender();var input=document.querySelector('#sched-card .sched-name[data-sched-index="'+(sched.length-1)+'"]');if(input){input.focus();input.select();}}
+function schedReset(){if(!confirm('Reset your schedule to the starting 8 items? Your edits will be lost.'))return;save('bth_schedule',DEFAULT_SCHEDULE.map(function(s){return Object.assign({},s);}));save('bth_schedule_mine',false);schedFrozenOrder=null;schedRerender();toast('Schedule reset');}
 function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(habitsV2(getLog(activeLogKey))?streakNeedText(getLog(activeLogKey),activeLogKey):sb.cur.bth===0?' · BTH needs all 6 boxes':'')+todayHoldText(sb);}
 function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH counts a day with BTH work done or a BTH task finished';}
 // Change C6: no hold clause when no streak depends on the unanswered days (it read "held" at 0).
