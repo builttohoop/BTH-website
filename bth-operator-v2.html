@@ -1298,12 +1298,14 @@ function parseQuickAdd(text,now){
   scan(/(^|\s)(on\s+|by\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)\b/ig,edge,function(m){var d=ymd(today.getFullYear(),today.getMonth(),+m[3]);if(!d||d<today)d=ymd(today.getFullYear(),today.getMonth()+1,+m[3]);if(d)day(d);});
   // A weekday is the due day when it leads the line, follows on / by / next / this, ends the line, or
   // comes before a part of the day. Inside a sentence it is part of the title ("hooks for Friday carousel").
+  // A closing amount does not hide the day: "pay the editor invoice Fri $300" is due Friday (round 13, quick C1).
+  var AMT='(?:\\s+\\$\\s?\\d[\\d,]*(?:\\.\\d+)?k?)?';
   take(new RegExp('^\\s*(?:on\\s+|by\\s+|for\\s+)?(next\\s+|this\\s+)?'+WD+"\\b(?!')\\.?\\s*[:,\\-–]?(?=\\s)",'i'),function(m){wk(/next/i.test(m[1]||''),m[2]);})||
   take(new RegExp("(\\s)(?:(?:on|by)\\s+(next\\s+|this\\s+)?|(next\\s+|this\\s+))"+WD+"\\b(?!')\\.?[:,]?(?=\\s)",'i'),function(m){wk(/next/i.test((m[2]||'')+(m[3]||'')),m[4]);})||
-  take(new RegExp("(\\s)(?:for\\s+)?"+FULLD+"\\b(?!')(?=\\s*\uE0FF|\\s*[.!]?\\s*$)",'i'),function(m){wk(false,m[2]);})||
+  take(new RegExp("(\\s)(?:for\\s+)?"+FULLD+"\\b(?!')(?=\\s*\uE0FF|"+AMT+"\\s*[.!]?\\s*$)",'i'),function(m){wk(false,m[2]);})||
   take(new RegExp("(\\s)(?:for\\s+)?"+WD+"\\b(?=\\s*\uE0FF)",'i'),function(m){wk(false,m[2]);})||
-  take(/(\s)(?:for\s+)?(mon|tues?|wed|thurs?|thu|fri)\b\.?(?=\s*[.!]?\s*$)/i,function(m){wk(false,m[2]);})||
-  scan(/(\s)(Sat|Sun)\b\.?(?=\s*[.!]?\s*$)/g,function(m,before){return !/\b(?:the|a|my)\s*$/i.test(before);},function(m){wk(false,m[2]);});
+  take(new RegExp('(\\s)(?:for\\s+)?(mon|tues?|wed|thurs?|thu|fri)\\b\\.?(?='+AMT+'\\s*[.!]?\\s*$)','i'),function(m){wk(false,m[2]);})||
+  scan(new RegExp('(\\s)(Sat|Sun)\\b\\.?(?='+AMT+'\\s*[.!]?\\s*$)','g'),function(m,before){return !/\b(?:the|a|my)\s*$/i.test(before);},function(m){wk(false,m[2]);});
   // Parts of the day that stand without a day word.
   take(/(^|\s)(?:this|in the)\s+(morning|afternoon|evening|night)\b(?![-'])/i,function(m){part(m[2]);})||take(/^\s*(morning|afternoon|evening|night)\s*[:,\-–](?=\s)/i,function(m){part(m[1]);});
   }
