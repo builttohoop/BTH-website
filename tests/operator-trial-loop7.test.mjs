@@ -622,7 +622,7 @@ test('V35 the weekly grade counts a missed day as 0 and says so; a day not answe
   w=text(c.renderWeekReview());
   assert.match(w,new RegExp(Math.round(sum/7)+'/100 AVG · 4 days logged · 3 missed'),'missed days pull the grade down');
   assert.doesNotMatch(w,/not answered yet/);
-  assert.match(w,/Missed days score 0\. Avg points per logged day:/,'the points line says it is per logged day, so it does not read against the grade');
+  assert.match(w,/Missed or unanswered days score 0\. Avg points per logged day:/,'the points line says it is per logged day, so it does not read against the grade');
   // Days off are not graded at all.
   const d=afterGap('2026-11-16');d.gapOff();assert.equal(d.reviewShift(-1),true);
   const w2=text(d.renderWeekReview());assert.match(w2,new RegExp(Math.round(sum/4)+'/100 AVG · 4 days logged'));assert.doesNotMatch(w2,/missed|not answered/);
