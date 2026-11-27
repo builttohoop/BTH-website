@@ -485,11 +485,11 @@ function isGymItem(i){return !!i&&(i.id==='gym'||/gym|lift/i.test(i.label||''));
 // Round 5 (heavy C2): a post day is a day the routine has a post item on. No post item at all = every day, as before.
 function isPostItem(i){return !!i&&(i.id==='post'||/\bpost|content/i.test(i.label||''));}
 function schedFor(k){try{var a=OPERATOR_STATE&&OPERATOR_STATE.activeDayId?dateKey(operatorDate(OPERATOR_STATE.activeDayId)):'';if(!a||!k||k>=a)return getSchedule();var h=load('bth_sched_hist')||[];for(var i=0;i<h.length;i++)if(h[i]&&h[i].until>=k&&Array.isArray(h[i].sched))return h[i].sched;}catch(e){}return getSchedule();}
-function isPostDay(d){var k=dateKey(d),items=schedFor(k).filter(isPostItem);if(!items.length)return true;return items.some(function(i){return schedLive(i,k)&&schedOnClockDay(i,d.getDay());});}
+function isPostDay(d){var k=dateKey(d),items=schedFor(k).filter(isPostItem);if(!items.length)return true;var all=schedFor(k);return items.some(function(i){return schedLive(i,k)&&schedOnHabitDay(i,d.getDay(),all);});}
 function logIsPostDay(d,when){if(d&&typeof d.postDay==='boolean')return d.postDay;if(when===undefined||when===null)return true;return isPostDay(operatorDate(when));}
 // While the routine is still the untouched sample, the real Calendar answers "gym day?" for any date it
 // has events for (year trial: the sample's Mon/Wed/Fri gym fought his calendar). Else the routine does.
-function isGymDay(d){var k=dateKey(d);if(scheduleIsSample()){var m=calGymMap();if(Object.prototype.hasOwnProperty.call(m,k))return m[k];}return getSchedule().some(function(i){return isGymItem(i)&&schedLive(i,k)&&schedOnClockDay(i,d.getDay());});}
+function isGymDay(d){var k=dateKey(d);if(scheduleIsSample()){var m=calGymMap();if(Object.prototype.hasOwnProperty.call(m,k))return m[k];}return getSchedule().some(function(i){return isGymItem(i)&&schedLive(i,k)&&schedOnHabitDay(i,d.getDay());});}
 function schedSig(list){return JSON.stringify((list||[]).map(function(i){return[i.label,i.time,(Array.isArray(i.days)?i.days.slice().sort():[]).join(),i.until||''];}));}
 function scheduleIsSample(){if(load('bth_schedule_mine'))return false;var x=schedSig(getSchedule());return x===schedSig(starterSchedule())||x===schedSig(DEFAULT_SCHEDULE);}
 var gymCalMemo={sig:null,map:{}};
@@ -644,7 +644,7 @@ function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[
 // cockpit is on, a day with none of the six boxes ticked.
 function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&&!BTH_ITEMS.some(function(it){return log[it.key];});}
 // Gym counts only on scheduled gym days. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
-function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnClockDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
+function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnHabitDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 function readStreak(){return calcStreak(function(l){return!!l.reading;});}
 // Saves a best the moment a streak beats it, from Today and on every day close. Never lowers one.
 function streaksNow(){return{bth:bthStreak(),gym:gymStreak(),read:readStreak()};}
@@ -1999,6 +1999,17 @@ function schedOnDay(item,dow){return !Array.isArray(item.days)||!item.days.lengt
 // 05:45 on Tue/Thu/Sat asks for Training on Tue/Thu/Sat (round 7, quick C1). Reminders and the calendar
 // export still use the stored operator days, so they fire at the right clock time.
 function schedOnClockDay(item,dow){return !Array.isArray(item.days)||!item.days.length||schedClockDays(item).indexOf(dow)!==-1;}
+// Round 13 (nights C1): a habit is asked on the operator day he does it in. Post content at 02:00 on Tue/Thu/Sat
+// with the day ending at 08:00 is done on Mon/Wed/Fri nights, so those nights ask for Content (they used to say
+// "no post today" above a routine card listing the post). An item before the day end counts for the new day
+// only when he is already up for it: it comes after a wake-up that is itself before the day end, or, with no
+// wake-up in the routine, it sits in the last hour before the day end (Gym at 05:45, day ends 06:00).
+function schedOnHabitDay(item,dow,sched){
+  if(!schedShift(item))return schedOnDay(item,dow);
+  var t=timeMinutes(item.time),wakes=(sched||getSchedule()).filter(function(w){return schedIsWake(w)&&/^\d\d:\d\d$/.test(w.time||'');});
+  var up=wakes.length?wakes.some(function(w){return schedShift(w)&&timeMinutes(w.time)<=t;}):cutoffMinutes()-t<=60;
+  return up?schedOnClockDay(item,dow):schedOnDay(item,dow);
+}
 // Days are stored as operator days. An item timed before the day's end ("My day ends at") runs on the
 // next clock day, so the editor shows and takes CLOCK days and maps them here (round 3, quick C1: Gym at
 // 05:30 on Tue/Thu/Sat reminded and exported on Wed/Fri/Sun). `cut` = a cutoff in minutes other than the saved one.
@@ -2491,8 +2502,8 @@ function sendCheckIn(){
 function downloadFile(name,content,type){var blob=new Blob([content],{type:type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);}
 function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function exportCSV(){
-  var cols=['operator_day_id','label_date','created_at','submitted_at','sleep','energy','water','protein','carbs','fat','calories','gym','reading','working','posted','filmed','edited','engaged','planned','recovery','off'];
-  var rows=[cols.join(',')];OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id];if(!d)return;var l=d.log||{};rows.push([id,canonicalDate(d.labelDate),d.createdAt,d.submittedAt||'',l.sleep,l.energy,l.water,l.protein,l.carbs,l.fat,l.cals,l.gym,l.reading,l.working,l.posted,l.filmed,l.edited,l.engaged,l.planned,l.recovery,!!l.off].map(csvCell).join(','));});
+  var cols=['operator_day_id','label_date','created_at','submitted_at','sleep','energy','water','protein','carbs','fat','calories','gym','reading','working','posted','filmed','edited','engaged','planned','recovery','off','bth_hours','bth_work_done'];
+  var rows=[cols.join(',')],bthDone=hubDoneDayMap();OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id];if(!d)return;var l=d.log||{};rows.push([id,canonicalDate(d.labelDate),d.createdAt,d.submittedAt||'',l.sleep,l.energy,l.water,l.protein,l.carbs,l.fat,l.cals,l.gym,l.reading,l.working,l.posted,l.filmed,l.edited,l.engaged,l.planned,l.recovery,!!l.off,l.bthHrs,bthWorkDay(l,dateKey(operatorDate(id)),bthDone)?1:0].map(csvCell).join(','));});
   var weekKeysTW=Object.keys(TW.weeks).sort(function(a,b){return twKeyTime(a)-twKeyTime(b);});
   rows.push('');rows.push(['ty_week_of','day','type','item','time','done','target','unit'].join(','));
   weekKeysTW.forEach(function(k){var w=TW.weeks[k];w.checks=w.checks||{};for(var i=0;i<7;i++){twGoalsFor(i,w).forEach(function(g){rows.push([canonicalDate(k),TW_DAYS[i],'goal',g.label,g.time||'',twChecked(w,i,g.id)?1:0,'',''].map(csvCell).join(','));});}var off=Math.round((twKeyTime(k)-twKeyTime(twWeekKey(0)))/(7*864e5));w.hours=w.hours||{};twConfig(w).minimums.forEach(function(m){rows.push([canonicalDate(k),'','minimum',m.label,'',twMinValue(w,m),twMinTarget(m,off),m.unit==='hrs'?'hrs':'times'].map(csvCell).join(','));});});
