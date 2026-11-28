@@ -164,6 +164,8 @@
     .toast-el{position:fixed;bottom:calc(var(--nav-h) + var(--sb) + 16px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--band);color:var(--on-band);padding:10px 20px;border:2px solid var(--gold);border-radius:2px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:999;white-space:nowrap;}
     .toast-el.show{opacity:1;transform:translateX(-50%) translateY(0);}
     .yesterday-banner{background:var(--gold-bg);border:1px solid var(--gold);border-radius:2px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
+    #tab-today.ck-ro [disabled]{pointer-events:none;}
+    .ck-view-pin,body.operator-amber .tab > .ck-view-pin{position:sticky;top:0;z-index:20;background:linear-gradient(var(--gold-bg),var(--gold-bg)) var(--white);}
     .yesterday-text{font-size:12px;color:var(--gold-text);font-weight:700;}
     .yesterday-back{font-size:11px;color:var(--muted);cursor:pointer;}
     #today-micro{font-family:'DM Sans',sans-serif;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4;font-weight:500;}
@@ -457,7 +459,7 @@ function opDayKeyAt(ms,hist){var h=hist||load('bth_sched_hist')||[];for(var i=0;
 function tyNow(){return opDate(new Date());}
 function nightMinutes(t,cut){return /^\d\d:\d\d$/.test(t||'')?(timeMinutes(t)-(cut===undefined?cutoffMinutes():cut)+1440)%1440:1440;}
 function setOpCutoff(t){
-  if(!editableDay())return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return;
+  if(!editableOrSay())return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return;
   var typed=t,bedNote=function(){if(typed!==t)toast(typed+' is a bedtime, so your next day starts at midnight (00:00).',4200);};if(cutoffIsBed(t))t='00:00';
   if(t===cutoffTime()){if(typed!==t){renderToday();bedNote();}return;}
   // Confirm before a new cutoff closes the open day (ISS-0422).
@@ -511,6 +513,10 @@ function calGymMap(){var c=calCache(),sig=c.pulledAt+':'+c.events.length;if(gymC
 function schedLive(item,key){return !item.until||!key||key<=item.until;}
 // The open day, or the day a night submit just closed while "log to" is on (ISS-0431).
 function editableDay(){return activeLogKey===OPERATOR_STATE.activeDayId||isLateLog();}
+// Round 19 (change C1): VIEW YESTERDAY is read only, but its tiles and fields took taps and typing and dropped them
+// with nothing said. A BTH streak of 28 was lost that way on Christmas Eve. A tap there now says so and brings
+// EDIT THIS DAY into view.
+function editableOrSay(){if(editableDay())return true;var ok=catchUpOk(activeLogKey);toast(ok?'Read only. Tap EDIT THIS DAY to change '+dayLabelFar(dayLabelOf(activeLogKey)):'Read only. Only the last 7 days can be changed',3600);var b=ok&&document.getElementById('catch-up-here');if(b&&b.scrollIntoView)try{b.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}return false;}
 // After a night submit, the closed day is still the clock's operator day until the cutoff. It stays
 // loggable through LOG TO until then (ISS-0431, ISS-0558). Returns that day's id, or null.
 var lateLog=false;
@@ -738,7 +744,7 @@ function renderToday(){
   if(operatorAmber)html=amberHead('OWN YOUR DAY.',formatDate(dateD))+endsLine+'<div id="today-micro"></div>'+(notActive?amberTodayHero()+amberMetrics(log,goals):'');
   if(late){var nx=catchUp?catchUpNext(dayLabelOf(activeLogKey)):'';html+='<div class="yesterday-banner" id="late-banner" style="flex-wrap:wrap;gap:8px;"><div class="yesterday-text"><b>Logging to '+esc(formatDate(dateD))+'</b>, not today. What you enter here saves to that day.</div><div style="display:flex;flex-wrap:wrap;gap:8px;">'+(nx?'<button class="btn-secondary" id="late-next" style="width:auto;margin:0;" onclick="catchUpDay(\''+nx+'\')">NEXT · '+esc(formatDayLabel(nx)).toUpperCase()+' '+esc(nx.slice(5).replace('-','/'))+'</button>':'')+'<button class="btn-secondary" id="late-back" style="width:auto;margin:0;" onclick="returnToToday()">BACK TO TODAY</button></div></div>';}
   if(late)html+=lateStreakNote();
-  if(isYest){html+='<div class="yesterday-banner"><div class="yesterday-text">Viewing another operator day</div><div class="yesterday-back" role="button" tabindex="0" onclick="returnToToday()">← Active Day</div></div>';if(catchUpOk(activeLogKey))html+='<button class="btn-secondary" id="catch-up-here" data-keep style="margin:0 0 10px;" onclick="catchUpDay(\''+dayLabelOf(activeLogKey)+'\')">'+(hasLogData(log)?'EDIT THIS DAY':'LOG THIS DAY')+'</button>';}
+  if(isYest){html+='<div class="yesterday-banner ck-view-pin"><div class="yesterday-text">Viewing another operator day · read only</div><div class="yesterday-back" role="button" tabindex="0" onclick="returnToToday()">← Active Day</div></div>';if(catchUpOk(activeLogKey))html+='<button class="btn-secondary" id="catch-up-here" data-keep style="margin:0 0 10px;" onclick="catchUpDay(\''+dayLabelOf(activeLogKey)+'\')">'+(hasLogData(log)?'EDIT THIS DAY':'LOG THIS DAY')+'</button>';}
   // The open day leads with the BTH cockpit; health, the log and Ty Week sit below it (BTH first, rest behind).
   if(!notActive)html+=(log.off?dayOffHtml():'')+renderCockpitHtml(log)+'<div class="section-label ck-section" id="health-log">HEALTH + LOG</div>'+(operatorAmber?amberTodayHero()+amberMetrics(log,goals):'');
   html+=twTodayCardHtml();
@@ -776,7 +782,7 @@ function renderToday(){
   // A sync can re-render while Ty is typing: keep the focused field and its caret.
   var ae=document.activeElement,aeId=ae&&ae.id,selA=null,selB=null;
   try{if(aeId&&typeof ae.selectionStart==='number'){selA=ae.selectionStart;selB=ae.selectionEnd;}}catch(e){}
-  document.getElementById('tab-today').innerHTML=html;
+  var tabT=document.getElementById('tab-today');tabT.innerHTML=html;if(tabT.classList)tabT.classList[isYest?'add':'remove']('ck-ro');
   if(aeId){var back=document.getElementById(aeId);if(back&&back!==ae&&back.focus)try{back.focus({preventScroll:true});if(selA!==null&&back.setSelectionRange)back.setSelectionRange(selA,selB);}catch(e){}}
   renderMicroSummary();rankFocusBind();rankFocusRestore();
 }
@@ -875,11 +881,14 @@ function gapAsk(keys){if(!keys||!keys.length)return;var at=dateKey(operatorDate(
 function gapHeld(){var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),o=gapNoteOpen(open);gapSweep(o,open);var a=load('bth_gap_asked');if(!a||!Object.keys(a).length)return [];var fl=gapFloor(),act=gapTaskActive();return Object.keys(a).filter(function(k){if(gapAskSpent(a[k],open)||k>=open||fl&&k<=fl||act[k])return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}).sort();}
 function gapUnanswered(k,fl,act,open){if(k>=open||fl&&k<=fl||act[k])return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}
 // An ask that ran out (7 opens) is moved to bth_gap_lapsed so Today can say it now counts as missed.
-function gapSweep(o,open){var a=load('bth_gap_asked');if(!a)return;var gone=[],ch=false,fl,act,q;Object.keys(a).forEach(function(k){if(!gapAskSpent(a[k],open))return;if(!act){fl=gapFloor();act=gapTaskActive();q=gapQuietFn();}if(gapUnanswered(k,fl,act,open)&&!q(k))gone.push(k);delete a[k];ch=true;});if(!ch)return;save('bth_gap_asked',a);if(gone.length){gone.forEach(function(k){var day=findOperatorDay(k);if(!day){day=ensureOperatorDay(k);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;day.log.offAuto=true;});persistOperator();var L=load('bth_gap_lapsed')||[];gone.forEach(function(k){if(L.indexOf(k)<0)L.push(k);});L.sort();save('bth_gap_lapsed',L.slice(-60));save('bth_gap_lapsed_seen',[]);}}
+// Round 19 (nights C2, quick C4, heavy C3): the notice kept adding each new batch to the days already shown and
+// restarted its count, so it sat on Today for months with a growing range. Days that lapse while it shows join it
+// without restarting the count, it shows on 3 opened days, and only a lapse after it has gone starts a new one.
+function gapSweep(o,open){var a=load('bth_gap_asked');if(!a)return;var gone=[],ch=false,fl,act,q;Object.keys(a).forEach(function(k){if(!gapAskSpent(a[k],open))return;if(!act){fl=gapFloor();act=gapTaskActive();q=gapQuietFn();}if(gapUnanswered(k,fl,act,open)&&!q(k))gone.push(k);delete a[k];ch=true;});if(!ch)return;save('bth_gap_asked',a);if(gone.length){gone.forEach(function(k){var day=findOperatorDay(k);if(!day){day=ensureOperatorDay(k);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;day.log.offAuto=true;});persistOperator();var sn=load('bth_gap_lapsed_seen')||[],od=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),spent=sn.length>=3&&sn.indexOf(od)<0,L=spent?[]:load('bth_gap_lapsed')||[],fresh=spent||!L.length;gone.forEach(function(k){if(L.indexOf(k)<0)L.push(k);});L.sort();save('bth_gap_lapsed',L.slice(-60));if(fresh)save('bth_gap_lapsed_seen',[]);}}
 function gapLapsed(){var L=load('bth_gap_lapsed')||[];return L.filter(function(k){var lg=getLog(k);return !!(lg&&lg.off&&lg.offAuto);});}
 function lapseShown(){var L=gapLapsed();if(!L.length)return [];if(welcomeBackHtml())return [];
   var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),s=load('bth_gap_lapsed_seen')||[];if(s.indexOf(open)<0){s.push(open);save('bth_gap_lapsed_seen',s);}
-  if(s.length>7){save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);return [];}return L;}
+  if(s.length>3){save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);return [];}return L;}
 function lapseHtml(){var L=lapseShown(),n=L.length;if(!n)return '';return '<div class="card" id="gap-lapsed" style="border-left-color:var(--gold);"><div class="card-title">COUNTED AS DAYS OFF</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+esc(n>7?n+' days between '+reviewDate(L.slice().sort()[0])+' and '+reviewDate(L.slice().sort()[n-1]):gapWhenText(L))+(n===1?' was':' were')+' never answered, so '+(n===1?'it now counts as a day off':'they now count as days off')+'. Your streaks keep going. '+(n===1?'That day scores':'Those days score')+' 0 in the week grade. '+(n===1?'Day off? Mark it off below.':'Days off? Mark them off below.')+' If you missed '+(n===1?'it':'them')+', say so.</div><button class="btn-primary" onclick="lapseOk()">OK</button><button class="tw-link" onclick="lapseMissed()">'+(n===1?'IT WAS MISSED':'THEY WERE MISSED')+'</button></div>';}
 // They are already off; this only clears the notice.
 function lapseOff(){var n=gapLapsed().length;lapseOk();return n;}
@@ -1070,7 +1079,12 @@ function renderHubHtml(){
 function hubEdit(id,fn){var s=hubLoad();for(var i=0;i<s.tasks.length;i++)if(s.tasks[i].id===id){fn(s,i);save(HUB_KEY,s);renderToday();return true;}return false;}
 function hubToggle(id){hubOpenId=hubOpenId===id?null:id;renderToday();}
 function hubStep(id,i){hubEdit(id,function(s,k){var st=s.tasks[k].steps[i];if(st)st.done=!st.done;});hubSendState(id);}
-function hubDone(id){hubOpenId=null;var pt=ckPersonal(hubFind(id));hubEdit(id,function(s,k){s.tasks[k].status='done';s.tasks[k].doneAt=new Date().toISOString();});hubSendState(id);try{bthAutoSync(todayKey());}catch(e){}toast(pt?'Done':'BTH task done');}
+// Round 19 (nights C1): the same title typed for two days makes two tasks (V60 keeps a future day as its own task).
+// Paying one left the other owed for a year with nothing said. Finishing one now names the open twin and opens it.
+function hubTwin(t){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};return t?(hubLoad().tasks||[]).filter(function(x){return x&&x.id!==t.id&&x.status!=='done'&&nt(x.title)===nt(t.title);}).sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''));})[0]||null:null;}
+// The 375px render showed the twin was not open on the running list (rows open through cockpitOpenTask), so it is
+// opened there, and the toast says "open below" only when the row is on screen to be opened.
+function hubDone(id){var t0=hubFind(id),pt=ckPersonal(t0),tw=hubTwin(t0),shown=false;hubOpenId=tw?tw.id:null;hubEdit(id,function(s,k){s.tasks[k].status='done';s.tasks[k].doneAt=new Date().toISOString();});if(tw&&!ckPersonal(tw)){try{shown=rankView().shown.some(function(x){return x.id===tw.id;});}catch(e){}if(shown){cockpitOpenTask='l:'+tw.id;renderToday();}}hubSendState(id);try{bthAutoSync(todayKey());}catch(e){}toast((pt?'Done':'BTH task done')+(tw?' · the same task is still open'+(tw.date?' for '+dayLabelFar(tw.date):'')+(shown?'. It is open below: MARK DONE if it was this one':''):''),tw?4200:undefined);}
 function hubRemove(id){if(!confirm('Remove this BTH task?'))return;var led=load(DONE_LEDGER_KEY);if(led&&led[id]){delete led[id];save(DONE_LEDGER_KEY,led);}hubEdit(id,function(s,k){s.tasks.splice(k,1);});hubSendState(id,'removed');}
 // "clear" tidies the count under the list. It asks first and it never wipes history: a finished task stays
 // in the store, so DONE THIS DAY keeps its record, and leaves by itself 90 days after it was finished
@@ -1619,9 +1633,12 @@ function quickAddHtml(){
 // "posts"). Plurals and the content words (reels, carousels, captions, content, videos, launch, members) escape too.
 // Personal items (family, kids, food prep, appointments) are not BTH work: a quick add keeps them on their
 // day and never drops them into a BTH block. PLACE in the task detail still puts one in a block if he asks.
-var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(running|new) shoes|clothes)\b|^(?!.*\b(?:promos?|camps?|sales?|emails?|posts?|posting|clips?|film(?:ing)?|record(?:ing)?|reels?|carousels?|captions?|content|videos?|newsletter|launch|members?|coaching|leads?)\b).*\b(?:oil change|car wash|wash the car|dry clean(?:ing|er)?|tak(?:e|ing)(?: out)? the trash|trash (?:day|bags?|cans?|pickup)|garbage(?! time)|recycling|barber|flights?|hotel|vacation|vacuum|dishes|mow|lawn|yard work|plumber|mechanic|(?:the|a) vet|vet (?:appointment|visit|bill)|pharmacy|prescription|DMV|car (?:registration|insurance|inspection)|tires|(?:clean|sweep|organize)(?: out)? the (?:house|kitchen|bathroom|room|apartment|car|garage)|mom|mother|dad|father|grandma|grandpa|flowers|dinner (?:prep|reservation)|(?:prep|prepare|cook|reserve|book)(?: the| a)? (?:(?:valentine|birthday|anniversary|thanksgiving|christmas) )?dinner|(?:valentine|birthday|anniversary|thanksgiving|christmas|holiday)(?: eve)? (?:gifts?|presents?)|(?:celebrate|celebrating)(?: my| our| the)? (?:valentine|birthday|anniversary|thanksgiving|christmas))\b/i;
+var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(running|new) shoes|clothes)\b|^(?!.*\b(?:promos?|camps?|sales?|emails?|posts?|posting|clips?|film(?:ing)?|record(?:ing)?|reels?|carousels?|captions?|content|videos?|newsletter|launch|members?|coaching|leads?)\b).*\b(?:oil change|car wash|wash the car|dry clean(?:ing|er)?|tak(?:e|ing)(?: out)? the trash|trash (?:day|bags?|cans?|pickup)|garbage(?! time)|recycling|barber|flights?|hotel|vacation|vacuum|dishes|mow|lawn|yard work|plumber|mechanic|(?:the|a) vet|vet (?:appointment|visit|bill)|pharmacy|prescription|DMV|car (?:registration|insurance|inspection)|tires|(?:clean|sweep|organize)(?: out)? the (?:house|kitchen|bathroom|room|apartment|car|garage)|mom|mother|dad|father|grandma|grandpa|flowers|school (?:play|concert|recital|conference|event|fair|trip)|parent[- ]teacher|recital|daycare|batch cook(?:ing)?|cook(?:ing)? for the week|dinner (?:prep|reservation)|(?:prep|prepare|cook|reserve|book)(?: the| a)? (?:(?:valentine|birthday|anniversary|thanksgiving|christmas) )?dinner|(?:valentine|birthday|anniversary|thanksgiving|christmas|holiday)(?: eve)? (?:gifts?|presents?)|(?:celebrate|celebrating)(?: my| our| the)? (?:valentine|birthday|anniversary|thanksgiving|christmas))\b/i;
 var CK_PERSONAL_START=/^\s*(gym|workout|work out|lift(ing)?|leg day|upper body|lower body|cardio|wrap(ping)? ((?:the|a|an) )?(kids'? )?(presents?|gifts?))\b/i;
-function ckPersonal(t){var over=keep('personalOver',function(){return load('bth_personal_over');});if(t&&over&&Object.prototype.hasOwnProperty.call(over,t.id)&&typeof over[t.id]==='boolean')return over[t.id];var s=t&&t.title||'';return !!(t&&t.importance!=='money'&&!/\bbth\b/i.test(s)&&(CK_PERSONAL.test(s)||CK_PERSONAL_START.test(s)));}
+// Round 19 (heavy C2): a dollar amount makes a task MONEY, and MONEY was never personal, so "pay the gym membership
+// $45" went into a BTH deep work block. His own household bills stay personal with an amount on them.
+var CK_PERSONAL_BILL=/\b(gym membership|pay(?:ing)? (?:the |my )?rent|rent (?:payment|due|check)|mortgage|(?:electric|power|water|gas|phone|cell|internet|cable) bill|utilities|car (?:payment|note|insurance)|daycare|tuition|child ?care)\b/i;
+function ckPersonal(t){var over=keep('personalOver',function(){return load('bth_personal_over');});if(t&&over&&Object.prototype.hasOwnProperty.call(over,t.id)&&typeof over[t.id]==='boolean')return over[t.id];var s=t&&t.title||'';return !!(t&&!/\bbth\b/i.test(s)&&(CK_PERSONAL_BILL.test(s)||t.importance!=='money'&&(CK_PERSONAL.test(s)||CK_PERSONAL_START.test(s))));}
 function quickAdd(){
   var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
   if(!p.title){toast('Type the task first');return null;}
@@ -1974,7 +1991,7 @@ function rankListHtml(){
 // unticking lets the routine decide again. Only the open day: a closed day already holds its answer.
 function habitDayPin(log,field,id){var k=field==='gym'?'gymDay':field==='posted'?'postDay':'';if(!k||id!==OPERATOR_STATE.activeDayId)return;if(!log[field]){if(log[k]===true)delete log[k];return;}if(typeof log[k]==='boolean')return;var d=operatorDate(id);if(field==='gym'?isGymDay(d):isPostDay(d))log[k]=true;}
 function toggleHabit(key){
-  if(!editableDay())return false;var h=null;HABITS.forEach(function(x){if(x.key===key)h=x;});if(!h)return false;
+  if(!editableOrSay())return false;var h=null;HABITS.forEach(function(x){if(x.key===key)h=x;});if(!h)return false;
   var log=getLog(activeLogKey);if(h.field){log[h.field]=!log[h.field];habitDayPin(log,h.field,activeLogKey);}else{log.habits=log.habits&&typeof log.habits==='object'?log.habits:{};log.habits[key]=!log.habits[key];}
   log.habitsV=2;setLog(activeLogKey,log);if(h.field==='gym')twBridgeIn('gym',log.gym);renderToday();return true;
 }
@@ -2039,7 +2056,7 @@ function taskAgeHtml(td,i,key){
 }
 function taskKey(t){return String(t||'').trim().toLowerCase();}
 function addOwnTask(){
-  if(!editableDay())return;var el=document.getElementById('new-task'),text=(el.value||'').trim();if(!text)return;
+  if(!editableOrSay())return;var el=document.getElementById('new-task'),text=(el.value||'').trim();if(!text)return;
   var td=getTasks(activeLogKey)||{tasks:[],completed:[],origin:[]};td.tasks=td.tasks||[];td.completed=td.completed||[];
   // Skip a repeat of a task that is still open (ISS-0426).
   if(td.tasks.some(function(t,i){return taskKey(t)===taskKey(text)&&!td.completed[i];})){el.value='';toast('Already on your list');return;}
@@ -2048,14 +2065,14 @@ function addOwnTask(){
 }
 // Delete one task row. Parallel arrays (completed, origin) stay aligned.
 function removeTask(idx){
-  if(!editableDay())return;var td=getTasks(activeLogKey);if(!td||!Array.isArray(td.tasks)||idx<0||idx>=td.tasks.length)return;
+  if(!editableOrSay())return;var td=getTasks(activeLogKey);if(!td||!Array.isArray(td.tasks)||idx<0||idx>=td.tasks.length)return;
   td.tasks.splice(idx,1);if(Array.isArray(td.completed))td.completed.splice(idx,1);if(Array.isArray(td.origin))td.origin.splice(idx,1);
   setTasks(activeLogKey,td);renderToday();toast('Task deleted');
 }
 // Open tasks that came over from an earlier day. origin[] is optional: a missing entry means this day.
 function carriedOpenCount(td,key){var day=findOperatorDay(key);if(!day||!td||!Array.isArray(td.origin)||!Array.isArray(td.tasks))return 0;var label=canonicalDate(day.labelDate);return td.tasks.filter(function(t,i){return td.origin[i]&&td.origin[i]<label&&!(td.completed||[])[i];}).length;}
 function clearCarried(){
-  if(!editableDay())return;var td=getTasks(activeLogKey),n=carriedOpenCount(td,activeLogKey);if(!n)return;
+  if(!editableOrSay())return;var td=getTasks(activeLogKey),n=carriedOpenCount(td,activeLogKey);if(!n)return;
   if(!confirm('Clear '+n+' open task'+(n===1?'':'s')+' carried from earlier days?'))return;
   var label=canonicalDate(findOperatorDay(activeLogKey).labelDate);
   for(var i=td.tasks.length-1;i>=0;i--){if(td.origin[i]&&td.origin[i]<label&&!(td.completed||[])[i]){td.tasks.splice(i,1);if(Array.isArray(td.completed))td.completed.splice(i,1);td.origin.splice(i,1);}}
@@ -2200,23 +2217,23 @@ function todayHoldText(sb){var n=unansweredCounts().held;if(!n)return '';var m=s
 function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId)el.textContent=todayStreakText(updateBests());}
 function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?dueHabits(log).filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/'+dueHabits(log).length+' habits':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
-  if(!editableDay())return;var dayId=activeLogKey,key=dayId+':'+field;clearTimeout(saveTimers[key]);
+  if(!editableOrSay())return;var dayId=activeLogKey,key=dayId+':'+field;clearTimeout(saveTimers[key]);
   pendingSaves[key]=function(){delete pendingSaves[key];delete saveTimers[key];var log=getLog(dayId);log[field]=value;setLog(dayId,log);if(field==='protein'){var protein=nutritionProtein(value,getGoals().protein),lab=dayLabelOf(dayId),fill=document.getElementById('nutrition-protein-fill-'+lab),val=document.getElementById('nutrition-protein-value-'+lab);if(fill){fill.style.width=protein.pct+'%';fill.style.background=protein.pct>=100?'var(--gold)':'';}if(val)val.textContent=protein.text;}if(lateLog&&dayId!==OPERATOR_STATE.activeDayId&&!lateSaveTold[dayId]){lateSaveTold[dayId]=1;toast('Saved to '+formatDate(operatorDate(dayId))+', not today',3200);}if(dayId===activeLogKey){if(field==='sleep'){twBridgeIn('sleep',value);twRefreshSum();}if(field==='bthHrs'){twBridgeIn('bthHrs',value===''?bthAutoHrs(dayId):value,dayId);twRefreshSum();}var bar=barId&&document.getElementById(barId);if(bar&&goal){var pct=Math.min(100,((parseFloat(value)||0)/goal)*100);bar.style.width=pct+'%';bar.className='bar-fill '+(pct>=100?'bar-green':colorClass);}renderMicroSummary();refreshAmberData();refreshLateStreakNote();}};
   saveTimers[key]=setTimeout(pendingSaves[key],600);
 }
 function flushFieldSaves(){Object.keys(pendingSaves).forEach(function(k){clearTimeout(saveTimers[k]);pendingSaves[k]();});}
 function db(field,value,barId,colorClass,goal){queueFieldSave(field,value,barId,colorClass,goal);}
 
-function toggleField(field){if(!editableDay())return;var log=getLog(activeLogKey);log[field]=!log[field];habitDayPin(log,field,activeLogKey);setLog(activeLogKey,log);if(field==='gym')twBridgeIn('gym',log.gym);renderToday();}
-function toggleBTH(key){if(!editableDay())return;var log=getLog(activeLogKey);log[key]=!log[key];setLog(activeLogKey,log);document.querySelectorAll('.btch-item').forEach(function(el){var m=el.getAttribute('onclick').match(/'([^']+)'/);if(!m)return;var k=m[1];el.classList.toggle('done',!!log[k]);el.setAttribute('aria-pressed',String(!!log[k]));el.querySelector('.btch-check').textContent=log[k]?'✓':'';});var allDone=BTH_ITEMS.every(function(it){return log[it.key];});var banner=document.getElementById('btch-all-done');if(banner)banner.style.display=allDone?'block':'none';refreshTodayStreaks();renderMicroSummary();refreshLateStreakNote();}
-function toggleTask(idx){if(!editableDay())return;var td=getTasks(activeLogKey)||{tasks:[],completed:[]};if(!td.completed)td.completed=[];td.completed[idx]=!td.completed[idx];setTasks(activeLogKey,td);renderToday();}
-function checkBackup(idx){if(!editableDay())return;var backups=["Review weekly goal","30-min walk","Message one person you've been meaning to reach"];var ex=getTasks(activeLogKey);if(!ex||!ex.tasks||!ex.tasks.length){var c=[false,false,false];c[idx]=true;setTasks(activeLogKey,{tasks:backups,completed:c,setAt:new Date().toISOString()});}else{if(!ex.completed)ex.completed=[];ex.completed[idx]=!ex.completed[idx];setTasks(activeLogKey,ex);}renderToday();}
+function toggleField(field){if(!editableOrSay())return;var log=getLog(activeLogKey);log[field]=!log[field];habitDayPin(log,field,activeLogKey);setLog(activeLogKey,log);if(field==='gym')twBridgeIn('gym',log.gym);renderToday();}
+function toggleBTH(key){if(!editableOrSay())return;var log=getLog(activeLogKey);log[key]=!log[key];setLog(activeLogKey,log);document.querySelectorAll('.btch-item').forEach(function(el){var m=el.getAttribute('onclick').match(/'([^']+)'/);if(!m)return;var k=m[1];el.classList.toggle('done',!!log[k]);el.setAttribute('aria-pressed',String(!!log[k]));el.querySelector('.btch-check').textContent=log[k]?'✓':'';});var allDone=BTH_ITEMS.every(function(it){return log[it.key];});var banner=document.getElementById('btch-all-done');if(banner)banner.style.display=allDone?'block':'none';refreshTodayStreaks();renderMicroSummary();refreshLateStreakNote();}
+function toggleTask(idx){if(!editableOrSay())return;var td=getTasks(activeLogKey)||{tasks:[],completed:[]};if(!td.completed)td.completed=[];td.completed[idx]=!td.completed[idx];setTasks(activeLogKey,td);renderToday();}
+function checkBackup(idx){if(!editableOrSay())return;var backups=["Review weekly goal","30-min walk","Message one person you've been meaning to reach"];var ex=getTasks(activeLogKey);if(!ex||!ex.tasks||!ex.tasks.length){var c=[false,false,false];c[idx]=true;setTasks(activeLogKey,{tasks:backups,completed:c,setAt:new Date().toISOString()});}else{if(!ex.completed)ex.completed=[];ex.completed[idx]=!ex.completed[idx];setTasks(activeLogKey,ex);}renderToday();}
 // Round 5 (quick C1, change C1): a time typed digit by digit can commit a half-typed 00:00 and never the
 // final value. Leaving the field saves what it shows; a blank or broken field shows the saved time again.
 function schedTimeFocus(el){if(!el)return;var it=getSchedule()[Number(el.getAttribute('data-sidx'))];el._schedOrig=it?it.time||'':'';}
 function schedTimeBlur(el,ev){var card=document.getElementById&&document.getElementById('sched-card'),rt=ev&&ev.relatedTarget,stay=!!(card&&rt&&rt!==el&&card.contains&&card.contains(rt)),r;schedHold=stay;try{r=schedTimeSave(el);}finally{schedHold=false;}if(!stay&&schedReorder)schedRedraw();return r;}function schedTimeSave(el){if(!el)return false;var i=Number(el.getAttribute?el.getAttribute('data-sidx'):el.dataset&&el.dataset.sidx),it=getSchedule()[i],orig=el._schedOrig;el._schedOrig=null;if(orig!=null&&!/^\d\d:\d\d$/.test(el.value||'')){el.value=orig;if(it&&orig!==it.time&&/^\d\d:\d\d$/.test(orig))return updateSchedTime(i,orig);return false;}if(it&&orig!=null&&el.value===it.time){if(orig!==it.time){schedRedraw();toast('Schedule updated ✓');return true;}return false;}if(!it||el.value===it.time)return false;if(/^\d\d:\d\d$/.test(el.value||''))return updateSchedTime(i,el.value);el.value=it.time;return false;}
 function schedTimeFlush(){if(!document.querySelectorAll)return;var l=document.querySelectorAll('.sched-time[data-sidx]');for(var i=0;i<l.length;i++)schedTimeBlur(l[i]);}
-function updateSchedTime(idx,val,el){if(!editableDay())return;var sched=getSchedule(),clock=schedClockDays(sched[idx]),was=schedShift(sched[idx]),typing=!!(el&&el._schedOrig!=null);if(!/^\d\d:\d\d$/.test(val||'')){if(typing)return false;toast('A routine item needs a time.'+(sched[idx].time?' Kept '+sched[idx].time+'.':''),3200);schedRerender();return false;}sched[idx].time=val;if(clock.length)schedSetClockDays(sched[idx],clock);save('bth_schedule',sched);if(typing)return true;if(was!==schedShift(sched[idx])||document.getElementById('sched-early'))schedRedraw();toast('Schedule updated ✓');return true;}
+function updateSchedTime(idx,val,el){if(!editableOrSay())return;var sched=getSchedule(),clock=schedClockDays(sched[idx]),was=schedShift(sched[idx]),typing=!!(el&&el._schedOrig!=null);if(!/^\d\d:\d\d$/.test(val||'')){if(typing)return false;toast('A routine item needs a time.'+(sched[idx].time?' Kept '+sched[idx].time+'.':''),3200);schedRerender();return false;}sched[idx].time=val;if(clock.length)schedSetClockDays(sched[idx],clock);save('bth_schedule',sched);if(typing)return true;if(was!==schedShift(sched[idx])||document.getElementById('sched-early'))schedRedraw();toast('Schedule updated ✓');return true;}
 // Yesterday is the day before the OPEN operator day: after a night submit that is the day just
 // closed, not opDate(now) minus one (ISS-0432, ISS-0549).
 function closedDayKey(){var d=operatorDate(OPERATOR_STATE.activeDayId);d.setDate(d.getDate()-1);return dateKey(d);}
@@ -2747,6 +2764,10 @@ function enhanceControls(root){(root||document).querySelectorAll('[onclick]:not(
   });
 }
 document.addEventListener('keydown',function(event){if((event.key==='Enter'||event.key===' ')&&event.target.matches('[role="button"]')){event.preventDefault();event.target.click();}});
+// Round 19 (change C1, found on the 375px render): a viewed day disables its controls, so a tap on one never reached
+// a handler and nothing was said. There the disabled controls let the tap through, and a tap that lands on one says
+// the day is read only.
+document.addEventListener('click',function(e){var tab=document.getElementById('tab-today');if(!tab||!tab.classList.contains('ck-ro')||!tab.contains(e.target))return;var x=e.clientX,y=e.clientY,hit=[].slice.call(tab.querySelectorAll('[disabled]')).some(function(b){var r=b.getBoundingClientRect();return r.width>0&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});if(hit)editableOrSay();});
 new MutationObserver(function(){enhanceControls(document);}).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushFieldSaves();else hubSync();});
 window.addEventListener('pagehide',flushFieldSaves);

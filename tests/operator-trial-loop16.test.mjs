@@ -49,12 +49,18 @@ test('V130 change C1: a streak never falls on its own while he logs every open a
   assert.equal(prev[1].bth,26+c.seen.length,'the run from Nov 30 is still counted: '+JSON.stringify(prev[1]));
 });
 
+// Round 19: the lapse notice shows on 3 opened days (was 7), so the tests find the open where it first shows.
+const firstLapse=c=>c.seen.findIndex(s=>/COUNTED AS DAYS OFF/.test(s[3]));
 test('V131 change C1: the open after his first asked days turn into days off keeps the streak',()=>{
-  const c=partTimer('2027-01-28');
-  const at=k=>c.seen.find(s=>s[0]===k);
-  assert.match(at('2027-01-26')[3]+at('2027-01-28')[3],/COUNTED AS DAYS OFF/);
-  assert.match(at('2027-01-28')[3],/Your streaks keep going/);
-  assert.equal(at('2027-01-28')[1].bth,at('2027-01-26')[1].bth+1,'Jan 26 '+JSON.stringify(at('2027-01-26')[1])+' -> Jan 28 '+JSON.stringify(at('2027-01-28')[1]));
+  const c=partTimer('2027-01-28'),i=firstLapse(c);
+  assert.ok(i>0,'the notice showed on some open');
+  const [k,cur,,lapse]=c.seen[i],prev=c.seen[i-1];
+  assert.match(lapse,/Your streaks keep going/);
+  assert.equal(cur.bth,prev[1].bth+1,prev[0]+' '+JSON.stringify(prev[1])+' -> '+k+' '+JSON.stringify(cur));
+  const first=lapse.match(/[A-Z][a-z]{2} \d+\b/)[0];
+  assert.match(c.seen[i+2][3],new RegExp(first),'days that lapse later join the notice it already shows');
+  assert.ok(!c.seen.slice(i+3).some(s=>s[3].includes(first)),first+' is gone after 3 opened days');
+  assert.match(c.seen[i+3][3],/COUNTED AS DAYS OFF/,'a day that lapses on the 4th open starts its own notice, it is not wiped unseen');
 });
 
 test('V132 a day that lapsed to a day off is still a gap in his pattern, so his usual skip days stay usual',()=>{
@@ -70,7 +76,7 @@ test('V132 a day that lapsed to a day off is still a gap in his pattern, so his 
 });
 
 test('V133 THEY WERE MISSED still ends the streak: his own answer counts',()=>{
-  const c=partTimer('2027-01-28'),before=c.updateBests().cur.bth;
+  const k1=partTimer('2027-01-28');const c=partTimer(k1.seen[firstLapse(k1)][0]),before=c.updateBests().cur.bth;
   assert.ok(c.gapLapsed().length>=1);assert.equal(c.lapseMissed(),true);
   const after=c.updateBests().cur.bth;
   assert.ok(after<before,'BTH fell after THEY WERE MISSED: '+before+' -> '+after);

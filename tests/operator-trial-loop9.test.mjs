@@ -77,12 +77,13 @@ test('V48 the countdown names the soonest days when the asks started on differen
 
 // quick C5: the COUNTED AS MISSED notice goes away by itself after 7 more opens; the days stay missed.
 // Round 12: the notice now says COUNTED AS DAYS OFF and comes 14 days after the ask (Nov 13 -> Nov 28).
-test('V49 the counted-as-days-off notice ages out after 7 opens',()=>{
+// Round 19 (nights C2): 3 opened days, not 7.
+test('V49 the counted-as-days-off notice ages out after 3 opened days',()=>{
   const c=app(undefined,'2026-11-13T21:00:00-05:00');daily(c,'2026-10-20','2026-11-13',['2026-11-10']);
   let k='2026-11-13';while(k<='2026-11-28'){openOn(c,k);logToday(c);k=nextKey(c,k);}
   assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/);
-  for(let i=0;i<6;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
-  assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/,'still there on the 6th open after');
+  for(let i=0;i<2;i++){openOn(c,k);logToday(c);k=nextKey(c,k);}
+  assert.match(c.lapseHtml(),/COUNTED AS DAYS OFF/,'still there on the 2nd open after');
   openOn(c,k);logToday(c);
   assert.equal(c.lapseHtml(),'');assert.equal(c.gapBannerHtml(),'');assert.equal(c.dayState('2026-11-10'),'off');
 });

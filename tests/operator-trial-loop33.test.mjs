@@ -352,3 +352,52 @@ test('V251 heavy C1 Today names the gym day that ended the Gym streak and offers
   const lg=c.ensureOperatorDay('2027-05-10');c.setLog(lg.id,{...DAY,gym:false,gymDay:true});
   assert.match(text(c.gymCutHtml()),/^Gym restarted after Mon: a gym day with no session logged\./,'a logged day without a session says so');
 });
+
+// Round 19 (nights C1): "pay the editor invoice $300 Fri" and "Sat: pay the editor invoice $300" made two MONEY rows
+// (V60 keeps a later day as its own task). Paying one left the twin owed for a year with nothing said.
+test('V252 nights C1 marking a task done names its open twin and opens it',()=>{
+  const T=(id,date)=>({id,title:'Pay the editor invoice $300',status:'open',date,importance:'money'});
+  const c=app(hub([T('a','2026-12-04'),T('b','2026-12-05'),{id:'z',title:'Pay the editor invoice $300',status:'done',date:'2026-11-20'}]),'2026-12-04T21:00:00-05:00');
+  c.hubDone('a');
+  assert.equal(c.hubFind('a').status,'done');assert.equal(c.hubFind('b').status,'open','the twin is not closed for him');
+  assert.equal(c.hubOpenId,'b','the twin opens so MARK DONE is one tap');
+  assert.equal(c.cockpitOpenTask,'l:b','it is the running-list row that opens (the 375px render caught it shut)');
+  assert.match(c.lastToast,/^BTH task done · the same task is still open for .*Dec 5.*MARK DONE if it was this one$/);
+  c.hubDone('b');
+  assert.equal(c.lastToast,'BTH task done','no open twin left (a done one does not count)');assert.equal(c.hubOpenId,null);
+  // A twin the list does not show (behind SHOW ALL) is named, and the toast does not say it is open.
+  const N=(id,date,title='Film the drill')=>({id,title,status:'open',date,importance:'normal'});
+  const many=[10,11,12,13,14,15,16,17,18].map(n=>N('m'+n,'2026-12-'+n,'Cut clip '+n));
+  const d=app(hub([N('x','2026-12-04'),N('y','2026-12-20'),...many]),'2026-12-04T21:00:00-05:00');
+  assert.ok(!d.rankView().shown.some(t=>t.id==='y'),'the twin starts behind SHOW ALL');
+  d.hubDone('x');
+  assert.equal(d.lastToast,'BTH task done · the same task is still open for Sun, Dec 20');assert.notEqual(d.cockpitOpenTask,'l:y');
+});
+
+// Round 19 (change C1): VIEW YESTERDAY took taps and typing and saved nothing, with no word. A 28-day streak went.
+test('V254 change C1 a tap on a viewed past day says it is read only and points to EDIT THIS DAY',()=>{
+  const c=app({},'2026-12-15T21:00:00-05:00');
+  for(const k of ['2026-12-15','2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24']){go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,REST);}
+  const yday=c.findOperatorDay('2026-12-23').id,old=c.findOperatorDay('2026-12-15');
+  c.activeLogKey=yday;
+  const before=JSON.stringify(c.getLog(yday));c.lastToast='';
+  assert.equal(c.toggleHabit('bthBlock'),false);
+  assert.equal(JSON.stringify(c.getLog(yday)),before,'still read only: nothing is written behind his back');
+  assert.match(c.lastToast,/^Read only\. Tap EDIT THIS DAY to change .*Dec 23/);
+  c.lastToast='';c.toggleField('gym');assert.match(c.lastToast,/^Read only/,'the field toggles say it too');
+  assert.match(c.originalToday(),/class="yesterday-banner ck-view-pin"[^>]*>.*read only/,'the banner stays pinned at the top and says read only');
+  c.activeLogKey=old.id;c.lastToast='';
+  c.toggleHabit('bthBlock');assert.equal(c.lastToast,'Read only. Only the last 7 days can be changed');
+  c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.lastToast='';
+  assert.equal(c.toggleHabit('bthBlock'),true);assert.equal(c.lastToast,'','the open day saves with no toast');
+});
+
+// Round 19 (heavy C2): kid events, batch cooking and his own bills landed on the BTH list. A dollar amount made the
+// gym bill MONEY, MONEY was never personal, and it was placed into a BTH deep work block.
+test('V253 heavy C2 school events, batch cooking and household bills are personal; BTH money is not',()=>{
+  const c=app(hub([]));
+  const P=(title,importance)=>c.ckPersonal({id:'x',title,importance:importance||'normal'});
+  for(const t of ['school play at 6pm','parent teacher conference at 4pm','parent-teacher night','batch cook for the week','cook for the week','kid recital'])assert.equal(P(t),true,t);
+  for(const t of ['pay the gym membership $45','pay rent $1400','pay the electric bill $120','car payment $380'])assert.equal(P(t,'money'),true,t+' (money)');
+  for(const t of ['pay the editor invoice $300','rent the court for camp $200','school camp promo email','film the recital clip for the reel','ad spend for the kids camp $200','bth gym membership promo $20'])assert.equal(P(t,/\$/.test(t)?'money':'normal'),false,t);
+});

@@ -61,6 +61,11 @@ try{
   assert.equal(await page.locator('#tab-today input[data-keep]').count(),1);
   assert.equal(await page.locator('#tab-today button:not(:disabled):not(#catch-up-here)').count(),0);
   assert.match(await page.locator('#catch-up-here:not(:disabled)').textContent(),/^(LOG|EDIT) THIS DAY$/,'the one live button on a past day (round 3)');
+  // Round 19 (change C1): a finger on a disabled tile of a viewed day is told it is read only, and nothing saves.
+  const roTile=page.locator('#tab-today .ck-habit').first(),roBefore=await page.evaluate(()=>JSON.stringify(getLog(activeLogKey)));
+  await roTile.scrollIntoViewIfNeeded();const rb=await roTile.boundingBox();await page.mouse.click(rb.x+rb.width/2,rb.y+rb.height/2);
+  assert.match(await page.locator('#toast').textContent(),/^Read only\. /,'a tap on a viewed day says it is read only');
+  assert.equal(await page.evaluate(()=>JSON.stringify(getLog(activeLogKey))),roBefore,'and saves nothing');
   await page.getByText('← Active Day',{exact:true}).click();
   await page.getByLabel('Off (sick / vacation / rest)').check();
   await page.evaluate(()=>{twView='review';renderWeek();});
