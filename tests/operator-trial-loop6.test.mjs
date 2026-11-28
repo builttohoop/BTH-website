@@ -93,8 +93,8 @@ test('S6 the Claude handoff carries the running list, in rank order, with finish
     {id:'a4',title:'Posted the reel',status:'done',doneAt:'2026-11-16T12:00:00-05:00'}]));
   c.downloadClaudeHandoff();const p=JSON.parse(c.download.body);
   assert.equal(c.download.name,'bth-operator-claude-handoff.json');
-  assert.deepEqual(p.runningList.open.map(x=>x.title),['Send the invoice','Film the drill','Late edit'],'money first, old last');
-  assert.deepEqual(p.runningList.open.map(x=>x.old),[false,false,true]);
+  assert.deepEqual(p.runningList.open.map(x=>x.title),['Send the invoice','Late edit','Film the drill'],'money first; old dated work over work with no day (round 20 change C2)');
+  assert.deepEqual(p.runningList.open.map(x=>x.old),[false,true,false]);
   assert.deepEqual(p.runningList.done.map(x=>x.title),['Posted the reel']);assert.equal(p.runningList.done[0].doneAt,'2026-11-16T12:00:00-05:00');
 });
 

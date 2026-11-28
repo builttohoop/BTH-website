@@ -252,7 +252,7 @@ test('V65 the list title counts every open task and old rows fill the first scre
   for(let i=1;i<=11;i++)tasks.push({id:'o'+i,title:'Old '+i,status:'open',date:'2026-10-'+String(i).padStart(2,'0'),addedAt:'2026-09-20T10:00:00-04:00',fieldsAt:{}});
   const c=app(hub(tasks)),v=c.rankView();
   assert.equal(v.old.length,11);assert.equal(v.shown.length,7,'2 fresh + 5 old on the first screen');
-  assert.deepEqual(Array.from(v.shown.slice(0,2),t=>t.id).sort(),['f1','f2'],'fresh work leads');assert.ok(v.shown.slice(2).every(t=>t.id[0]==='o'));
+  assert.deepEqual(Array.from(v.shown.slice(5),t=>t.id).sort(),['f1','f2'],'round 20 (change C2): old dated rows rank over no-day work');assert.ok(v.shown.slice(0,5).every(t=>t.id[0]==='o'));
   const h=c.rankListHtml();assert.match(h,/RUNNING LIST · 13</);assert.match(h,/OLD · 6 more/);
   c.cockpitShowOld=true;const w=c.rankView();assert.equal(w.shown.length,13);assert.match(c.rankListHtml(),/HIDE OLD/);
 });

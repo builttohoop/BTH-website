@@ -49,11 +49,11 @@ test('V104 custom day end shifts only strictly earlier clock times',()=>{
  assert.deepEqual(plan(c,'Fri 5am: render the edit'),['2026-12-04','2026-12-04T05:00:00-05:00']);
  assert.deepEqual(plan(c,'Fri 4am: render the edit'),['2026-12-04','2026-12-04T04:00:00-05:00']);
 });
-test('V105 early-morning row, detail, preview and move box name the same operator day',()=>{
+test('V105 early-morning row, detail, preview and move box name the same operator day (round 20: with its own calendar morning)',()=>{
  const c=app({},thursday),t={id:'editor',title:'Call the editor',status:'open',importance:'normal',date:'2026-12-04',when:{start:'2026-12-05T03:00:00-05:00',end:'2026-12-05T03:30:00-05:00'},fieldsAt:{}};
- assert.equal(c.whenDay(t),'2026-12-04');assert.match(c.rankTagsHtml(t),/Fri, Dec 4 3:00 AM/);
- const h=c.taskDetailHtml(t,'l');assert.match(h,/Fri, Dec 4 · 3:00 AM/);assert.match(h,/type="date"[^>]*value="2026-12-04"/);
- assert.match(c.qaSummary(c.parseQuickAdd('Fri: call the editor at 3am')),/Fri, Dec 4 · 3:00 AM/);
+ assert.equal(c.whenDay(t),'2026-12-04');assert.match(c.rankTagsHtml(t),/Sat, Dec 5 3:00 AM · Fri night/);
+ const h=c.taskDetailHtml(t,'l');assert.match(h,/Sat, Dec 5 · 3:00 AM.* · Fri night/);assert.match(h,/type="date"[^>]*value="2026-12-04"/);
+ assert.ok(c.qaSummary(c.parseQuickAdd('Fri: call the editor at 3am')).includes('Sat, Dec 5 · 3:00 AM (Fri night)'));
  c.clock('2026-12-06T19:30:00-05:00');assert.match(c.taskDetailHtml(t,'l'),/type="date"[^>]*value="2026-12-04"/,'past placed tasks still show their operator day');
 });
 function personalCases(lines){

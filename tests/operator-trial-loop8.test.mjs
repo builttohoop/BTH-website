@@ -64,7 +64,8 @@ test('V39 the hold runs to a date 14 days after the ask, never moves to the top,
   k=nextKey(c,k);openOn(c,k);logToday(c);
   assert.equal(c.todayHoldHtml(true)+c.todayHoldHtml(),'','spent: no more hold line');
   const L=text(c.lapseHtml());
-  assert.match(L,/^COUNTED AS DAYS OFF .*were never answered, so they now count as days off\. Your streaks keep going\. Those days score 0 in the week grade\. Days off\? Mark them off below\. If you missed them, say so\. OK THEY WERE MISSED$/);
+  assert.ok(c.gymCutKey(),'round 20: the daily fixture has an unlogged gym day, so Gym restarted and the card says so');
+  assert.match(L,/^COUNTED AS DAYS OFF .*were never answered, so they now count as days off\. Those days end no streak; Gym restarted for another reason, shown under your streaks\. Those days score 0 in the week grade\. Days off\? Mark them off below\. If you missed them, say so\. OK THEY WERE MISSED$/);
   assert.match(c.gapBannerHtml(),/2 days now count as days off/);
   assert.equal(c.dayState('2026-11-10'),'off');assert.equal(c.getLog('2026-11-10').offAuto,true);
   assert.ok(c.readStreak()>held,'the streak was not broken: '+held+' -> '+c.readStreak());

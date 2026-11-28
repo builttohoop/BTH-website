@@ -34,13 +34,14 @@ test('V85 OLD tasks retain LATE with overdue days; fresh late stays plain',()=>{
 test('V86 three most recently due OLD rows show after seven fresh rows with accurate counts',()=>{
  const fresh=Array.from({length:9},(_,i)=>task('fresh'+i)),old=['01','02','03','04','05'].map(d=>task('old'+d,{date:'2026-11-'+d}));
  const c=app(hub([...fresh,...old])),v=c.rankView();
- assert.deepEqual(plain(v.shown.map(t=>t.id)),[...plain(v.fresh.slice(0,7).map(t=>t.id)),'old05','old04','old03']);
+ // Round 20 (change C2): OLD rows rank under dated work but over work with no day, so here they lead.
+ assert.deepEqual(plain(v.shown.map(t=>t.id)),['old05','old04','old03',...plain(v.fresh.slice(0,7).map(t=>t.id))]);
  assert.equal(v.oldHidden,2);assert.equal(v.hidden,2);assert.match(c.rankListHtml(),/OLD · 2 more/);
  assert.match(c.rankListHtml(),/ck-rank-row ck-rank-old" data-id="old05"/);
  c.cockpitShowOld=true;assert.equal(c.rankView().oldHidden,0);assert.equal(c.rankView().shown.length,12);
  c.cockpitShowAll=true;assert.equal(c.rankView().shown.length,14);
  const mixed=app(hub([...fresh,...old,task('low-recent',{date:'2026-11-06',importance:'low'})])),mv=mixed.rankView();
- assert.deepEqual(plain(mv.shown.slice(7).map(t=>t.id)),['old05','old04','low-recent']);assert.equal(mv.oldHidden,3);
+ assert.deepEqual(plain(mv.shown.map(t=>t.id)),['old05','old04',...plain(mv.fresh.slice(0,7).map(t=>t.id)),'low-recent'],'normal OLD over normal no-day work; low OLD under it');assert.equal(mv.oldHidden,3);
 });
 
 function blockFixture(){

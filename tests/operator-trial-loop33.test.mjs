@@ -155,7 +155,7 @@ test('V239 C6 work due more than 30 days out waits below late and old work, then
   const pile=[t('jun',{date:'2027-06-30'}),t('aug',{date:'2027-08-15'}),t('late10',{date:'2026-11-30'}),t('late19',{date:'2026-11-21'}),
     t('late3',{date:'2026-12-07'}),t('jan5',{date:'2027-01-05'}),t('nodate'),t('money',{importance:'money',date:'2027-03-01'}),t('low',{importance:'low'})];
   const c=app(hub(pile)),now=+new Date('2026-12-10T18:40:00-05:00'),ids=()=>Array.from(c.rankTasks(plain(pile),now),x=>x.id);
-  assert.deepEqual(ids(),['late3','jan5','nodate','low','late10','late19','money','jun','aug'],'late this week on top; 26 days out by its day; old below; far work last, in day order (money that far out ranks with normal work)');
+  assert.deepEqual(ids(),['late3','jan5','late10','late19','nodate','low','money','jun','aug'],'late this week on top; 26 days out by its day; old under dated work and over no-day work (round 20 change C2); far work last, in day order (money that far out ranks with normal work)');
   for(const id of ['jun','aug','money'])assert.equal(c.rankIsOld(pile.find(x=>x.id===id),now),false,id+' is not old');
   const june=+new Date('2027-06-01T12:00:00-04:00');
   assert.ok(c.rankKey(pile[0],june)<c.rankKey(t('nd2'),june),'29 days out it ranks by its day, above no-day work');
@@ -174,9 +174,9 @@ test('V241 C6 on screen far work shows below the OLD rows, rows stay in key orde
   const A='2026-11-20T10:00:00-05:00',t=(id,x={})=>({id,title:id,status:'open',addedAt:A,fieldsAt:{},when:{start:'',end:''},steps:[],importance:'normal',rankOverride:null,...x});
   const pile=[t('jun',{date:'2027-06-30'}),t('aug',{date:'2027-08-15'}),t('late10',{date:'2026-11-30'}),t('late19',{date:'2026-11-21'}),t('late3',{date:'2026-12-07'}),t('jan5',{date:'2027-01-05'}),t('nodate')];
   const c=app(hub(pile),'2026-12-10T18:40:00-05:00'),now=+new Date('2026-12-10T18:40:00-05:00'),ids=v=>Array.from(v.shown,x=>x.id);
-  assert.deepEqual(ids(c.rankView(now)),['late3','jan5','nodate','late10','late19','jun','aug'],'OLD closed: the kept old rows, then far work');
+  assert.deepEqual(ids(c.rankView(now)),['late3','jan5','late10','late19','nodate','jun','aug'],'OLD closed: the kept old rows in their ranked place (round 20 change C2), then far work');
   c.cockpitShowOld=true;c.cockpitShowAll=true;const v=c.rankView(now);
-  assert.deepEqual(ids(v),['late3','jan5','nodate','late10','late19','jun','aug'],'all open: same order');
+  assert.deepEqual(ids(v),['late3','jan5','late10','late19','nodate','jun','aug'],'all open: same order');
   const keys=v.shown.map(x=>c.rankKey(x,now));for(let i=1;i<keys.length;i++)assert.ok(keys[i]>=keys[i-1],'key order at row '+i);
   assert.equal(c.rankFar(pile[0],now),true);assert.equal(c.rankFar(pile[5],now),false,"26 days out is not far");
   assert.ok(c.rankMove("aug",0));assert.equal(c.rankView().shown[0].id,"aug","a drag to the top holds");assert.equal(c.rankFar(c.hubLoad().tasks.find(x=>x.id==="aug"),now),false,"a pinned row is not far");
@@ -400,4 +400,158 @@ test('V253 heavy C2 school events, batch cooking and household bills are persona
   for(const t of ['school play at 6pm','parent teacher conference at 4pm','parent-teacher night','batch cook for the week','cook for the week','kid recital'])assert.equal(P(t),true,t);
   for(const t of ['pay the gym membership $45','pay rent $1400','pay the electric bill $120','car payment $380'])assert.equal(P(t,'money'),true,t+' (money)');
   for(const t of ['pay the editor invoice $300','rent the court for camp $200','school camp promo email','film the recital clip for the reel','ad spend for the kids camp $200','bth gym membership promo $20'])assert.equal(P(t,/\$/.test(t)?'money':'normal'),false,t);
+});
+
+
+// Round 20 (quick C1): he opened Tue, a gym day, and did nothing there but finish a task. Wed read Gym 0 "restarted after Tue"
+// while a day he never opened holds two days. An opened day with nothing logged holds the same two days.
+test("V255 quick C1 an opened gym day with nothing logged holds its two days like a blank one",()=>{
+  const MWF=k=>[1,3,5].includes(new Date(k+"T12:00:00").getDay());
+  const log=(c,k,l)=>{const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,{...l,gymDay:MWF(k)});};
+  const c=app(hub([{id:"t",title:"Cut clip",status:"done",date:"2027-05-10",doneAt:"2027-05-10T20:00:00-04:00",importance:"normal"}]),"2027-05-11T21:00:00-04:00");
+  for(let d=new c.Date("2027-02-01T12:00:00");c.dateKey(d)<"2027-05-10";d.setDate(d.getDate()+1)){const k=c.dateKey(d);log(c,k,MWF(k)?FULL:REST);}
+  const before=(()=>{go(c,"2027-05-09");return c.gymStreak();})();
+  const mon=c.ensureOperatorDay("2027-05-10");mon.submitted=true;c.setLog(mon.id,{gymDay:true});
+  go(c,"2027-05-11");
+  assert.equal(c.gymStreak(),before,"Tue, the day after the opened Mon with nothing logged: still held");
+  assert.match(c.todayStreakText(c.updateBests()),/ · Gym holds if you train by Wed/);
+  assert.equal(c.gymCutKey(),null,"and Today does not say Gym restarted");
+  log(c,"2027-05-11",REST);go(c,"2027-05-12");assert.equal(c.gymStreak(),before,"Wed: still held");
+  log(c,"2027-05-12",REST);go(c,"2027-05-13");assert.ok(c.gymStreak()<before,"Thu: the window shut, Gym restarts");
+});
+
+// Round 20 (quick C3): the lapse card said "Your streaks keep going" while the streak line above it read Gym 0.
+// The lapsed days end no streak, but when Gym already restarted for another day the card says so instead.
+test('V256 quick C3 the lapse card does not say every streak keeps going while Gym restarted',()=>{
+  const c=app({},'2027-05-13T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-13';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:DAY);}
+  go(c,'2027-05-13');c.lapseShown=()=>['2027-04-20','2027-04-21'];
+  assert.equal(c.gymCutKey(),'2027-05-10');
+  let t=text(c.lapseHtml());
+  assert.doesNotMatch(t,/Your streaks keep going/);
+  assert.match(t,/Those days end no streak; Gym restarted for another reason, shown under your streaks\. Those days score 0/);
+  c.gymCutKey=()=>null;t=text(c.lapseHtml());
+  assert.match(t,/were never answered, so they now count as days off\. Your streaks keep going\. Those days score 0/,'no cut: the old line');
+});
+
+// Round 20 (breaks C1): "rewrite the sales page copy $27 offer" was tagged MONEY, ranked #4 and asked STILL OWED? for a year.
+// A dollar amount that names a price (offer, plan, membership, /mo) is not money; an amount owed or spent still is.
+test('V257 breaks C1 a price named in a writing task is not money; amounts owed or spent still are',()=>{
+  const c=app(),imp=s=>c.parseQuickAdd(s).importance;
+  for(const s of ['rewrite the sales page copy $27 offer','film the $27/mo plan walkthrough','post about the $97 Rise program','email copy for the $27 a month membership','edit the $27 membership page'])
+    assert.equal(imp(s),'normal',s);
+  for(const s of ['pay the editor $150','order launch shirts $640','$200 launch ads budget','refund check for the clinic','send the $300 invoice','$27 from the clinic','buy the $40 mic'])
+    assert.equal(imp(s),'money',s);
+});
+
+test('V258 nights C2 a time after midnight names its own calendar day and whose night it is',()=>{
+  const c=app({bth_opday_cutoff:'09:00'},'2026-11-26T19:00:00-05:00');
+  assert.equal(c.cutoffMinutes(),540,'the fixture really ends the day at 09:00');
+  const late={id:'n1',status:'open',title:'call the editor',date:'2026-11-26',when:{start:'2026-11-27T02:00:00-05:00',end:'2026-11-27T02:30:00-05:00'}};
+  assert.equal(c.whenDay(late),'2026-11-26','the task still belongs to Thursday');
+  const tags=text(c.rankTagsHtml(late));
+  assert.match(tags,/Fri, Nov 27 2:00 AM · Thu night/,tags);
+  assert.doesNotMatch(tags,/Thu, Nov 26 2:00 AM/,'the old label read as the past morning');
+  const evening={id:'n2',status:'open',title:'film',date:'2026-11-26',when:{start:'2026-11-26T22:00:00-05:00',end:'2026-11-26T22:30:00-05:00'}};
+  const et=text(c.rankTagsHtml(evening));
+  assert.match(et,/Thu, Nov 26 10:00 PM/,et);assert.doesNotMatch(et,/night/,'a time on its own calendar day gets no night note');
+  const allDay={id:'n3',status:'open',title:'trip',date:'2026-11-27',when:{start:'2026-11-27T00:00:00-05:00',end:'2026-11-27T23:59:00-05:00'}};
+  assert.doesNotMatch(text(c.rankTagsHtml(allDay)),/night/,'an all-day task has no night note');
+  const sum=c.qaSummary(c.parseQuickAdd('call the editor at 2am'));
+  assert.ok(sum.includes('Fri, Nov 27 · 2:00 AM (Thu night)'),sum);
+});
+
+test('V259 nights C1 the list stays short, and hidden tasks with no day are named under it, newest first',()=>{
+  const T=(id,o)=>Object.assign({id,title:id,status:'open',importance:'normal',date:'',addedAt:'2027-01-05T12:00:00-05:00',fieldsAt:{}},o);
+  const tasks=[];
+  for(let i=0;i<9;i++)tasks.push(T('old job '+i,{addedAt:'2027-01-0'+(i+1)+'T12:00:00-05:00'}));
+  tasks.push(T('Outline the February plan',{addedAt:'2027-02-01T20:00:00-05:00'}));
+  tasks.push(T('Load the launch emails',{addedAt:'2027-07-20T20:00:00-04:00'}));
+  tasks.push(T('Film the promo',{date:'2027-08-20',addedAt:'2027-07-01T20:00:00-04:00'}));
+  tasks.push(T('Plan the holiday promo',{date:'2027-12-20',addedAt:'2027-01-02T20:00:00-05:00'}));
+  for(let i=0;i<6;i++)tasks.push(T('Launch task '+i,{addedAt:'2027-07-28T19:0'+i+':00-04:00'}));
+  const c=app(hub(tasks),'2027-07-28T21:00:00-04:00'),v=c.rankView(),ids=v.shown.map(t=>t.id);
+  assert.ok(!ids.includes('Load the launch emails')&&v.hidden>0,'the fixture really hides it: '+ids.join(', '));
+  const h=c.rankListHtml(),note=(h.match(/<div class="input-sub ck-hidden-new">([\s\S]*?)<\/div>/)||[])[1]||'';
+  assert.ok(note,'a note names the hidden no-day tasks');
+  assert.equal(text(note),'Also on your list, no day yet: Load the launch emails · Outline the February plan · +3 more',text(note));
+  assert.deepEqual(plain(v.fresh.filter(t=>!ids.includes(t.id)).map(t=>t.id).sort()),['Load the launch emails','Outline the February plan','Plan the holiday promo','old job 6','old job 7','old job 8'],'five hidden rows have no day, one is far out');
+  assert.doesNotMatch(note,/Film the promo|Plan the holiday promo/,'a task with a day waits for its day');
+  assert.ok(note.includes(`onclick="cockpitShowAll=true;ckListTask('Load the launch emails')"`),note);
+  c.cockpitShowAll=true;c.ckListTask('Load the launch emails');
+  assert.equal(c.cockpitOpenTask,'l:Load the launch emails');assert.match(c.rankListHtml(),/data-id="Load the launch emails"/);
+  assert.doesNotMatch(c.rankListHtml(),/ck-hidden-new/,'no note while everything shows');
+});
+
+// Round 20 (change C2): "Sep 15: quarterly taxes", 15 to 72 days late, sat at #11 under no-day notes from last winter.
+test('V260 change C2 late dated work ranks under dated work but over no-day tasks, on the first screen, at every age',()=>{
+  const T=(id,o)=>Object.assign({id,title:id,status:'open',importance:'normal',date:'',addedAt:'2027-01-05T12:00:00-05:00',fieldsAt:{}},o);
+  const tasks=['Plan january content calendar','Pack for the trip','Redo the intake form','Clean the drive','Outline the spring promo','Shoot b-roll','Fix the bio link','Write the FAQ','Order new cones','Draft the welcome email']
+    .map((id,i)=>T(id,{addedAt:'2027-01-'+String(i+2).padStart(2,'0')+'T12:00:00-05:00'}));
+  tasks.push(T('quarterly taxes',{date:'2027-09-15',addedAt:'2027-08-31T20:00:00-04:00'}));
+  tasks.push(T('Film the drill today',{date:'2027-09-30',addedAt:'2027-09-29T20:00:00-04:00'}));
+  tasks.push(T('Low no-day',{importance:'low'}));
+  for(const [at,late] of [['2027-09-30T21:00:00-04:00',15],['2027-10-31T21:00:00-04:00',46],['2027-11-26T21:00:00-05:00',72]]){
+    const c=app(hub(tasks),at),v=c.rankView(),ids=v.shown.map(t=>t.id),tax=v.ranked.find(t=>t.id==='quarterly taxes');
+    assert.equal(c.rankIsOld(tax,c.Date.now()),true,at+': it is OLD');
+    assert.ok(ids.includes('quarterly taxes'),at+': on the first screen: '+ids.join(', '));
+    const nd=v.ranked.filter(t=>!rankDueOf(t)&&t.importance==='normal').map(t=>ids.indexOf(t.id)).filter(i=>i>=0);
+    assert.ok(nd.every(i=>i>ids.indexOf('quarterly taxes')),at+': above every no-day task: '+ids.join(', '));
+    if(late===15)assert.equal(ids[0],'Film the drill today','today\x27s work stays on top');
+    assert.ok(ids.indexOf('quarterly taxes')<ids.indexOf('Low no-day')||!ids.includes('Low no-day'),'low work stays under it');
+    assert.match(c.rankTagsHtml(tax),new RegExp('LATE · '+late+' DAYS'));
+    const keys=v.shown.map(t=>c.rankKey(t,c.Date.now()));for(let i=1;i<keys.length;i++)assert.ok(keys[i]>=keys[i-1],at+': rows stay in key order at '+i);
+  }
+  function rankDueOf(t){return t.date||'';}
+});
+
+// Round 20 (change C1): a logger who opens every fifth day logged a sick day (sleep and energy, Off not ticked) and
+// stayed away four days. BTH read 0 with nothing said, and marking the sick day off two weeks later left it at 4:
+// the off day joined the gaps on either side into one run longer than his normal gap.
+test('V261 change C1 a logged sick day that ended the BTH streak is named, and marking it off brings the streak back',()=>{
+  function build(last){
+    const c=app({},'2027-08-15T21:00:00-04:00'),DAY=()=>({habitsV:2,habits:{bthBlock:true},posted:true,reading:true,sleep:'7',energy:'6'});let n=0;
+    for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<last;d.setDate(d.getDate()+5)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;if(k==='2027-08-10')c.setLog(day.id,{sleep:'11',energy:'1'});else{c.setLog(day.id,DAY());if(k<'2027-08-10')n++;}}
+    return {c,n};
+  }
+  let {c,n}=build('2027-08-15');
+  go(c,'2027-08-15');
+  assert.ok(n>30,'a long run of BTH days sat behind the sick day');
+  assert.equal(c.bthStreak(),0,'Sun Aug 15: the logged sick day ended it');
+  const cut=plain(c.bthCutKey());assert.equal(cut.k,'2027-08-10');assert.ok(cut.n>25&&cut.n<=n,'the run counted behind it');n=cut.n;
+  const h=c.bthCutHtml();
+  assert.equal(text(h),'BTH restarted after Tue: logged with no BTH work, after a '+n+'-day run. Sick or resting that day? Mark it off and the streak comes back. MARK TUE OFF');
+  assert.match(h,/id="bth-cut-off"[^>]*onclick="bthCutOff\('2027-08-10'\)"/);
+  assert.ok(c.originalToday().includes('id="bth-cut"'),'it shows on Today under the streak line');
+  c.bthCutOff('2027-08-10');
+  assert.equal(c.bthStreak(),n,'marked off: the streak is back');
+  assert.equal(c.bthCutKey(),null,'and nothing is named');
+  // The trial path: he keeps logging, then marks the sick day off from Mark days off two weeks later.
+  ({c,n}=build('2027-08-28'));
+  go(c,'2027-08-28');
+  assert.equal(c.bthStreak(),3,'Aug 15, 20 and 25 since the sick day');
+  assert.equal(c.bthCutKey(),null,'Aug 10 is past the catch-up week: not named');
+  c.setOffDays(['2027-08-10'],true);
+  assert.equal(c.bthStreak(),3+cut.n,'the off day ends the quiet gaps on either side instead of joining them');
+  // A short run behind a logged day with no BTH work is not worth a notice.
+  const s=app({},'2027-08-15T21:00:00-04:00');
+  ['2027-08-07','2027-08-08'].forEach(k=>{const d=s.ensureOperatorDay(k);d.submitted=true;s.setLog(d.id,{habitsV:2,habits:{bthBlock:true},posted:true,reading:true,sleep:'7',energy:'6'});});
+  const sick=s.ensureOperatorDay('2027-08-09');sick.submitted=true;s.setLog(sick.id,{sleep:'11',energy:'1'});
+  go(s,'2027-08-10');
+  assert.equal(s.bthCutKey(),null,'two BTH days behind it');
+});
+
+// Round 20 (heavy C1): holiday dinners, a party, a recovery walk, a sick day, a packed lunch and a priced vacation
+// hotel were filed as BTH work, counted for the BTH streak, and MARK DONE said "BTH task done".
+test('V262 heavy C1 holidays, parties, sick days, walks, packing and priced trips are personal; BTH work around them is not',()=>{
+  const c=app(hub([])),P=(title,importance)=>c.ckPersonal({id:'x',title,importance});
+  for(const s of ['Christmas eve dinner','New years eve party','Recovery walk','Valentines dinner','Feeling sick, rest','First day shift pack lunch','Pack for the trip','Thanksgiving at mom\'s','Easter brunch','Surprise party for Jay','Walk the dog','Nap','Plan the road trip','Sick day','Kids sick, stay home'])
+    assert.equal(P(s),true,s);
+  for(const s of ['Book the vacation hotel $300','Christmas gifts $200','Flights to Atlanta $420'])assert.equal(P(s,'money'),true,s+' (a price does not make it BTH)');
+  for(const s of ['Christmas promo email','Christmas sale for Stay Ready','New year offer post','Film the recovery walk drill','Walkthrough video of the app','Pack the camp bags for the clinic','Thanksgiving content batch','Holiday giveaway reel','Record the rest day mobility video','Write the walk-through script','Walk-through of the new cockpit','New years offer'])
+    assert.equal(P(s),false,s);
+  for(const s of ['Book the hotel for the camp $300','Pay the editor $300','Flights for the client shoot $420','BTH holiday dinner for members $500','Hotel for the clinic $250','Flights for the client $380'])assert.equal(P(s,'money'),false,s+' stays BTH money');
+  // The streak: a finished personal task is not a BTH work day.
+  const d=app(hub([{id:'p1',title:'Christmas eve dinner',status:'done',doneAt:'2026-11-16T19:00:00-05:00',addedAt:'2026-11-16T09:00:00-05:00',source:'app'}]),'2026-11-16T21:00:00-05:00');
+  assert.equal(plain(d.hubDoneDayMap())['2026-11-16'],undefined,'not counted as a BTH day');
 });

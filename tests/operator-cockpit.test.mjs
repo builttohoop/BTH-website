@@ -58,7 +58,7 @@ test('C3 rankTasks: money first, then due day, then age; undated after dated; do
     task('n-old',{addedAt:'2026-10-01T12:00:00.000Z'}),task('n-overdue',{date:'2026-11-10'}),
     task('b-tie'),task('a-tie'),
   ].map(t=>c.hubV2(t,t));
-  assert.deepEqual(c.rankTasks(list,now).map(t=>t.id),['m-due-mon','m-undated','n-due-thu','n-due-fri','n-old','a-tie','b-tie','n-undated','l-due-today','n-overdue']);
+  assert.deepEqual(c.rankTasks(list,now).map(t=>t.id),['m-due-mon','m-undated','n-due-thu','n-due-fri','n-overdue','n-old','a-tie','b-tie','n-undated','l-due-today'],'round 20 (change C2): OLD sits under fresh dated work, over no-day work of its tier');
   assert.deepEqual(c.rankTasks(list,now).map(t=>t.id),c.rankTasks([...list].reverse(),now).map(t=>t.id),'input order never matters');
 });
 
@@ -229,7 +229,7 @@ test('C12 year trials: late work sinks to OLD, a drag holds 14 days, a pin made 
     task('added-today',{importance:'low',addedAt:'2026-11-18T14:30:00.000Z'})].map(t=>t.id==='added-today'||t.id.startsWith('filler')?t:{...t,addedAt:'2026-11-16T12:00:00.000Z'});
   const c=app({bth_hub_tasks_v1:{version:1,schema:2,tasks}}),now=c.now(),L=c.hubLoad().tasks,get=id=>L.find(t=>t.id===id);
   assert.equal(c.rankIsOld(get('late'),now),true,'8 days late is OLD');assert.equal(c.rankIsOld(get('slip'),now),false,'3 days late is not');
-  const ids=c.rankTasks(L,now).map(t=>t.id);assert.equal(ids.at(-1),'late','OLD sorts under all fresh work');assert.equal(ids[0],'held','a fresh drag holds');
+  const ids=c.rankTasks(L,now).map(t=>t.id);assert.ok(ids.indexOf('late')>ids.indexOf('slip')&&ids.indexOf('late')===ids.indexOf('fresh-a')-1,'round 20 (change C2): OLD sorts under fresh dated work, over no-day work');assert.equal(ids[0],'held','a fresh drag holds');
   assert.equal(c.rankPinned(get('stale-pin'),now),false,'a drag from 29 days ago no longer holds');assert.ok(ids.indexOf('stale-pin')>ids.indexOf('fresh-b'),'it ranks itself again (low)');
   // Pin the OLD task to the top now: it went old before the pin, so the pin holds and the task leaves OLD.
   const lateT=get('late');lateT.rankOverride=-20;lateT.fieldsAt={rank:new Date(now).toISOString()};

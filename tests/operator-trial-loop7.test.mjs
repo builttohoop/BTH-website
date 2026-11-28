@@ -77,7 +77,8 @@ test('V3 a row moved between dated rows stays between them on the days after',()
   const at='2026-11-16T21:00:00-05:00';
   assert.ok(k(m,at)<k(a,at)&&k(a,at)<k(b,at)&&k(b,at)<k(n,at),'money, then six days late, then due today, then no day');
   assert.equal(k(b,at),k(b,'2026-11-20T21:00:00-05:00'),'a key does not move with the clock');
-  assert.ok(k(a,'2026-11-18T21:00:00-05:00')>10000,'more than a week late is OLD, below all fresh work');
+  const at18='2026-11-18T21:00:00-05:00';assert.ok(c.rankIsOld(a,+new Date(at18)),'more than a week late is OLD');
+  assert.ok(k(a,at18)>k(b,at18)&&k(a,at18)<k(n,at18),'round 20 (change C2): OLD ranks under fresh dated work and over no-day work');
   const older={id:'o',status:'open',date:'2026-10-01',addedAt:A};
   assert.ok(k(a,'2026-11-25T21:00:00-05:00')<k(older,'2026-11-25T21:00:00-05:00'),'in OLD, the most recently due is first');
 });
@@ -109,9 +110,10 @@ test('V4 a typed clock time means one instant, worked out from how the day was n
   // no time: the day words are unchanged
   assert.deepEqual(plan('today film the drill'),['2026-11-18',null]);assert.deepEqual(plan('tomorrow film the drill'),['2026-11-19',null]);
   assert.deepEqual(plan('Thu film the drill'),['2026-11-19',null]);assert.deepEqual(plan('film the drill'),[c.ckToday(),null]);
-  // The preview names the operator day, matching the row and move box.
-  assert.match(c.qaSummary(c.parseQuickAdd('Fri: call the supplier at 3am')),/^Call the supplier → Fri, Nov 20 · 3:00 AM · 30 min$/);
-  assert.match(c.qaSummary(c.parseQuickAdd('today call the supplier at 3am')),/→ Wed, Nov 18 · 3:00 AM · /);
+  // The preview names the operator day, matching the row and move box. Round 20 (nights C2): a time after midnight
+  // shows its own calendar morning and whose night it is.
+  assert.equal(c.qaSummary(c.parseQuickAdd('Fri: call the supplier at 3am')),'Call the supplier → Sat, Nov 21 · 3:00 AM (Fri night) · 30 min');
+  assert.ok(c.qaSummary(c.parseQuickAdd('today call the supplier at 3am')).includes('→ Thu, Nov 19 · 3:00 AM (Wed night) · '));
   // Default 06:00 end: Friday 5 AM ends Friday operator day on Saturday morning.
   const d=app({},'2026-11-16T21:00:00-05:00'),dp=s=>{const p=d.parseQuickAdd(s),k=d.qaDate(p);return[k,p.time?d.qaWhen(k,p.time,30).start:null];};
   assert.deepEqual(dp('Fri: open the gym at 5am'),['2026-11-20','2026-11-21T05:00:00-05:00']);
@@ -124,7 +126,7 @@ test('V5 a typed task lands on the instant its row names, is not LATE before its
   const c=app(NIGHT,'2026-11-19T02:04:00-05:00');
   c.el('qa-input').value='Fri: call the supplier at 3am';const t=c.quickAdd();
   assert.equal(t.date,'2026-11-20','it belongs to Friday operator day');assert.equal(t.when.start,'2026-11-21T03:00:00-05:00');
-  let h=text(c.rankListHtml());assert.match(h,/Call the supplier .*Fri, Nov 20 3:00 AM/);assert.doesNotMatch(h,/LATE/);
+  let h=text(c.rankListHtml());assert.match(h,/Call the supplier .*Sat, Nov 21 3:00 AM · Fri night/);assert.doesNotMatch(h,/LATE/);
   c.el('qa-input').value='today: pick up the uniform at 4pm';const u=c.quickAdd();
   assert.equal(u.when.start,'2026-11-19T16:00:00-05:00');assert.doesNotMatch(text(c.rankListHtml()),/LATE/,'nothing typed for later today is late');
   // A time still ahead is never LATE, even on a row whose day reads as past.
