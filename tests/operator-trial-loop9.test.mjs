@@ -135,7 +135,7 @@ test('V54 Mon: typed on a Monday is next Monday; Tue: is tomorrow; today: is tod
 
 // change C5 (round 9): a usual skip day says so in the review, the way the streak treats it.
 test('V55 the week review names a usual skip day as streak kept',()=>{
-  assert.match(source,/missed:quietRv\(k\)\?'Your usual skip · streak kept, not graded':'Missed'/);
+  assert.match(source,/missed:quietRv\(k\)\?'Your usual skip · streak kept, not graded':gapQuietFn\(\)\(k\)\?'Gym day, no session within 2 days · scores 0':'Missed'/);
 });
 
 // change C8 (round 9): shopping errands are personal, BTH shopping-cart work is not.

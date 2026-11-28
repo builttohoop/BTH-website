@@ -195,7 +195,7 @@ test('V9 "ask me first, then count": an unanswered gap holds the streak and does
   // He says NO, MISSED: now they count.
   c.dismissGap('2026-11-15');s=c.updateBests();
   assert.equal(s.cur.bth,0);assert.equal(s.cur.read,0);assert.equal(c.dayState('2026-11-14'),'missed');
-  w=text(c.renderWeekReview());assert.match(w,/Missed/);assert.doesNotMatch(w,/Not answered yet/);
+  w=text(c.renderWeekReview());assert.match(w,/Missed/);assert.doesNotMatch(w,/Not answered yet/);assert.doesNotMatch(w,/Gym day, no session/,'a day he called missed is plain Missed (round 17)');
   assert.doesNotMatch(c.todayStreakText(s),/held/);
   // He says YES, DAYS OFF: the streak carries on as if the gap were not there.
   c=afterGap('2026-11-16');assert.equal(c.gapOff(),3);s=c.updateBests();assert.equal(s.cur.bth,4);assert.doesNotMatch(c.todayStreakText(s),/held/);

@@ -210,3 +210,69 @@ test('V243 quick C1 a weekday with a time still ahead today is today; past it, n
   c=app({},'2027-01-08T23:30:00-05:00');
   assert.equal(plan(c,'shift Fri at 2am')[0],'2027-01-08','Fri 2 AM typed Fri 11:30 PM: the night still ahead of this operator day');
 });
+
+// Round 17 (heavy C1): "My day ends at 23:00" made 07:00 Monday read Sunday for a month.
+test('V245 heavy C1 a bedtime day end turns over at midnight, mornings stay on their own date',()=>{
+  let c=app({},'2027-02-01T07:00:00-05:00');
+  assert.equal(c.todayKey(),'2027-02-01','06:00 default: 07:00 Monday is Monday');
+  c.setOpCutoff('23:00');
+  assert.equal(c.cutoffTime(),'00:00','a bedtime becomes midnight');
+  assert.equal(c.todayKey(),'2027-02-01','07:00 Monday is still Monday');
+  assert.match(c.lastToast||'',/23:00 is a bedtime/,'he is told why');
+  c=app({bth_opday_cutoff:'23:00'},'2027-02-01T07:00:00-05:00');
+  assert.equal(c.cutoffTime(),'00:00','a stored bedtime reads as midnight');
+  assert.equal(c.todayKey(),'2027-02-01');
+  c=app({bth_opday_cutoff:'12:00'},'2027-02-01T11:30:00-05:00');
+  assert.equal(c.cutoffTime(),'12:00','noon is still a day end');
+  assert.equal(c.todayKey(),'2027-01-31','before a noon day end it is the night before');
+  c=app({bth_opday_cutoff:'12:01'},'2027-02-01T11:30:00-05:00');
+  assert.equal(c.todayKey(),'2027-02-01','one minute past noon is a bedtime');
+});
+
+// Round 17 (heavy C2): clearing finished tasks older than 90 days cut the BTH streak from 30 to 24.
+test('V246 heavy C2 the 90-day cleanup and sync keep the days old finished BTH tasks counted',()=>{
+  const t=(id,doneAt)=>({id,title:'BTH '+id,status:'done',source:'app',doneAt,addedAt:doneAt});
+  const c=app(hub([t('hub-a','2027-01-10T12:00:00-05:00'),t('hub-b','2027-01-11T12:00:00-05:00'),t('hub-c','2027-04-10T12:00:00-04:00'),t('hub-d','2027-04-11T12:00:00-04:00')]),'2027-04-18T12:00:00-04:00');
+  assert.ok(c.hubDoneDayMap()['2027-01-10'],'before: Jan 10 counts');
+  c.hubClearDone();
+  assert.equal(c.hubLoad().tasks.map(x=>x.id).join(),'hub-c,hub-d','the 90+ day ones are gone from the store');
+  const m=c.hubDoneDayMap();
+  assert.ok(m['2027-01-10']&&m['2027-01-11'],'their days still count');
+  assert.ok(m['2027-04-10'],'recent ones still count');
+  // a sync that no longer lists them keeps them too
+  c.hubMerge({tasks:[],removed:['hub-c']});
+  assert.ok(c.hubDoneDayMap()['2027-04-10'],'a sync drop keeps the day');
+  // undone in the store: live state wins
+  const s=c.hubLoad();s.tasks.find(x=>x.id==='hub-d').status='open';c.save('bth_hub_tasks_v1',s);
+  assert.ok(!c.hubDoneDayMap()['2027-04-11'],'an undone task does not count');
+  // REMOVE by hand takes it off the ledger
+  const r=c.hubLoad();r.tasks.find(x=>x.id==='hub-d').status='done';c.save('bth_hub_tasks_v1',r);
+  assert.ok(c.hubDoneDayMap()['2027-04-11']);
+  c.hubRemove('hub-d');
+  assert.ok(!c.hubDoneDayMap()['2027-04-11'],'REMOVE takes the day off');
+});
+test('V246b heavy C2 the cleanup and the sync stamp the ledger even before the streak was ever read',()=>{
+  const t=(id,doneAt)=>({id,title:'BTH '+id,status:'done',source:'app',doneAt,addedAt:doneAt});
+  let c=app(hub([t('hub-a','2027-01-10T12:00:00-05:00')]),'2027-04-18T12:00:00-04:00');
+  c.hubClearDone();
+  assert.equal(c.hubLoad().tasks.length,0);
+  assert.ok(c.hubDoneDayMap()['2027-01-10'],'cleanup first thing: the day still counts');
+  c=app(hub([t('hub-a','2027-01-10T12:00:00-05:00')]),'2027-04-18T12:00:00-04:00');
+  c.hubMerge({tasks:[],removed:['hub-a']});
+  assert.equal(c.hubLoad().tasks.length,0);
+  assert.ok(c.hubDoneDayMap()['2027-01-10'],'sync first thing: the day still counts');
+});
+
+// Round 17 (change C2): a blank gym day he was never asked about read only "Missed" and the week went F.
+test('V247 change C2 a blank planned gym day is not graded while a session can still move onto it, then says why it scores 0',()=>{
+  const c=app({},'2027-05-11T21:00:00-04:00');
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-10';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,d.getDay()===1?{}:[2,3,5].includes(d.getDay())?FULL:REST);}
+  const mon=c.ensureOperatorDay('2027-05-10');mon.submitted=true;c.setLog(mon.id,{});go(c,'2027-05-11');
+  c.reviewOffset=0;let h=text(c.renderWeekReview());
+  assert.match(h,/Your usual skip · streak kept, not graded/,'Tue: Mon is his usual skip, not graded yet');
+  assert.doesNotMatch(h,/Gym day, no session/);
+  const log=(k,l)=>{const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,l);};
+  log('2027-05-11',REST);go(c,'2027-05-12');log('2027-05-12',REST);go(c,'2027-05-13');
+  c.reviewOffset=0;h=text(c.renderWeekReview());
+  assert.match(h,/Gym day, no session within 2 days · scores 0/,'Thu: the window shut, and the row says why it scores 0');
+});
