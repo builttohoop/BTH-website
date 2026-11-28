@@ -181,3 +181,32 @@ test('V241 C6 on screen far work shows below the OLD rows, rows stay in key orde
   assert.equal(c.rankFar(pile[0],now),true);assert.equal(c.rankFar(pile[5],now),false,"26 days out is not far");
   assert.ok(c.rankMove("aug",0));assert.equal(c.rankView().shown[0].id,"aug","a drag to the top holds");assert.equal(c.rankFar(c.hubLoad().tasks.find(x=>x.id==="aug"),now),false,"a pinned row is not far");
 });
+
+// Round 17 (change): the morning after a skipped gym day the Gym streak read 0, then jumped back to 26 once he trained.
+test('V242 C12 a blank gym day holds the Gym streak while a session can still move onto it, then ends it',()=>{
+  const setup=()=>{const c=app({},'2027-05-11T21:00:00-04:00');
+    for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-10';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,d.getDay()===1?{}:[2,3,5].includes(d.getDay())?FULL:REST);}
+    const mon=c.ensureOperatorDay('2027-05-10');mon.submitted=true;c.setLog(mon.id,{});go(c,'2027-05-11');return c;};
+  const log=(c,k,l)=>{const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,l);};
+  let c=setup();const held=c.gymStreak();
+  assert.ok(held>=10,'Tue, before he trains: Mon is his usual skip and a session can still move onto it: '+held);
+  assert.equal(c.gapGymBlank('2027-05-10'),false,'not blank yet');
+  log(c,'2027-05-11',REST);go(c,'2027-05-12');assert.equal(c.gymStreak(),held,'Wed, two days after: still held');
+  log(c,'2027-05-12',FULL);go(c,'2027-05-13');assert.equal(c.gapGymBlank('2027-05-10'),false,'Wed session covers Mon');assert.ok(c.gymStreak()>held,"Wed session counts on top: "+c.gymStreak());
+  c=setup();log(c,'2027-05-11',REST);go(c,'2027-05-12');log(c,'2027-05-12',REST);go(c,'2027-05-13');
+  assert.equal(c.gapGymBlank('2027-05-10'),true,'Thu, no session within two days: the window has shut, Mon is missed');
+});
+
+// Round 17 (quick C1): "dentist Fri at 5pm" typed Friday 3:10 PM went to next Friday, a week late.
+test('V243 quick C1 a weekday with a time still ahead today is today; past it, next week',()=>{
+  const plan=(c,s)=>{const p=c.parseQuickAdd(s),d=c.qaDate(p);return[d,p.time?c.qaWhen(d,p.time,30).start:null];};
+  let c=app({},'2027-01-08T15:10:00-05:00');
+  assert.deepEqual(plan(c,'dentist Fri at 5pm'),['2027-01-08','2027-01-08T17:00:00-05:00'],'Fri 5 PM typed Fri 3:10 PM: today');
+  assert.equal(plan(c,'dentist Fri at 2pm')[0],'2027-01-15','2 PM already passed: next Friday');
+  assert.equal(plan(c,'dentist Fri at 3pm')[0],'2027-01-15','3 PM, ten minutes past: next Friday');
+  assert.equal(plan(c,'Jan 15: dentist at 5pm')[0],'2027-01-15','an explicit date a week out stays on that date');
+  assert.equal(plan(c,'call Sat at 10am')[0],'2027-01-09','another weekday: unchanged');
+  assert.equal(plan(c,'Fri: dentist')[0],'2027-01-15','a weekday with no time is unchanged');
+  c=app({},'2027-01-08T23:30:00-05:00');
+  assert.equal(plan(c,'shift Fri at 2am')[0],'2027-01-08','Fri 2 AM typed Fri 11:30 PM: the night still ahead of this operator day');
+});

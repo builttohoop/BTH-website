@@ -806,7 +806,9 @@ function gapGymPlanned(k){var p=k.split('-').map(Number),d=new Date(p[0],p[1]-1,
 function gapLogAt(k){var day=findOperatorDay(k);return day?(day.log||{}):(legacyLoad('bth_d_',k)||{});}
 // A session moved a day or two (logged within two days either side) still counts: he trained, just not on the plan.
 function gapGymMoved(k){var p=k.split('-').map(Number);return [-2,-1,1,2].some(function(o){return !!gapLogAt(dateKey(new Date(p[0],p[1]-1,p[2]+o,12))).gym;});}
-function gapGymBlank(k){var lg=gapLogAt(k);return !lg.off&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k);}
+// Round 17: only once the two days after it have passed; until then a session may still move onto it.
+function gapGymWindowShut(k){var p=k.split('-').map(Number);return dateKey(new Date(p[0],p[1]-1,p[2]+2,12))<todayKey();}
+function gapGymBlank(k){var lg=gapLogAt(k);return !lg.off&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&gapGymWindowShut(k);}
 function gapQuietGraded(){var q=gapQuietFn();return function(k){return q(k)&&!gapGymBlank(k);};}
 function gapQuietFn(){return keep('quiet',gapQuietMake);}
 function gapQuietMake(){var act=gapActive(),ta=gapTaskActive(),memo={},open=dateKey(operatorDate(OPERATOR_STATE.activeDayId));
@@ -1573,7 +1575,9 @@ function qaDate(p){
   var tp=p.time.split(':').map(Number),cal=dateKey(new Date(now)),at;
   function on(key){var d=operatorDate(key);d.setHours(tp[0],tp[1],0,0);return d.getTime();}
   function opOf(ms){return dateKey(opDate(new Date(ms)));}
-  if(p.date&&rel===null){var named=add(p.date,tp[0]*60+tp[1]<cutoffMinutes()?1:0);at=on(named);if(p.dayWk&&at<=now)at=on(add(named,7));return opOf(at);}
+  if(p.date&&rel===null){var named=add(p.date,tp[0]*60+tp[1]<cutoffMinutes()?1:0);at=on(named);if(p.dayWk&&at<=now)at=on(add(named,7));
+    // Round 17 (quick C1): the parser puts a weekday that is today a week out; with a time still ahead today, it is today.
+    if(p.dayWk&&on(add(named,-7))>now)at=on(add(named,-7));return opOf(at);}
   if(!rel){at=on(cal);if(at<=now)at=on(add(cal,1));}
   else at=on(add(tp[0]*60+tp[1]<cutoffMinutes()?cal:base,rel));
   // Never on a day already closed: after an early submit the next open day is the first one a task can land on.

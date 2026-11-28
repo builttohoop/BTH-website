@@ -25,7 +25,8 @@ const thursday='2026-12-03T19:30:00-05:00';
 for(const [n,line,day,start] of [
  [100,'Fri: call the editor at 3am','2026-12-04','2026-12-05T03:00:00-05:00'],
  [101,'Tue 2am: render the edit','2026-12-08','2026-12-09T02:00:00-05:00'],
- [102,'Thu 3am: upload the podcast','2026-12-10','2026-12-11T03:00:00-05:00']
+ // Round 17 (quick C1): typed Thu 7:30 PM, Thursday's 3 AM is still ahead tonight, so it is today, not next week.
+ [102,'Thu 3am: upload the podcast','2026-12-03','2026-12-04T03:00:00-05:00']
 ])test(`V${n} ${line} stays in the named operator day`,()=>{
  const c=app({},thursday);assert.deepEqual(plan(c,line),[day,start]);
  c.el('qa-input').value=line;c.placeTask=()=>{};const t=c.quickAdd();
