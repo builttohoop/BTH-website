@@ -90,3 +90,12 @@ test('V146 fewer than two logged days and five lapsed days show no grade, not fi
   go(c,'2026-12-08');for(let d=17;d<=21;d++)assert.equal(c.getLog('2026-11-'+d).offAuto,true);
   const h=week(c),w=text(h);assert.match(w,/No grade for this week/);assert.doesNotMatch(w,/5 days off|6 days off|\/100 AVG/);
 });
+
+// Round 17 (breaks C1): "You gave me an A+, then three weeks later you made it an F behind my back." The empty week
+// quoted last week's grade without the days still waiting on an answer, which later lapse and score 0.
+test('V244 the Last week quote says how many days are not answered yet and that they score 0 if left',()=>{
+  const c=owner();c.reviewOffset=0;let h=text(c.renderWeekReview());
+  assert.match(h,/Last week: \S+ · \d+\/100 · 3 not answered yet, score 0 if left/,h.slice(0,300));
+  c.dismissGap(ASKED.at(-1));c.reviewOffset=0;h=text(c.renderWeekReview());
+  assert.match(h,/Last week: \S+ · \d+\/100/);assert.doesNotMatch(h,/not answered yet/,'answered: no warning');
+});
