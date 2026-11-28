@@ -252,8 +252,8 @@ test('S18 on a rest day Training is not owed: two habits make the full day, and 
   assert.match(c.habitsHtml({habitsV:2,gymDay:true,habits:{bthBlock:true},posted:true}),/HABITS · 2\/3</);
   c.setLog('2026-11-16',{habitsV:2,gymDay:false});
   // Round 7 (breaks C4): the BTH streak counts BTH work, so the hint names that rule on any day until it counts.
-  assert.equal(c.todayStreakText({cur:{bth:0,gym:0,read:0}}),'Streaks · BTH 0 · Gym 0 · Read 0 · BTH counts a day with BTH work done or a BTH task finished');
-  c.setLog('2026-11-16',{habitsV:2,gymDay:true});assert.match(c.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done or a BTH task finished$/);
+  assert.equal(c.todayStreakText({cur:{bth:0,gym:0,read:0}}),'Streaks · BTH 0 · Gym 0 · Read 0 · BTH counts a day with BTH work done, BTH hours logged or a BTH task finished');
+  c.setLog('2026-11-16',{habitsV:2,gymDay:true});assert.match(c.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done, BTH hours logged or a BTH task finished$/);
 });
 
 test('S19 Today puts Habits above the schedule, right under the running list',()=>{

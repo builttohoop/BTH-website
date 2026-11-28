@@ -646,14 +646,15 @@ function bthCountText(l){l=l||{};if(l.habitsV===2)return HABITS.filter(function(
 // with "BTH work done" ticked or a BTH task finished; Training and Content keep their own lines, and the day's
 // grade still weighs all three. A day from before the habits card keeps its six-box rule.
 function hubDoneDayMap(){return keep('doneDays',function(){var m={},hist=load('bth_sched_hist')||[];hubLoad().tasks.forEach(function(t){var ms=Date.parse(t&&t.doneAt);if(t&&t.status==='done'&&!isNaN(ms)&&!(CK_PERSONAL&&ckPersonal(t))){var k=opDayKeyAt(ms,hist);m[k]=(m[k]||0)+1;}});return m;});}
-function bthWorkDay(l,key,done){l=l||{};if(l.off)return false;if(done&&done[key])return true;if(l.habitsV===2)return habitOn(l,HABITS[0]);return hasLogData(l)&&BTH_ITEMS.every(function(it){return l[it.key];});}
+// Round 16 (breaks C5): BTH hours typed in the log are BTH work, tick or not. An hour logged without the tick ended a 22-day streak.
+function bthWorkDay(l,key,done){l=l||{};if(l.off)return false;if(done&&done[key])return true;if(parseFloat(l.bthHrs)>0)return true;if(l.habitsV===2)return habitOn(l,HABITS[0]);return hasLogData(l)&&BTH_ITEMS.every(function(it){return l[it.key];});}
 function bthStreak(){var done=hubDoneDayMap(),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var k=dateKey(d);if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[h.key]);}
 // Whether Today talks in habits (x/3) or the old six boxes: a day already scored on habits, or, once the
 // cockpit is on, a day with none of the six boxes ticked.
 function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&&!BTH_ITEMS.some(function(it){return log[it.key];});}
 // Gym counts only on scheduled gym days. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
-function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnHabitDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
+function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnHabitDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k)&&!gapGymBlank(k))return;return false;});return n;}
 function readStreak(){return calcStreak(function(l){return!!l.reading;});}
 // Saves a best the moment a streak beats it, from Today and on every day close. Never lowers one.
 function streaksNow(){return{bth:bthStreak(),gym:gymStreak(),read:readStreak()};}
@@ -798,6 +799,15 @@ function gapRuns(a,act){
 // is QUIET when skipping days is his pattern (5+ gaps in the six weeks before it) and the run is no longer than
 // his normal gap. A quiet day is not asked about and does not break a streak; it is not graded
 // in the weekly grade. A daily logger has no such pattern, so a day he skips is still asked about and can still end a streak.
+// Round 16 (change C12): a blank day with a gym session planned stays quiet (not asked about, BTH and Read
+// streaks kept), but the week grade counts it as missed and it ends the Gym streak. Forgiving it graded a
+// week with zero gym days A+ and kept the Gym streak climbing.
+function gapGymPlanned(k){var p=k.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),list;if(scheduleIsSample()){var m=calGymMap();if(Object.prototype.hasOwnProperty.call(m,k))return m[k];}list=schedFor(k);return list.some(function(i){return isGymItem(i)&&schedLive(i,k)&&schedOnHabitDay(i,d.getDay(),list);});}
+function gapLogAt(k){var day=findOperatorDay(k);return day?(day.log||{}):(legacyLoad('bth_d_',k)||{});}
+// A session moved a day or two (logged within two days either side) still counts: he trained, just not on the plan.
+function gapGymMoved(k){var p=k.split('-').map(Number);return [-2,-1,1,2].some(function(o){return !!gapLogAt(dateKey(new Date(p[0],p[1]-1,p[2]+o,12))).gym;});}
+function gapGymBlank(k){var lg=gapLogAt(k);return !lg.off&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k);}
+function gapQuietGraded(){var q=gapQuietFn();return function(k){return q(k)&&!gapGymBlank(k);};}
 function gapQuietFn(){return keep('quiet',gapQuietMake);}
 function gapQuietMake(){var act=gapActive(),ta=gapTaskActive(),memo={},open=dateKey(operatorDate(OPERATOR_STATE.activeDayId));
   function wide(k){var p=k.split('-').map(Number),run=[k],b=new Date(p[0],p[1]-1,p[2],12),f=new Date(b),sn=state(k)==='seen',s,i,x;
@@ -1136,7 +1146,7 @@ function hubMerge(data){
 // from today", so every dated row's key fell by 1 each midnight and walked past the pin. The due part is
 // now the due day itself (RANK_DAY_STEP per calendar day since RANK_REF), a number that never changes
 // with the clock. Only crossing the OLD line moves a task, and that is one jump, not a drift.
-var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD=10000,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_BATCH_DAYS=7,RANK_BATCH_MAX=10,RANK_MONEY_IDLE=30;
+var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD=10000,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_BATCH_DAYS=7,RANK_BATCH_MAX=10,RANK_MONEY_IDLE=30,RANK_FAR_DAYS=30,RANK_FAR=20000;
 function rankDays(a,b){return Math.round((Date.parse(a+'T12:00:00')-Date.parse(b+'T12:00:00'))/86400000);}
 function rankDue(t){return t.date||hubStartDay(t.when&&t.when.start,t.when&&t.when.end);}
 // How many days past due the task is beyond the old line, by the operator day `onDay`; <=0 = fresh.
@@ -1165,7 +1175,10 @@ function rankAuto(t,now){
   if(due&&!idle)dueC=Math.max(0,Math.min(RANK_NO_DAY-1,rankDays(due,'2020-01-01')*RANK_DAY_STEP));
   if(idle)dueC=RANK_NO_DAY+50;
   var old=rankOldBy(t,today,now);if(old>0)return RANK_OLD+tier+(RANK_NO_DAY-dueC);
-  var added=Date.parse(t.addedAt||'');
+  var added=Date.parse(t.addedAt||''),age=isNaN(added)?0:Math.max(0,Math.min(0.039,(added-RANK_REF)/864e9*0.039));
+  // Round 16 (nights C6): "Jun 30: renew the domain" typed in December sat at #2 above late work. Work due more
+  // than RANK_FAR_DAYS out waits below everything, OLD included, in day order, and joins the list a month before.
+  if(due&&!idle&&rankDays(due,today)>RANK_FAR_DAYS)return RANK_FAR+tier+dueC+age;
   return tier+dueC+(isNaN(added)?0:Math.max(0,Math.min(0.039,(added-RANK_REF)/864e9*0.039)));
 }
 // A pin counts while it is under RANK_PIN_DAYS old, on any task.
@@ -1174,6 +1187,8 @@ function rankPinned(t,now){
   var at=Date.parse(t.fieldsAt&&t.fieldsAt.rank||'');return !isNaN(at)&&now-at<RANK_PIN_DAYS*86400000;
 }
 function rankKey(t,now){return rankPinned(t,now)?t.rankOverride:rankAuto(t,now);}
+// Round 16 (nights C6): due more than RANK_FAR_DAYS out and not pinned: its key is RANK_FAR+, below OLD.
+function rankFar(t,now){if(rankPinned(t,now)||rankMoneyIdle(t,now))return false;var due=rankDue(t);return !!due&&rankDays(due,dateKey(opDate(new Date(now))))>RANK_FAR_DAYS;}
 function rankIsOld(t,now){return !rankPinned(t,now)&&rankOldBy(t,dateKey(opDate(new Date(now))),now)>0;}
 function rankTasks(tasks,now){
   now=now===undefined?Date.now():now;
@@ -1579,9 +1594,11 @@ function quickAddHtml(){
     +'<button class="ck-mic'+(qaRec?' on':'')+'" id="qa-mic" aria-label="Say a task" aria-pressed="'+!!qaRec+'" onclick="qaMic()"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>'
     +'<div class="input-sub ck-qa-preview" id="qa-preview" aria-live="polite">'+esc(p)+'</div><button class="btn-primary" onclick="quickAdd()">ADD TASK</button></div>';
 }
+// Round 16 (heavy C6): "schedule posts for vacation week" was filed personal (the escape list had "post", not
+// "posts"). Plurals and the content words (reels, carousels, captions, content, videos, launch, members) escape too.
 // Personal items (family, kids, food prep, appointments) are not BTH work: a quick add keeps them on their
 // day and never drops them into a BTH block. PLACE in the task detail still puts one in a block if he asks.
-var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(running|new) shoes|clothes)\b|^(?!.*\b(?:promo|camp|sale|email|post|clip|film|record)\b).*\b(?:oil change|car wash|wash the car|dry clean(?:ing|er)?|tak(?:e|ing)(?: out)? the trash|trash (?:day|bags?|cans?|pickup)|garbage(?! time)|recycling|barber|flights?|hotel|vacation|vacuum|dishes|mow|lawn|yard work|plumber|mechanic|(?:the|a) vet|vet (?:appointment|visit|bill)|pharmacy|prescription|DMV|car (?:registration|insurance|inspection)|tires|(?:clean|sweep|organize)(?: out)? the (?:house|kitchen|bathroom|room|apartment|car|garage)|mom|mother|dad|father|grandma|grandpa|flowers|dinner (?:prep|reservation)|(?:prep|prepare|cook|reserve|book)(?: the| a)? (?:(?:valentine|birthday|anniversary|thanksgiving|christmas) )?dinner|(?:valentine|birthday|anniversary|thanksgiving|christmas|holiday)(?: eve)? (?:gifts?|presents?)|(?:celebrate|celebrating)(?: my| our| the)? (?:valentine|birthday|anniversary|thanksgiving|christmas))\b/i;
+var CK_PERSONAL=/\b(kids?|family|son|daughter|wife|girlfriend|date night|food prep|meal prep|grocer(y|ies)|dentist|doctor|haircut|laundry|school (pick ?up|drop ?off)|pick ?up the kids?|birthday party|shopping(?! cart)|errands?|(running|new) shoes|clothes)\b|^(?!.*\b(?:promos?|camps?|sales?|emails?|posts?|posting|clips?|film(?:ing)?|record(?:ing)?|reels?|carousels?|captions?|content|videos?|newsletter|launch|members?|coaching|leads?)\b).*\b(?:oil change|car wash|wash the car|dry clean(?:ing|er)?|tak(?:e|ing)(?: out)? the trash|trash (?:day|bags?|cans?|pickup)|garbage(?! time)|recycling|barber|flights?|hotel|vacation|vacuum|dishes|mow|lawn|yard work|plumber|mechanic|(?:the|a) vet|vet (?:appointment|visit|bill)|pharmacy|prescription|DMV|car (?:registration|insurance|inspection)|tires|(?:clean|sweep|organize)(?: out)? the (?:house|kitchen|bathroom|room|apartment|car|garage)|mom|mother|dad|father|grandma|grandpa|flowers|dinner (?:prep|reservation)|(?:prep|prepare|cook|reserve|book)(?: the| a)? (?:(?:valentine|birthday|anniversary|thanksgiving|christmas) )?dinner|(?:valentine|birthday|anniversary|thanksgiving|christmas|holiday)(?: eve)? (?:gifts?|presents?)|(?:celebrate|celebrating)(?: my| our| the)? (?:valentine|birthday|anniversary|thanksgiving|christmas))\b/i;
 var CK_PERSONAL_START=/^\s*(gym|workout|work out|lift(ing)?|leg day|upper body|lower body|cardio|wrap(ping)? ((?:the|a|an) )?(kids'? )?(presents?|gifts?))\b/i;
 function ckPersonal(t){var over=keep('personalOver',function(){return load('bth_personal_over');});if(t&&over&&Object.prototype.hasOwnProperty.call(over,t.id)&&typeof over[t.id]==='boolean')return over[t.id];var s=t&&t.title||'';return !!(t&&t.importance!=='money'&&!/\bbth\b/i.test(s)&&(CK_PERSONAL.test(s)||CK_PERSONAL_START.test(s)));}
 function quickAdd(){
@@ -1795,7 +1812,9 @@ function rankView(now){
   var oldOpen=cockpitShowOld||!fresh.length,fs=shown.length,oldKeep={};
   old.slice().sort(function(a,b){return rankDays(rankDue(b),rankDue(a));}).slice(0,3).forEach(function(t){oldKeep[t.id]=1;});
   old.slice(0,Math.max(0,7-fs)).forEach(function(t){oldKeep[t.id]=1;});
-  var oldRows=oldOpen?old:old.filter(function(t){return oldKeep[t.id]===1;}),oldShown=oldRows.length;shown=shown.concat(oldRows);
+  var oldRows=oldOpen?old:old.filter(function(t){return oldKeep[t.id]===1;}),oldShown=oldRows.length;
+  // Round 16 (nights C6): far work keys sit below OLD, so it shows below the OLD rows too.
+  var far=shown.filter(function(t){return rankFar(t,now);});shown=shown.filter(function(t){return !rankFar(t,now);}).concat(oldRows,far);
   return{s:s,ranked:ranked,fresh:fresh,old:old,shown:shown,oldOpen:oldOpen,oldHidden:old.length-oldShown,hidden:fresh.length-fs};
 }
 // The list a move counts places in: the rows on screen when the task is one of them, else the whole ranked list.
@@ -1912,7 +1931,7 @@ function rankTagsHtml(t){
 var ckHelpOpen=false; // the "How it ranks" fold stays open across re-renders
 function rankListHtml(){
   var v=rankView(),s=v.s,ranked=v.ranked,fresh=v.fresh,vis=hubVisible(s).filter(function(t){return !ckPersonal(t);}),done=vis.length-ranked.length,shown=v.shown;
-  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+ranked.length+'</div>'+(ranked.length?'<details class="input-sub ck-list-note"'+(ckHelpOpen?' open':'')+' ontoggle="ckHelpOpen=this.open"><summary>How it ranks</summary><div style="margin-top:4px;">Ranked: money first, then due day, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD; money and no-day tasks never do. Money untouched for 30 days asks STILL OWED? and waits with the rest.</div></details>':'')+'<div id="ck-rank-list">';
+  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+ranked.length+'</div>'+(ranked.length?'<details class="input-sub ck-list-note"'+(ckHelpOpen?' open':'')+' ontoggle="ckHelpOpen=this.open"><summary>How it ranks</summary><div style="margin-top:4px;">Ranked: money first, then due day, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD; money and no-day tasks never do. Money untouched for 30 days asks STILL OWED? and waits with the rest. Work due over a month out waits at the bottom until a month before its day.</div></details>':'')+'<div id="ck-rank-list">';
   if(!vis.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">No open tasks</div>';else if(!fresh.length)h+='<div class="no-data">Every task left is over a week past its day</div>';
   shown.forEach(function(t,i){
     var key='l:'+t.id,isOpen=cockpitOpenTask===key,isOld=v.old.indexOf(t)>=0;
@@ -2153,7 +2172,7 @@ function schedToggleDay(idx,day){var sched=getSchedule(),it=sched[idx];if(!it)re
 function schedAdd(){var sched=getSchedule();if(schedEditing)schedEditorOrder(sched).push(sched.length);sched.push({id:'c'+Date.now().toString(36),label:'New item',time:'09:00'});save('bth_schedule',sched);schedRerender();var input=document.querySelector('#sched-card .sched-name[data-sched-index="'+(sched.length-1)+'"]');if(input){input.focus();input.select();}}
 function schedReset(){if(!confirm('Reset your schedule to the starting 8 items? Your edits will be lost.'))return;save('bth_schedule',DEFAULT_SCHEDULE.map(function(s){return Object.assign({},s);}));save('bth_schedule_mine',false);schedFrozenOrder=null;schedRerender();toast('Schedule reset');}
 function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(habitsV2(getLog(activeLogKey))?streakNeedText(getLog(activeLogKey),activeLogKey):sb.cur.bth===0?' · BTH needs all 6 boxes':'')+todayHoldText(sb);}
-function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH counts a day with BTH work done or a BTH task finished';}
+function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH counts a day with BTH work done, BTH hours logged or a BTH task finished';}
 // Change C6: no hold clause when no streak depends on the unanswered days (it read "held" at 0).
 function todayHoldText(sb){var n=unansweredCounts().held;if(!n)return '';var m=streakIfMissedText(sb);if(!m)return '';var due=gapDueOf(Object.keys(streakHold()));
   return ' · '+n+' unanswered day'+(n===1?'':'s')+' still holding streaks ('+m+') · left unanswered, the oldest count as days off after '+formatDate(operatorDate(due))+' (score 0)';}
@@ -2371,7 +2390,7 @@ function weekGrade(keys,pend,quietRv,bthDone){
   return{avg:avg,grade:scoreToGrade(avg),skipWk:skipWk,missedWk:missedWk,pendWk:pendWk};
 }
 function renderWeekReview(){
-  var pend=gapPending(),quietRv=gapQuietFn(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||hasLogData(d.log));});
+  var pend=gapPending(),quietRv=gapQuietGraded(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||hasLogData(d.log));});
   var loggedDays=logs.filter(function(d){return hasLogData(d.log);}).length,offWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&!lg.offAuto;}).length,lapsedWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&lg.offAuto;}).length;
   var html='<div class="tw-weeknav review-weeknav"><button class="btn-secondary" onclick="reviewShift(-1)"'+(reviewAtFirst()?' disabled':'')+'>◀ LAST WEEK</button><span class="review-range" aria-label="'+esc(keys[0]+' to '+keys[6])+'"><span>'+esc(reviewDate(keys[0]))+'</span> – <span>'+esc(reviewDate(keys[6]))+'</span></span><button class="btn-secondary" onclick="reviewShift(1)"'+(reviewOffset===0?' disabled':'')+'>NEXT WEEK ▶</button></div><div class="card grade-card">';
   if(loggedDays<2){var lastWk=reviewOffset===0&&!reviewAtFirst()?weekGrade(weekKeys(-1),pend,quietRv,bthDone):null;html+='<div class="no-data"><div style="color:var(--ink);font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;margin-bottom:4px;">'+(offWk>=5?'No grade this week':reviewOffset<0?'No grade for this week':'No grade yet')+'</div>'+(offWk>=5?offWk+' days off. A grade needs 2 logged days.':reviewOffset<0?(loggedDays?'Only 1 day logged. A grade needs 2.':'No days logged.'):'Log at least 2 days to see your weekly grade.')+(lastWk?'<div id="review-last" style="color:var(--ink);margin-top:10px;">Last week: '+lastWk.grade+' · '+lastWk.avg+'/100</div>':'')+'</div>';}

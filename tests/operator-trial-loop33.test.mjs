@@ -115,3 +115,69 @@ test('V235 T1 LOG TO after a night submit survives a trip to another tab, Today 
   c.toggleField('reading');assert.equal(c.OPERATOR_STATE.days[closed].log.reading,true);assert.notEqual((c.OPERATOR_STATE.days[next].log||{}).reading,true);
   c.switchTab('today',nav[0]);assert.equal(c.activeLogKey,next);assert.equal(c.lateLog,false);assert.equal(c.lastToast,'Back to today. Thu, Dec 31 keeps what you saved.');
 });
+
+// Round 16 (change C12): gym is planned Mon/Wed/Fri (the starter routine). Logging only the other days used to
+// read as "3 usual skips, not graded", grade a week with no gym A+, and keep the Gym streak climbing.
+const grade=h=>({avg:Number(h.match(/class="grade-score">(\d+)\/100/)[1]),letter:text(h.match(/class="grade-letter"[^>]*>(.*?)<\/div>/)[1])});
+const REST={habitsV:2,habits:{bthBlock:true},posted:true,reading:true};
+function offPlan(c,log){for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-12';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,k==='2027-04-26'?FULL:[1,3,5].includes(d.getDay())?{}:log);}go(c,'2027-05-12');c.reviewOffset=-1;return c.renderWeekReview();}
+test('V236 C12 blank gym days are missed in the grade and end the Gym streak, but are still not asked about',()=>{
+  const c=app({},'2027-05-12T21:00:00-04:00'),h=offPlan(c,REST),w=text(h);
+  assert.match(w,/· 3 missed/);assert.doesNotMatch(w,/usual skips?, not graded|Your usual skip/);
+  assert.notEqual(grade(h).letter,'A+');
+  const scores=c.weekKeys(-1).map(k=>c.scoreDay(c.getLog(k),k)).filter(s=>s!==null);
+  assert.equal(grade(h).avg,Math.round(scores.reduce((a,b)=>a+b,0)/(scores.length+3)));
+  assert.equal(c.gymStreak(),0);
+  const mon=c.weekKeys(-1).find(k=>new c.Date(k+'T12:00:00').getDay()===1);
+  assert.equal(c.gapQuietFn()(mon),true,'still quiet: not asked about');assert.equal(c.gapQuietGraded()(mon),false);
+  assert.ok(c.bthStreak()>=20,'BTH streak keeps going over quiet days: '+c.bthStreak());
+});
+test('V237 C12 a gym session moved a day either side still forgives the planned gym day',()=>{
+  const c=app({},'2027-05-12T21:00:00-04:00'),h=offPlan(c,FULL),w=text(h);
+  assert.match(w,/usual skips?, not graded/);assert.doesNotMatch(w,/\d missed/);
+  assert.equal(c.gymStreak(),1,'the Apr 26 session still counts: never broken');
+});
+test('V238 C12 a planned gym day two days from any session is missed, three is not forgiven',()=>{
+  const c=app({},'2027-05-12T21:00:00-04:00');
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-12';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:REST);}
+  go(c,'2027-05-12');
+  const keys=c.weekKeys(-1),dow=k=>new c.Date(k+'T12:00:00').getDay(),mon=keys.find(k=>dow(k)===1),fri=keys.find(k=>dow(k)===5);
+  const sat=keys.find(k=>dow(k)===6);c.setLog(c.findOperatorDay(sat).id,FULL);
+  assert.equal(c.gapGymBlank(fri),false,'Sat gym covers Fri');assert.equal(c.gapGymBlank(mon),true,'Sat is five days from Mon');
+  assert.equal(c.gapGymBlank(sat),false,'a logged day is never blank');
+  const wed=keys.find(k=>dow(k)===3);assert.equal(c.gapGymBlank(wed),true,'Sat is three days from Wed');
+  c.setLog(c.findOperatorDay(fri).id,FULL);assert.equal(c.gapGymBlank(wed),false,'Fri is two days from Wed: moved, not missed');
+});
+
+// Round 16 (nights C6): "Jun 30: renew the domain" typed in December ranked #2, above work already ten days late.
+test('V239 C6 work due more than 30 days out waits below late and old work, then joins the list by its day',()=>{
+  const A='2026-11-20T10:00:00-05:00',t=(id,x={})=>({id,title:id,status:'open',addedAt:A,fieldsAt:{},...x});
+  const pile=[t('jun',{date:'2027-06-30'}),t('aug',{date:'2027-08-15'}),t('late10',{date:'2026-11-30'}),t('late19',{date:'2026-11-21'}),
+    t('late3',{date:'2026-12-07'}),t('jan5',{date:'2027-01-05'}),t('nodate'),t('money',{importance:'money',date:'2027-03-01'}),t('low',{importance:'low'})];
+  const c=app(hub(pile)),now=+new Date('2026-12-10T18:40:00-05:00'),ids=()=>Array.from(c.rankTasks(plain(pile),now),x=>x.id);
+  assert.deepEqual(ids(),['late3','jan5','nodate','low','late10','late19','money','jun','aug'],'late this week on top; 26 days out by its day; old below; far work last, in day order (money that far out ranks with normal work)');
+  for(const id of ['jun','aug','money'])assert.equal(c.rankIsOld(pile.find(x=>x.id===id),now),false,id+' is not old');
+  const june=+new Date('2027-06-01T12:00:00-04:00');
+  assert.ok(c.rankKey(pile[0],june)<c.rankKey(t('nd2'),june),'29 days out it ranks by its day, above no-day work');
+  assert.ok(c.rankKey(pile[0],+new Date('2027-05-30T12:00:00-04:00'))>10000,'31 days out it still waits');
+});
+
+// Round 16 (heavy C6): a BTH content task that names the vacation is still BTH work.
+test('V240 heavy C6 posts, reels and content for a vacation week stay BTH work; the trip itself stays personal',()=>{
+  const c=app(hub([])),P=title=>c.ckPersonal({id:'x',title});
+  for(const s of ['schedule posts for vacation week','Plan posts for my vacation week in October','Cut reels before the vacation','Batch content for vacation','Load the carousels for the flight week','Message members about my vacation'])
+    assert.equal(P(s),false,s);
+  for(const s of ['Book the vacation hotel','vacation','Book flights','Haircut','Date night','Pick up the kids'])assert.equal(P(s),true,s);
+});
+
+test('V241 C6 on screen far work shows below the OLD rows, rows stay in key order, and a far row dragged to the top holds',()=>{
+  const A='2026-11-20T10:00:00-05:00',t=(id,x={})=>({id,title:id,status:'open',addedAt:A,fieldsAt:{},when:{start:'',end:''},steps:[],importance:'normal',rankOverride:null,...x});
+  const pile=[t('jun',{date:'2027-06-30'}),t('aug',{date:'2027-08-15'}),t('late10',{date:'2026-11-30'}),t('late19',{date:'2026-11-21'}),t('late3',{date:'2026-12-07'}),t('jan5',{date:'2027-01-05'}),t('nodate')];
+  const c=app(hub(pile),'2026-12-10T18:40:00-05:00'),now=+new Date('2026-12-10T18:40:00-05:00'),ids=v=>Array.from(v.shown,x=>x.id);
+  assert.deepEqual(ids(c.rankView(now)),['late3','jan5','nodate','late10','late19','jun','aug'],'OLD closed: the kept old rows, then far work');
+  c.cockpitShowOld=true;c.cockpitShowAll=true;const v=c.rankView(now);
+  assert.deepEqual(ids(v),['late3','jan5','nodate','late10','late19','jun','aug'],'all open: same order');
+  const keys=v.shown.map(x=>c.rankKey(x,now));for(let i=1;i<keys.length;i++)assert.ok(keys[i]>=keys[i-1],'key order at row '+i);
+  assert.equal(c.rankFar(pile[0],now),true);assert.equal(c.rankFar(pile[5],now),false,"26 days out is not far");
+  assert.ok(c.rankMove("aug",0));assert.equal(c.rankView().shown[0].id,"aug","a drag to the top holds");assert.equal(c.rankFar(c.hubLoad().tasks.find(x=>x.id==="aug"),now),false,"a pinned row is not far");
+});

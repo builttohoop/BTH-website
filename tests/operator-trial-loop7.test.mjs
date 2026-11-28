@@ -150,7 +150,8 @@ test('V6 the three newest tasks stay on the first screen; money due far out wait
     soon={id:'n',status:'open',date:'2026-11-18',addedAt:A},loose={id:'l',status:'open',importance:'money',addedAt:'2026-11-10T10:00:00-05:00'},none={id:'u',status:'open',addedAt:A};
   const now='2026-11-16T21:00:00-05:00';
   assert.ok(k(bill,now)<k(soon,now),'money due inside two weeks is still first');assert.ok(k(loose,now)<k(soon,now),'money with no day is still first');
-  assert.ok(k(soon,now)<k(sale,now)&&k(sale,now)<k(none,now),'money due in five weeks ranks by its day, with normal work');
+  assert.ok(k(soon,now)<k(none,now)&&k(none,now)<k(sale,now),'round 16 (nights C6): money due in five weeks waits below the list');
+  assert.ok(k(soon,'2026-11-20T21:00:00-05:00')<k(sale,'2026-11-20T21:00:00-05:00')&&k(sale,'2026-11-20T21:00:00-05:00')<k(none,'2026-11-20T21:00:00-05:00'),'30 days out it ranks by its day, with normal work');
   assert.ok(k(sale,'2026-12-05T21:00:00-05:00')>1000,'15 days out: still waiting');
   assert.ok(k(sale,'2026-12-06T21:00:00-05:00')<1000,'14 days out: money again');
   assert.ok(k(sale,'2027-01-10T21:00:00-05:00')<1000,'and money does not go OLD');
@@ -258,7 +259,7 @@ test('V13 small truths: an all-day task shows no 12:00 AM, the sync line counts 
   // Tue Nov 17 is not a gym day on a Mon/Wed/Fri routine he saved; the box was never ticked either way.
   const r=app({bth_schedule:plain(app().starterSchedule()),bth_schedule_mine:true},'2026-11-17T21:00:00-05:00');
   r.setLog('2026-11-17',{habitsV:2});r.activeLogKey='2026-11-17';
-  assert.match(r.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done or a BTH task finished$/);
+  assert.match(r.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done, BTH hours logged or a BTH task finished$/);
   r.setLog('2026-11-17',{habitsV:2,gymDay:true,habits:{bthBlock:true}});assert.doesNotMatch(r.todayStreakText({cur:{bth:1,gym:0,read:0}}),/BTH counts a day/,'the hint goes once today counts');
 });
 
@@ -417,9 +418,9 @@ test('V22 Content is owed only on the routine post days, like Training on gym da
   c.setLog('2026-11-17',{habitsV:2,gymDay:false,habits:{bthBlock:true},posted:true});assert.match(text(c.habitsHtml(c.getLog('2026-11-17'))),/HABITS · 2\/2 .*✓ Content FULL BTH DAY/);
   // The closed day keeps its answer: a no-post day is stamped false, a post day gets no new field.
   const w=app({bth_schedule:sched,bth_schedule_mine:true},'2026-11-18T21:00:00-05:00');
-  w.setLog('2026-11-18',{habitsV:2});w.activeLogKey='2026-11-18';assert.match(w.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done or a BTH task finished$/);
+  w.setLog('2026-11-18',{habitsV:2});w.activeLogKey='2026-11-18';assert.match(w.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done, BTH hours logged or a BTH task finished$/);
   const t=app({bth_schedule:sched,bth_schedule_mine:true},'2026-11-19T21:00:00-05:00');
-  t.setLog('2026-11-19',{habitsV:2});t.activeLogKey='2026-11-19';assert.match(t.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done or a BTH task finished$/);
+  t.setLog('2026-11-19',{habitsV:2});t.activeLogKey='2026-11-19';assert.match(t.todayStreakText({cur:{bth:0,gym:0,read:0}}),/BTH work done, BTH hours logged or a BTH task finished$/);
   // No post item in the routine: Content is owed every day, as before.
   const n=app({bth_schedule:[{id:'gym',label:'Gym',time:'17:00',days:[1]}],bth_schedule_mine:true},'2026-11-17T21:00:00-05:00');
   assert.equal(n.isPostDay(D('2026-11-17')),true);assert.equal(n.fullBthDay(work,D('2026-11-17')),false);
@@ -680,7 +681,7 @@ test('V13b the BTH streak and the review BTH days count BTH work or a finished B
   // Legacy days keep the six-box rule.
   assert.equal(c.bthWorkDay({posted:true},'2026-11-09',{}),false);
   // Today: the rule shows until today counts, then it goes.
-  c.setLog(c.activeLogKey,{habitsV:2});assert.match(c.todayStreakText({cur:{bth:10,gym:0,read:0}}),/BTH counts a day with BTH work done or a BTH task finished$/);
+  c.setLog(c.activeLogKey,{habitsV:2});assert.match(c.todayStreakText({cur:{bth:10,gym:0,read:0}}),/BTH counts a day with BTH work done, BTH hours logged or a BTH task finished$/);
   c.setLog(c.activeLogKey,{...work});assert.doesNotMatch(c.todayStreakText({cur:{bth:11,gym:0,read:0}}),/BTH counts a day/);
 });
 

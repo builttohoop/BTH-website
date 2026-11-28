@@ -37,13 +37,13 @@ test('V226 S1 late sleep or hours names each streak cut and restores the log and
   for(const field of ['sleep','bthHrs']){
     const c=acrossGap(),before=plain(c.streaksNow());assert.equal(before.bth,3);
     assert.equal(c.catchUpDay('2026-11-18'),true);c.el('late-streak-note').remove=()=>{};c.el('late-banner').insertAdjacentHTML=(where,h)=>{assert.equal(where,'afterend');c.noteMarkup=h;};c.db(field,'6');c.flushFieldSaves();assert.match(c.noteMarkup,/late-streak-note/);
-    const current=plain(c.streaksNow()),saved=plain(c.getLog(c.activeLogKey));assert.equal(current.bth,1);
+    const current=plain(c.streaksNow()),saved=plain(c.getLog(c.activeLogKey));assert.equal(current.bth,field==='sleep'?1:4,'typed BTH hours are BTH work (round 16 breaks C5)');
     const holdBefore=c.todayHoldHtml(),note=c.lateStreakNote(),cache=c.KEEP,version=c.KEEP_V,storage=c.localStorage.getItem(c.OPERATOR_STATE_KEY);
     assert.deepEqual(plain(c.streaksNow()),current,'the Off preview leaks nothing into the next read');assert.equal(c.todayHoldHtml(),holdBefore,'hold answers unchanged by the preview');
     assert.equal(c.lateStreakNote(),note);assert.equal(c.KEEP,cache);assert.equal(c.KEEP_V,version);assert.equal(c.localStorage.getItem(c.OPERATOR_STATE_KEY),storage);
     const page=c.originalToday();assert.match(page,/id="late-streak-note"/);
-    for(const [key,label,word] of [['bth','BTH','BTH'],['gym','Gym','gym'],['read','Read','reading']])assert.ok(text(page).includes('No '+word+' ticked: '+label+' streak '+before[key]+' → '+current[key]+'.'));
-    assert.ok(text(page).includes('This day now counts. No BTH ticked: BTH streak 3 → 1. No gym ticked:'));assert.equal((page.match(/This day now counts/g)||[]).length,1,'said once');
+    for(const [key,label,word] of [['bth','BTH','BTH'],['gym','Gym','gym'],['read','Read','reading']].filter(x=>field==='sleep'||x[0]!=='bth'))assert.ok(text(page).includes('No '+word+' ticked: '+label+' streak '+before[key]+' → '+current[key]+'.'));
+    assert.ok(text(page).includes(field==='sleep'?'This day now counts. No BTH ticked: BTH streak 3 → 1. No gym ticked:':'This day now counts. No gym ticked:'));if(field==='bthHrs')assert.doesNotMatch(page,/No BTH ticked/);assert.equal((page.match(/This day now counts/g)||[]).length,1,'said once');
     assert.ok(text(page).includes('Tick what you did, or mark the day Off to keep them.'));assert.doesNotMatch(page.split('late-streak-note')[1].split('</div></div>')[0],/<button/);
     assert.deepEqual(plain(c.streaksNow()),current);assert.deepEqual(plain(c.getLog(c.activeLogKey)),saved);assert.equal(Object.hasOwn(c.getLog(c.activeLogKey),'off'),false);
     let draws=0;c.renderToday=()=>{draws++;c.originalToday();};c.toggleHabit('bthBlock');assert.ok(draws>0);assert.doesNotMatch(c.el('tab-today').innerHTML,/No BTH ticked/);
