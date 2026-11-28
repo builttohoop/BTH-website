@@ -545,12 +545,12 @@ test('V261 change C1 a logged sick day that ended the BTH streak is named, and m
 // hotel were filed as BTH work, counted for the BTH streak, and MARK DONE said "BTH task done".
 test('V262 heavy C1 holidays, parties, sick days, walks, packing and priced trips are personal; BTH work around them is not',()=>{
   const c=app(hub([])),P=(title,importance)=>c.ckPersonal({id:'x',title,importance});
-  for(const s of ['Christmas eve dinner','New years eve party','Recovery walk','Valentines dinner','Feeling sick, rest','First day shift pack lunch','Pack for the trip','Thanksgiving at mom\'s','Easter brunch','Surprise party for Jay','Walk the dog','Nap','Plan the road trip','Sick day','Kids sick, stay home'])
+  for(const s of ['Christmas eve dinner','New years eve party','Recovery walk','Valentines dinner','Feeling sick, rest','First day shift pack lunch','Pack for the trip','Thanksgiving at mom\'s','Easter brunch','Surprise party for Jay','Walk the dog','Nap','Plan the road trip','Sick day','Kids sick, stay home','Buy the turkey'])
     assert.equal(P(s),true,s);
-  for(const s of ['Book the vacation hotel $300','Christmas gifts $200','Flights to Atlanta $420'])assert.equal(P(s,'money'),true,s+' (a price does not make it BTH)');
+  for(const s of ['Book the vacation hotel $300','Christmas gifts $200','Flights to Atlanta $420','Buy the turkey $60','Grocery run $80','Thanksgiving groceries $120','Christmas tree $90'])assert.equal(P(s,'money'),true,s+' (a price does not make it BTH)');
   for(const s of ['Christmas promo email','Christmas sale for Stay Ready','New year offer post','Film the recovery walk drill','Walkthrough video of the app','Pack the camp bags for the clinic','Thanksgiving content batch','Holiday giveaway reel','Record the rest day mobility video','Write the walk-through script','Walk-through of the new cockpit','New years offer'])
     assert.equal(P(s),false,s);
-  for(const s of ['Book the hotel for the camp $300','Pay the editor $300','Flights for the client shoot $420','BTH holiday dinner for members $500','Hotel for the clinic $250','Flights for the client $380'])assert.equal(P(s,'money'),false,s+' stays BTH money');
+  for(const s of ['Book the hotel for the camp $300','Pay the editor $300','Flights for the client shoot $420','BTH holiday dinner for members $500','Hotel for the clinic $250','Flights for the client $380','Turkey for the camp $60','Christmas gifts ad campaign $200','Holiday ads $150'])assert.equal(P(s,'money'),false,s+' stays BTH money');
   // The streak: a finished personal task is not a BTH work day.
   const d=app(hub([{id:'p1',title:'Christmas eve dinner',status:'done',doneAt:'2026-11-16T19:00:00-05:00',addedAt:'2026-11-16T09:00:00-05:00',source:'app'}]),'2026-11-16T21:00:00-05:00');
   assert.equal(plain(d.hubDoneDayMap())['2026-11-16'],undefined,'not counted as a BTH day');
