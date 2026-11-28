@@ -555,3 +555,15 @@ test('V262 heavy C1 holidays, parties, sick days, walks, packing and priced trip
   const d=app(hub([{id:'p1',title:'Christmas eve dinner',status:'done',doneAt:'2026-11-16T19:00:00-05:00',addedAt:'2026-11-16T09:00:00-05:00',source:'app'}]),'2026-11-16T21:00:00-05:00');
   assert.equal(plain(d.hubDoneDayMap())['2026-11-16'],undefined,'not counted as a BTH day');
 });
+
+test('V263 heavy C3 MOVE UP / MOVE DOWN say where the row went; the arrow keys stay quiet',()=>{
+  const t=(id,title,at)=>({id,title,status:'todo',addedAt:at,source:'app'});
+  const c=app(hub([t('m1','Film the drill','2026-11-16T08:00:00-05:00'),t('m2','Write the hook','2026-11-16T08:10:00-05:00'),t('m3','Edit the reel','2026-11-16T08:20:00-05:00'),t('m4','Plan the week','2026-11-16T08:30:00-05:00')]),'2026-11-16T21:00:00-05:00');
+  const ids=()=>plain(c.rankView().shown.map(x=>x.id)),start=ids(),a=start[1],b=start[2];
+  assert.equal(c.rankStep(a,1,1),true);assert.equal(ids()[2],a);
+  assert.equal(c.lastToast,'Moved down to #3. Stays there 14 days.');assert.doesNotMatch(c.lastToast,/On top/);
+  assert.equal(c.rankStep(a,-1,1),true);assert.equal(ids()[1],a);assert.equal(c.lastToast,'Moved up to #2. Stays there 14 days.');
+  assert.equal(c.rankStep(a,-1,1),true);assert.equal(ids()[0],a);assert.equal(c.lastToast,'On top for 14 days.','reaching #1 keeps the On top toast');
+  const n=c.toasts;assert.equal(c.rankStep(b,1),true);assert.equal(c.toasts,n,'an arrow-key step makes no toast');
+  assert.equal(c.rankStep(ids()[3],1,1),false);assert.equal(c.toasts,n,'the last row cannot go down, and says nothing');
+});

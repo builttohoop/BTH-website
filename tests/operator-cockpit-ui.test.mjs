@@ -244,7 +244,7 @@ test('U8b touch drag (round 1 FAIL): holding ≡ never scrolls the page, the row
   // The buttons: logo, money, film -> film up one -> logo, film, money.
   assert.ok(c.rankStep('hub-film',-1));assert.deepEqual(c.rankTasks(c.hub()).map(t=>t.id),['hub-logo','hub-film','hub-money']);
   assert.equal(c.rankStep('hub-logo',-1),false,'#1 cannot go up');assert.equal(c.rankStep('hub-money',1),false,'last cannot go down');
-  const top=c.taskDetailHtml(c.hub().find(t=>t.id==='hub-logo'),'l');assert.match(top,/disabled onclick="rankStep\('hub-logo',-1\)">MOVE UP/);assert.match(top,/onclick="rankStep\('hub-logo',1\)">MOVE DOWN/);
+  const top=c.taskDetailHtml(c.hub().find(t=>t.id==='hub-logo'),'l');assert.match(top,/disabled onclick="rankStep\('hub-logo',-1,1\)">MOVE UP/);assert.match(top,/onclick="rankStep\('hub-logo',1,1\)">MOVE DOWN/);
   const mid=c.taskDetailHtml(c.hub().find(t=>t.id==='hub-film'),'l');assert.doesNotMatch(mid,/disabled/);
 });
 

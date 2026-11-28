@@ -1787,7 +1787,7 @@ function taskDetailHtml(t,where){
   if(placed||t.date)h+='<button class="btn-secondary" onclick="ckUnplace(\''+id+'\')">'+(placed?'TAKE OFF CALENDAR':'CLEAR THE DAY')+'</button>';
   h+='<button class="btn-secondary" onclick="ckSetPersonal(&quot;'+jsArg(id)+'&quot;)">'+(ckPersonal(t)?'COUNT AS BTH WORK':'NOT BTH WORK')+'</button>';
   var rk=rankListFor(id),ri=-1;rk.forEach(function(x,k){if(x.id===id)ri=k;});
-  if(ri>=0&&rk.length>1)h+='<div class="ck-row ck-move"><button class="btn-secondary" '+(ri>0?'':'disabled ')+'onclick="rankStep(\''+id+'\',-1)">MOVE UP</button><button class="btn-secondary" '+(ri<rk.length-1?'':'disabled ')+'onclick="rankStep(\''+id+'\',1)">MOVE DOWN</button></div>';
+  if(ri>=0&&rk.length>1)h+='<div class="ck-row ck-move"><button class="btn-secondary" '+(ri>0?'':'disabled ')+'onclick="rankStep(\''+id+'\',-1,1)">MOVE UP</button><button class="btn-secondary" '+(ri<rk.length-1?'':'disabled ')+'onclick="rankStep(\''+id+'\',1,1)">MOVE DOWN</button></div>';
   if(typeof t.rankOverride==='number'&&isFinite(t.rankOverride)&&!rankPinned(t,Date.now()))h+='<div class="input-sub">Your pin ended after '+RANK_PIN_DAYS+' days.</div>';
   h+='<button class="btn-secondary" onclick="rankMove(\''+id+'\',0)">MOVE TO TOP</button>';
   if(rankPinned(t,Date.now()))h+='<button class="btn-secondary" onclick="rankClear(\''+id+'\')">BACK TO AUTO RANK</button>';
@@ -1960,9 +1960,11 @@ function rankBindTouch(){
   document.addEventListener('touchend',rankTouchEnd,{passive:false});document.addEventListener('touchcancel',rankTouchEnd,{passive:false});return true;
 }
 // One place up or down. The arrow keys on ≡ and the MOVE UP / MOVE DOWN buttons both land here.
-function rankStep(id,dir){
+// The buttons say where the row went (say=1); the arrow keys stay quiet. Reaching #1 keeps rankMove's "On top" toast.
+function rankStep(id,dir,say){
   var ranked=rankListFor(id),i=-1;ranked.forEach(function(t,k){if(t.id===id)i=k;});var to=i+dir;
-  if(i<0||to<0||to>=ranked.length)return false;return rankMove(id,to);
+  if(i<0||to<0||to>=ranked.length)return false;if(!rankMove(id,to))return false;
+  if(say&&to>0)toast((dir<0?'Moved up':'Moved down')+' to #'+(to+1)+'. Stays there '+RANK_PIN_DAYS+' days.');return true;
 }
 var rankKeyFocus='';
 function rankFocusClear(e){var t=e.target;if(e.type!=='keydown'||e.key!=='ArrowUp'&&e.key!=='ArrowDown'||!t||!t.getAttribute||t.getAttribute('data-rank-handle')!==rankKeyFocus)rankKeyFocus='';}
