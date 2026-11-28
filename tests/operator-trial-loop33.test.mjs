@@ -329,3 +329,26 @@ test('V250 breaks C3 C4 a blank gym day counts as a missed session, and the revi
   assert.doesNotMatch(text(h),/If Fri stays|no session yet/);
   assert.match(text(h),/· 3 gym days with no session/);assert.ok(later>=60,'not an F for a week of good days: '+later);
 });
+
+// Round 19 (heavy C1): he opens twice a week and never logs the gym days in between. Gym read 0 all year next to a
+// card saying "your streaks keep going", and nothing said which day ended it or how to get it back.
+test('V251 heavy C1 Today names the gym day that ended the Gym streak and offers to log it',()=>{
+  const c=app({},'2027-05-13T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-13';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:DAY);}
+  go(c,'2027-05-13');
+  assert.equal(c.gymStreak(),0,'Thu: Mon has no session and its window shut');
+  assert.equal(c.gymCutKey(),'2027-05-10','Mon ended it (Wed is still inside its two days)');
+  let h=c.gymCutHtml();
+  assert.equal(text(h),'Gym restarted after Mon: a gym day with no session. Trained that day? Log it and the streak comes back. LOG MON\'S GYM');
+  assert.match(h,/id="gym-cut-log"[^>]*onclick="catchUpDay\('2027-05-10'\)"/);
+  assert.ok(c.originalToday().includes('id="gym-cut"'),'it shows on Today under the streak line');
+  const gym=(k)=>{const d=c.ensureOperatorDay(k);c.setLog(d.id,{...DAY,gym:true,gymDay:true});};
+  gym('2027-05-10');assert.equal(c.gymStreak(),1,'Mon logged');
+  assert.equal(c.gymCutKey(),'2027-05-07','now Fri is the day that ends it');
+  assert.match(text(c.gymCutHtml()),/^Gym restarted after Fri/);
+  gym('2027-05-07');assert.equal(c.gymStreak(),2);
+  assert.equal(c.gymCutKey(),null,'Wed May 5 is past the 7-day catch-up range: nothing he can log, nothing named');
+  assert.equal(c.gymCutHtml(),'');
+  const lg=c.ensureOperatorDay('2027-05-10');c.setLog(lg.id,{...DAY,gym:false,gymDay:true});
+  assert.match(text(c.gymCutHtml()),/^Gym restarted after Mon: a gym day with no session logged\./,'a logged day without a session says so');
+});

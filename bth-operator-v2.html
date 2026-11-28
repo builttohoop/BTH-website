@@ -663,7 +663,12 @@ function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[
 // cockpit is on, a day with none of the six boxes ticked.
 function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&&!BTH_ITEMS.some(function(it){return log[it.key];});}
 // Gym counts only on scheduled gym days. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
-function gymStreak(){var items=getSchedule().filter(isGymItem),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnHabitDay(i,d.getDay());});if(!scheduled)return;if(lg.gym){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||hasLogData(lg)&&(!gapGymWindowShut(k)||gapGymMoved(k))||quiet(k)&&!gapGymBlank(k))return;return false;});return n;}
+function gymWalk(visit){var items=getSchedule().filter(isGymItem),hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnHabitDay(i,d.getDay());});if(!scheduled)return;var k=dateKey(d);if(lg.gym)return visit(k,true);if(inProgress||hold[k]||hasLogData(lg)&&(!gapGymWindowShut(k)||gapGymMoved(k))||quiet(k)&&!gapGymBlank(k))return;return visit(k,false);});}
+function gymStreak(){var n=0;gymWalk(function(k,ok){if(ok){n++;return;}return false;});return n;}
+// Round 19 (heavy C1): a blank or session-less gym day that ended the Gym streak is named on Today while
+// it can still be logged (inside the 7-day catch-up range), so a reset never reads as unexplained.
+function gymCutKey(){var cut=null,min=catchUpMin();gymWalk(function(k,ok){if(k<min)return false;if(ok)return;cut=k;return false;});return cut&&catchUpOk(cut)?cut:null;}
+function gymCutHtml(){var k=gymCutKey();if(!k)return '';var lg=gapLogAt(k),day=formatDayLabel(k);return '<div class="input-sub" id="gym-cut" style="margin-top:6px;">Gym restarted after '+esc(day)+': a gym day with no session'+(hasLogData(lg)?' logged':'')+'. Trained that day? Log it and the streak comes back.<button class="btn-secondary" id="gym-cut-log" style="margin-top:8px;" onclick="catchUpDay(\''+k+'\')">LOG '+esc(day.toUpperCase())+'\'S GYM</button></div>';}
 function readStreak(){return calcStreak(function(l){return!!l.reading;});}
 // Saves a best the moment a streak beats it, from Today and on every day close. Never lowers one.
 function streaksNow(){return{bth:bthStreak(),gym:gymStreak(),read:readStreak()};}
@@ -747,7 +752,7 @@ function renderToday(){
     +'<div class="bar-wrap"><div class="bar-fill '+(waterPct>=100?'bar-green':'bar-blue')+'" id="water-bar" style="width:'+waterPct+'%"></div></div></div>';
   html+='<div class="card amber-logged"><div class="card-title">LOGGED '+(notActive?formatDate(dateD).split(',')[0].toUpperCase():'TODAY')+'</div>';
   // The streak number where Ty logs (ISS-0556). Current streaks, so only on the open day.
-  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+todayHoldHtml();
+  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+gymCutHtml()+todayHoldHtml();
   // Each row follows any schedule item that plays its part, matched by id or by name: a deleted
   // starter Gym plus a new "Lift" still gets the gym row (ISS-0548, ISS-0462). Deleting every
   // matching item still hides the row; its old logs stay saved (OD14).
