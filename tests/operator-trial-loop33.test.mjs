@@ -785,3 +785,35 @@ test('V275 work 3+ weeks late keeps one row; the rest wait behind one "still on?
   c.cockpitShowOld=false;const only=app(hub(tasks.slice(0,5)),'2027-07-02T21:00:00-04:00'),o=only.rankView();
   assert.equal(o.shown.length,1);assert.match(only.rankListHtml(),/OLD · 4 more, 3\+ weeks late: still on\?/);
 });
+
+// Round 21 (heavy C3, minor): physio, parent night, a holiday party, school supplies, sleeping in and the
+// car registration renewal (MONEY by "renewal") were BTH work and fed the BTH streak.
+test('V276 physio, parent night, a holiday party and the car registration are personal; BTH work about them is not',()=>{
+  const c=app(hub([]));
+  const P=(title,importance='normal')=>c.ckPersonal({id:'x'+title,title,importance});
+  for(const s of ['My physio appointment at 10am','Physical therapy','Chiropractor','Parent night at school','Back to school night','Holiday party','Office party','Buy school supplies','Sleep in until 8'])assert.equal(P(s),true,s);
+  assert.equal(P('Car registration renewal','money'),true,'car registration even as MONEY');
+  for(const s of ['Film the holiday party promo','Post the parent night clip','Record the physio interview','Email the members about the holiday party'])assert.equal(P(s),false,s);
+});
+
+// Round 21 (heavy C10, minor): the school run (Mon-Fri) removed for summer and added back in August became
+// Every day, and the .ics put it on Saturdays.
+test('V277 a routine item put back under its old name gets back the days it had',()=>{
+  const school={id:'s1',label:'Kid school drop-off',time:'07:45',days:[1,2,3,4,5]};
+  const c=app(Object.assign(hub([]),{bth_schedule:[{id:'w',label:'Wake up',time:'06:00'},school],bth_sched_hist:[{until:'2027-06-05',sched:[{id:'w',label:'Wake up',time:'06:00'}],cut:0}]}),'2027-06-06T10:00:00-04:00');
+  // The routine history already holds yesterday, so only the record kept at REMOVE knows the school run.
+  c.schedRemove(1);assert.equal(c.getSchedule().length,1);
+  c.schedAdd();let s=c.getSchedule();c.schedRename(s.length-1,'kid school drop-off ');
+  s=c.getSchedule();assert.deepEqual(plain(s[s.length-1].days),[1,2,3,4,5]);
+  assert.match(c.lastToast,/is back on .*the days it had before/);
+  // A brand new name stays every day, with no toast.
+  c.lastToast='';c.schedAdd();s=c.getSchedule();c.schedRename(s.length-1,'Kid summer camp drop-off');
+  s=c.getSchedule();assert.equal(s[s.length-1].days,undefined);assert.equal(c.lastToast,'');
+  // A row that already has days keeps them.
+  s[s.length-1].days=[6];c.save('bth_schedule',s);c.schedRename(s.length-1,'Kid school drop-off');
+  assert.deepEqual(plain(c.getSchedule()[s.length-1].days),[6]);
+  // Found in the routine history too (removed before this build kept a record).
+  const h=app(Object.assign(hub([]),{bth_schedule:[{id:'w',label:'Wake up',time:'06:00'}],bth_sched_hist:[{until:'2027-06-01',sched:[{id:'s1',label:'Kid school drop-off',time:'07:45',days:[1,2,3,4,5]}],cut:0}]}),'2027-08-15T10:00:00-04:00');
+  h.schedAdd();const hs=h.getSchedule();h.schedRename(hs.length-1,'Kid school drop-off');
+  assert.deepEqual(plain(h.getSchedule()[hs.length-1].days),[1,2,3,4,5]);
+});
