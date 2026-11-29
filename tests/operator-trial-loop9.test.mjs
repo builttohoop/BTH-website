@@ -249,7 +249,7 @@ test('V64 a day asked about over 2 weeks ago becomes a day off by itself, with n
 test('V65 the list title counts every open task and old rows fill the first screen up to 7',()=>{
   const tasks=[{id:'f1',title:'Fresh one',status:'open',addedAt:'2026-11-15T10:00:00-05:00',fieldsAt:{}},
     {id:'f2',title:'Fresh two',status:'open',addedAt:'2026-11-14T10:00:00-05:00',fieldsAt:{}}];
-  for(let i=1;i<=11;i++)tasks.push({id:'o'+i,title:'Old '+i,status:'open',date:'2026-10-'+String(i).padStart(2,'0'),addedAt:'2026-09-20T10:00:00-04:00',fieldsAt:{}});
+  for(let i=1;i<=11;i++)tasks.push({id:'o'+i,title:'Old '+i,status:'open',date:i<=5?'2026-10-'+String(26+i):'2026-11-0'+(i-5),addedAt:'2026-09-20T10:00:00-04:00',fieldsAt:{}});
   const c=app(hub(tasks)),v=c.rankView();
   assert.equal(v.old.length,11);assert.equal(v.shown.length,7,'2 fresh + 5 old on the first screen');
   assert.deepEqual(Array.from(v.shown.slice(5),t=>t.id).sort(),['f1','f2'],'round 20 (change C2): old dated rows rank over no-day work');assert.ok(v.shown.slice(0,5).every(t=>t.id[0]==='o'));

@@ -1206,7 +1206,7 @@ function hubMerge(data){
 // from today", so every dated row's key fell by 1 each midnight and walked past the pin. The due part is
 // now the due day itself (RANK_DAY_STEP per calendar day since RANK_REF), a number that never changes
 // with the clock. Only crossing the OLD line moves a task, and that is one jump, not a drift.
-var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD_AT=849.5,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_BATCH_DAYS=7,RANK_BATCH_MAX=10,RANK_MONEY_IDLE=30,RANK_FAR_DAYS=30,RANK_FAR=20000;
+var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD_AT=849.5,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_BATCH_DAYS=7,RANK_BATCH_MAX=10,RANK_MONEY_IDLE=30,RANK_FAR_DAYS=30,RANK_FAR=20000,RANK_DEAD_DAYS=21;
 function rankDays(a,b){return Math.round((Date.parse(a+'T12:00:00')-Date.parse(b+'T12:00:00'))/86400000);}
 function rankDue(t){return t.date||hubStartDay(t.when&&t.when.start,t.when&&t.when.end);}
 // How many days past due the task is beyond the old line, by the operator day `onDay`; <=0 = fresh.
@@ -1895,14 +1895,19 @@ function rankView(now){
   var idle={};fresh.filter(function(t){return rankMoneyIdle(t,now);}).map(function(t){var f=t.fieldsAt||{},due=rankDue(t);return{t:t,last:Math.max(Date.parse(t.addedAt||'')||0,Date.parse(f.owed||'')||0,Date.parse(f.rank||'')||0,Date.parse(f.place||'')||0,due?Date.parse(due+'T12:00:00Z'):0)};}).sort(function(a,b){return a.last-b.last;}).slice(0,3).forEach(function(x){idle[x.t.id]=1;});
   var shown=cockpitShowAll?fresh.slice():fresh.filter(function(t){var a=Date.parse(t.addedAt||''),due=rankDue(t);return !!due&&(due===today||due===tomorrow)||win[t.id]===1||mf(t)||idle[t.id]===1||recent[t.id]===1||!isNaN(a)&&dateKey(opDate(new Date(a)))===today||!!due&&due<=today&&!rankMoneyIdle(t,now);});
   // With no fresh work the old rows show by themselves: the list never reads empty over hidden work.
+  // Round 21 (heavy C4): "Email the Black Friday buyers · LATE · 76 DAYS" led his list in February, and by July the whole
+  // list was dead work. Work RANK_DEAD_DAYS or more past its day stays off the first screen; one line asks if it is still on.
+  var dead=function(t){var d=rankDue(t);return !!d&&rankDays(today,d)>=RANK_DEAD_DAYS;},liveOld=old.filter(function(t){return !dead(t);});
   var oldOpen=cockpitShowOld||!fresh.length,fs=shown.length,oldKeep={};
-  old.slice().sort(function(a,b){return rankDays(rankDue(b),rankDue(a));}).slice(0,3).forEach(function(t){oldKeep[t.id]=1;});
-  old.slice(0,Math.max(0,7-fs)).forEach(function(t){oldKeep[t.id]=1;});
-  var oldRows=oldOpen?old:old.filter(function(t){return oldKeep[t.id]===1;}),oldShown=oldRows.length;
+  liveOld.slice().sort(function(a,b){return rankDays(rankDue(b),rankDue(a));}).slice(0,3).forEach(function(t){oldKeep[t.id]=1;});
+  liveOld.slice(0,fresh.length?Math.max(0,7-fs):liveOld.length).forEach(function(t){oldKeep[t.id]=1;});
+  // One of them, the least late, keeps a row (a late tax payment is still real); the rest wait behind the question.
+  var deadOld=old.filter(dead).sort(function(a,b){return rankDays(rankDue(b),rankDue(a));});if(deadOld.length)oldKeep[deadOld[0].id]=1;
+  var oldRows=cockpitShowOld?old:old.filter(function(t){return oldKeep[t.id]===1;}),oldShown=oldRows.length,deadHidden=cockpitShowOld?0:Math.max(0,deadOld.length-1);
   // Round 16 (nights C6): far work keys sit below OLD, so it shows below the OLD rows too.
   // Round 20 (change C2): OLD rows sit in their ranked place, under dated work and over no-day work.
   var far=shown.filter(function(t){return rankFar(t,now);}),inV={};shown.concat(oldRows).forEach(function(t){if(!rankFar(t,now))inV[t.id]=1;});shown=ranked.filter(function(t){return inV[t.id]===1;}).concat(far);
-  return{s:s,ranked:ranked,fresh:fresh,old:old,shown:shown,oldOpen:oldOpen,oldHidden:old.length-oldShown,hidden:fresh.length-fs};
+  return{s:s,ranked:ranked,fresh:fresh,old:old,shown:shown,oldOpen:oldOpen,oldHidden:old.length-oldShown,deadHidden:deadHidden,hidden:fresh.length-fs};
 }
 // The list a move counts places in: the rows on screen when the task is one of them, else the whole ranked list.
 function rankListFor(id,v){v=v||rankView();return v.shown.some(function(t){return t.id===id;})?v.shown:v.ranked;}
@@ -2033,7 +2038,7 @@ function rankListHtml(){
   if(!cockpitShowAll&&v.hidden>0){var inSh={};shown.forEach(function(t){inSh[t.id]=1;});var nd=fresh.filter(function(t){return !inSh[t.id]&&!rankDue(t)&&!(t.when&&t.when.start);}).sort(function(a,b){return (Date.parse(b.addedAt||'')||0)-(Date.parse(a.addedAt||'')||0);});
     if(nd.length)h+='<div class="input-sub ck-hidden-new">Also on your list, no day yet: '+nd.slice(0,2).map(function(t){return '<button class="ck-inline" onclick="cockpitShowAll=true;ckListTask(\x27'+t.id+'\x27)">'+esc(t.title)+'</button>';}).join(' · ')+(nd.length>2?' · +'+(nd.length-2)+' more':'')+'</div>';}
   if(cockpitShowAll?fresh.length>7:v.hidden>0)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW FEWER':'SHOW ALL · '+v.hidden+' more')+'</button>';
-  if(fresh.length&&(cockpitShowOld?v.old.length:v.oldHidden))h+='<button class="tw-link ck-old-toggle" aria-expanded="'+cockpitShowOld+'" onclick="cockpitShowOld=!cockpitShowOld;renderToday()">'+(cockpitShowOld?'HIDE OLD':'OLD · '+v.oldHidden+' more')+'</button>';
+  if((fresh.length||v.deadHidden)&&(cockpitShowOld?v.old.length:v.oldHidden))h+='<button class="tw-link ck-old-toggle" aria-expanded="'+cockpitShowOld+'" onclick="cockpitShowOld=!cockpitShowOld;renderToday()">'+(cockpitShowOld?'HIDE OLD':'OLD · '+v.oldHidden+' more'+(v.deadHidden?(v.deadHidden===v.oldHidden?', 3+ weeks late':', '+v.deadHidden+' of them 3+ weeks late')+': still on?':''))+'</button>';
   if(v.old.length&&v.oldOpen)h+='<div class="ck-row ck-list-tools ck-old-tools"><button class="btn-secondary" onclick="rankBringAllBack()">BRING ALL BACK</button><button class="btn-secondary" onclick="rankRemoveAllOld()">REMOVE ALL OLD</button></div>';
   if(done)h+='<div class="input-sub">'+done+' done ·<button class="ck-inline" onclick="hubClearDone()">clear</button></div>';
   h+='<div class="ck-row ck-list-tools"><button class="btn-secondary" aria-expanded="'+(hubForm==='add')+'" onclick="hubOpenForm(\'add\')">+ DETAILS</button><button class="btn-secondary" aria-expanded="'+(hubForm==='paste')+'" onclick="hubOpenForm(\'paste\')">PASTE LINK</button></div>';

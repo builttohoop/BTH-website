@@ -503,9 +503,12 @@ test('V260 change C2 late dated work ranks under dated work but over no-day task
   tasks.push(T('Film the drill today',{date:'2027-09-30',addedAt:'2027-09-29T20:00:00-04:00'}));
   tasks.push(T('Low no-day',{importance:'low'}));
   for(const [at,late] of [['2027-09-30T21:00:00-04:00',15],['2027-10-31T21:00:00-04:00',46],['2027-11-26T21:00:00-05:00',72]]){
-    const c=app(hub(tasks),at),v=c.rankView(),ids=v.shown.map(t=>t.id),tax=v.ranked.find(t=>t.id==='quarterly taxes');
-    assert.equal(c.rankIsOld(tax,c.Date.now()),true,at+': it is OLD');
-    assert.ok(ids.includes('quarterly taxes'),at+': on the first screen: '+ids.join(', '));
+    const c=app(hub(tasks),at),tax0=c.rankView().ranked.find(t=>t.id==='quarterly taxes');
+    assert.equal(c.rankIsOld(tax0,c.Date.now()),true,at+': it is OLD');
+    // Round 21 (heavy C4): 3+ weeks late, one such row keeps its place and the list asks about the rest.
+    if(late>=21){const v0=c.rankView();if(!v0.shown.some(t=>t.id==='quarterly taxes')){assert.ok(v0.deadHidden>=1);assert.match(c.rankListHtml(),/3\+ weeks late: still on\?/);}c.cockpitShowOld=true;}
+    const v=c.rankView(),ids=v.shown.map(t=>t.id),tax=v.ranked.find(t=>t.id==='quarterly taxes');
+    assert.ok(ids.includes('quarterly taxes'),at+': on the list: '+ids.join(', '));
     const nd=v.ranked.filter(t=>!rankDueOf(t)&&t.importance==='normal').map(t=>ids.indexOf(t.id)).filter(i=>i>=0);
     assert.ok(nd.every(i=>i>ids.indexOf('quarterly taxes')),at+': above every no-day task: '+ids.join(', '));
     if(late===15)assert.equal(ids[0],'Film the drill today','today\x27s work stays on top');
@@ -762,4 +765,23 @@ test('V274 retyping a task planned for a later day with a new time moves the tim
   assert.equal(one().length,1,'no twin');assert.equal(one()[0].date,'2026-12-03');assert.equal(new Date(one()[0].when.start).getHours(),10,'the time moved to 10 AM');
   assert.match(c.lastToast,/now set for Thu.*10:00 AM/);
   assert.doesNotMatch(c.lastToast,/\(was /,'a time change on the same day does not say "was"');
+});
+
+// Round 21 (heavy C4, major): planned work he never did stayed on top for months. On Feb 12 "Email the Black
+// Friday buyers · LATE · 76 DAYS" led an 11-deep late pile over this week's work.
+test('V275 work 3+ weeks late keeps one row; the rest wait behind one "still on?" line, and the list never reads empty',()=>{
+  const T=(id,date)=>({id,title:id,status:'open',importance:'normal',date,addedAt:'2026-11-20T12:00:00-05:00',fieldsAt:{}});
+  const dead=['Email the Black Friday buyers','Record 3 hook videos','Record the podcast intro','Write the January update','Film the mobility series'];
+  const tasks=dead.map((id,i)=>T(id,'2026-11-2'+(7+i%3)));tasks[4].date='2027-01-10';
+  tasks.push(T('Film this week\'s drill','2027-02-12'),T('Edit the promo','2027-02-01'));
+  const c=app(hub(tasks),'2027-02-12T21:00:00-05:00'),v=c.rankView(),ids=v.shown.map(t=>t.id);
+  assert.ok(ids.includes("Film this week's drill")&&ids.includes('Edit the promo'),'this week and 11-day-late work show: '+ids.join(', '));
+  assert.equal(ids.filter(id=>dead.includes(id)).length,1,'one dead row: '+ids.join(', '));
+  assert.ok(ids.includes('Film the mobility series'),'the least late of them');
+  assert.equal(v.deadHidden,4);
+  const h=c.rankListHtml();assert.match(h,/OLD · 4 more, 3\+ weeks late: still on\?/);assert.match(h,/RUNNING LIST · 7</);
+  c.cockpitShowOld=true;const w=c.rankView();assert.equal(w.shown.length,7,'one tap shows them all');assert.match(c.rankListHtml(),/REMOVE ALL OLD/);
+  // Only dead work left: one row shows and the question is there, never an empty list.
+  c.cockpitShowOld=false;const only=app(hub(tasks.slice(0,5)),'2027-07-02T21:00:00-04:00'),o=only.rankView();
+  assert.equal(o.shown.length,1);assert.match(only.rankListHtml(),/OLD · 4 more, 3\+ weeks late: still on\?/);
 });
