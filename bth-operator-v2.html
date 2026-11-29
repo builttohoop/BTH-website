@@ -712,7 +712,13 @@ function gymCutHtml(){var k=gymCutKey();if(!k)return '';var lg=gapLogAt(k),day=f
 function readStreak(){return calcStreak(function(l){return!!l.reading;});}
 // Saves a best the moment a streak beats it, from Today and on every day close. Never lowers one.
 function streaksNow(){return{bth:bthStreak(),gym:gymStreak(),read:readStreak()};}
-function updateBests(){var cur=streaksNow(),held=Object.keys(streakHold()).length>0,firm=held?streakFirm(streaksNow):cur,best={};['bth','gym','read'].forEach(function(k){var stored=Number(load('bth_best_'+k))||0;best[k]=Math.max(firm[k],stored);if(best[k]>stored)save('bth_best_'+k,best[k]);});return{cur:cur,best:best,firm:firm,held:held};}
+// Round 22 (heavy C10, major): a 27-day gym run sat behind unanswered days, so only the firm 16 was banked; the run
+// ended, the days lapsed into days off, and best stayed 16 for good. While days are held, the held run is kept
+// aside with the days it leans on. Once none of them is held, it is banked if every one settled as a day off or a
+// day the habit was done; a day he said NO to (or logged without it) drops it, and the firm read stands.
+function bestDayOk(k,key){var l=getLog(k)||{};if(l.off)return true;if(key==='gym')return !!l.gym||!gapGymPlanned(k);if(key==='read')return !!l.reading;return !!(l.habits&&l.habits.bthBlock===true)||Number(l.bthHrs)>0;}
+function bestPend(k,v){if(JSON.stringify(load(k)||null)!==JSON.stringify(v))save(k,v);}
+function updateBests(){var cur=streaksNow(),hold=streakHold(),hk=Object.keys(hold),held=hk.length>0,firm=held?streakFirm(streaksNow):cur,best={};['bth','gym','read'].forEach(function(k){var stored=Number(load('bth_best_'+k))||0,pk='bth_best_pend_'+k,p=load(pk);if(p&&!Array.isArray(p.days))p=null;if(p&&!p.days.some(function(d){return hold[d];})){if(p.n>stored&&p.days.every(function(d){return bestDayOk(d,k);})){stored=p.n;save('bth_best_'+k,stored);}bestPend(pk,null);p=null;}if(held&&cur[k]>Math.max(firm[k],stored,p?p.n:0)){var u={};(p?p.days:[]).concat(hk).forEach(function(d){u[d]=1;});bestPend(pk,{n:cur[k],days:Object.keys(u).sort()});}else if(held&&p){var u2={};p.days.concat(hk).forEach(function(d){u2[d]=1;});bestPend(pk,{n:p.n,days:Object.keys(u2).sort()});}best[k]=Math.max(firm[k],stored);if(best[k]>stored)save('bth_best_'+k,best[k]);});return{cur:cur,best:best,firm:firm,held:held};}
 // What the streaks drop to if the days still waiting for an answer count as missed (heavy C1).
 function refreshLateStreakNote(){if(activeLogKey===OPERATOR_STATE.activeDayId||!isLateLog())return;var banner=document.getElementById('late-banner'),note=document.getElementById('late-streak-note');if(banner&&banner.insertAdjacentHTML){if(note)note.remove();banner.insertAdjacentHTML('afterend',lateStreakNote());}}
 function lateStreakNote(){

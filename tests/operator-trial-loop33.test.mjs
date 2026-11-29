@@ -960,3 +960,50 @@ test('V282 heavy C3 unticking every day pauses a routine item everywhere, and on
   e.schedEditing=true;e.schedToggleDay(0,cd);assert.equal(e.getSchedule()[0].paused,true);
   assert.equal(e.schedOnHabitDay(e.getSchedule()[0],cd,e.getSchedule()),false,'paused: not even on its clock day');
 });
+
+// Round 22 (heavy C10, major): a Gym run of 27 sat behind unanswered days, so only the firm 16 was banked; the run
+// ended, the days lapsed into days off, and best stayed 16 for good. The held run is now banked once its days settle.
+test('V283 heavy C10 a held run is banked as best once its unanswered days settle as days off, and not after a NO',()=>{
+  const setup=()=>{const c=app({bth_schedule:[{id:'wake',label:'Wake',time:'07:00'},{id:'gym',label:'Gym',time:'17:00'}]},'2027-01-31T21:00:00-05:00');
+    for(let d=new c.Date('2027-01-01T12:00:00');c.dateKey(d)<'2027-01-31';d.setDate(d.getDate()+1)){const k=c.dateKey(d);if(k>='2027-01-25'&&k<='2027-01-27'){c.ensureOperatorDay(k);continue;}const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,FULL);}
+    go(c,'2027-01-31');return c;};
+  let c=setup();
+  const b=c.updateBests();
+  assert.ok(b.held,'Jan 25-27 were opened and never answered: held');
+  assert.ok(b.cur.gym>=27,'the held run: '+b.cur.gym);assert.ok(b.firm.gym<10,'the firm read: '+b.firm.gym);
+  const run=b.cur.gym;assert.equal(b.best.gym,b.firm.gym,'not banked yet');
+  // The run ends: three days logged with no gym (Jan 31 - Feb 2).
+  ['2027-01-31','2027-02-01','2027-02-02'].forEach(k=>{go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},gym:false,reading:true});c.updateBests();});
+  go(c,'2027-02-03');assert.ok(c.updateBests().best.gym<run,'still not banked while Jan 27 is held');assert.ok(c.load('bth_best_pend_gym'),'the run is kept aside');
+  // He says the three days were days off.
+  ['2027-01-25','2027-01-26','2027-01-27'].forEach(k=>{const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{off:true});});
+  c.updateBests();
+  assert.equal(c.updateBests().best.gym,run,'the 27-day run is his best');
+  assert.equal(Number(c.load('bth_best_gym')),run,'and it is saved');
+  assert.equal(c.load('bth_best_pend_gym'),null,'nothing left aside');
+  // The same kind of run, but the first day settles as a NO (logged, no reading) and the other two as off: the held Read run is dropped. (A gym
+  // NO is forgiven inside its 6-day window by design, so Reading is the clean NO.)
+  c=setup();const b2=c.updateBests(),rh=b2.cur.read;assert.ok(rh>=27&&b2.firm.read<10,'a held Read run: '+rh+'/'+b2.firm.read);
+  ['2027-01-31','2027-02-01','2027-02-02'].forEach(k=>{go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},gym:true,reading:false});c.updateBests();});go(c,'2027-02-03');
+  ['2027-01-25','2027-01-26','2027-01-27'].forEach(k=>{const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,k==='2027-01-25'?{habitsV:2,habits:{bthBlock:true},gym:true,reading:false}:{off:true});});
+  c.updateBests();
+  assert.ok(c.updateBests().best.read<rh,'a NO drops the held run: best '+c.updateBests().best.read);
+  assert.equal(c.load('bth_best_pend_read'),null);
+  // A kept run remembers every day it leans on, even after some of them stop being held: a NO on an earlier day
+  // (Jan 20) still drops it when the last held days settle as off, after the run has ended.
+  for(const n of [99,1]){
+    c=setup();c.setLog(c.findOperatorDay('2027-01-20').id,{habitsV:2,habits:{bthBlock:true},gym:true,reading:false});
+    c.save('bth_best_pend_read',{n,days:['2027-01-20','2027-01-27']});
+    const cr=c.updateBests().cur.read;assert.ok(cr>1&&cr<99,'the run since the NO: '+cr);
+    assert.ok(c.load('bth_best_pend_read').days.includes('2027-01-20'),'Jan 20 is still on the kept run ('+n+')');
+    ['2027-01-31','2027-02-01'].forEach(k=>{go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},gym:true,reading:false});c.updateBests();});go(c,'2027-02-02');
+    assert.ok(c.load('bth_best_pend_read').days.includes('2027-01-20'),'still on it after the run ends ('+n+')');
+    ['2027-01-25','2027-01-26','2027-01-27'].forEach(k=>{const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{off:true});});
+    c.updateBests();assert.equal(c.load('bth_best_pend_read'),null);
+    assert.ok(Number(c.load('bth_best_read'))<cr,'the NO on Jan 20 drops the kept run ('+n+'): best '+c.load('bth_best_read'));
+  }
+  // Reading settles the same way (the heavy Read run of 23).
+  c=setup();const rr=c.updateBests().cur.read;
+  ['2027-01-25','2027-01-26','2027-01-27'].forEach(k=>{const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{off:true});});
+  go(c,'2027-02-01');assert.ok(c.updateBests().best.read>=rr,'Read best banks too');
+});
