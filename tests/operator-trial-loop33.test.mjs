@@ -1007,3 +1007,12 @@ test('V283 heavy C10 a held run is banked as best once its unanswered days settl
   ['2027-01-25','2027-01-26','2027-01-27'].forEach(k=>{const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{off:true});});
   go(c,'2027-02-01');assert.ok(c.updateBests().best.read>=rr,'Read best banks too');
 });
+
+// Round 22 (heavy C12, major): sales work read MONEY and jumped to #1, ahead of "Pay the accountant $250".
+test('V284 heavy C12 selling is BTH work, not MONEY; sales numbers and payments still are',()=>{
+  const c=app({},'2027-05-03T21:00:00-04:00');const imp=s=>c.parseQuickAdd(s).importance;
+  for(const s of ['Thu: cohort 3 sales call block at 7','Black Friday sale goes live post','Black Friday sales check','sales calls','plan the holiday sale','close the sale with Mike','sales training'])
+    assert.equal(imp(s),'normal',s);
+  for(const s of ['review sales numbers Wed','pull the sales total','send the sales report','check revenue','Pay the accountant $250','refund Dre'])
+    assert.equal(imp(s),'money',s);
+});
