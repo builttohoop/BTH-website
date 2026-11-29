@@ -930,3 +930,33 @@ test('V281 heavy C1/C2 a kid gymnastics class is not a gym day and a post office
   const m=plain(c.calGymMap());
   assert.equal(m['2027-05-08'],false,'calendar: the kid class is not gym');assert.equal(m['2027-05-10'],true,'calendar: Gym · Legs is');
 });
+
+// Round 22 (heavy C3, major): he unticked every weekday of a routine item to pause it; the app kept only Friday and
+// the toast said it "kept their days". Unticking every day now pauses it: on no day, anywhere, until he taps one.
+test('V282 heavy C3 unticking every day pauses a routine item everywhere, and one tap brings it back',()=>{
+  const c=app({bth_schedule:[{id:'wake',label:'Wake',time:'07:00'},{id:'gym',label:'Gym · Legs',time:'17:00',days:[1,3,5]},{id:'read',label:'Reading',time:'20:30',days:[1,2,3,4,5]}]},'2027-05-03T09:00:00-04:00');
+  go(c,'2027-05-03');c.schedEditing=true;
+  const day=s=>new c.Date(s+'T12:00:00');
+  assert.equal(c.isGymDay(day('2027-05-07')),true,'Fri is a gym day before');
+  [1,2,3,4,5].forEach(d=>c.schedToggleDay(2,d));
+  assert.equal(c.getSchedule()[2].paused,true,'Reading: every weekday unticked is a pause, not "Friday kept"');
+  [1,3,5].forEach(d=>c.schedToggleDay(1,d));
+  const g=c.getSchedule()[1];assert.equal(g.paused,true);assert.match(c.lastToast,/^Gym · Legs is paused: on no day until you tap one\.$/);
+  c.schedSetEditing(false);
+  assert.match(c.lastToast,/Gym · Legs, Reading are paused: on no day until you pick one/);assert.doesNotMatch(c.lastToast,/kept/);
+  ['2027-05-04','2027-05-05','2027-05-06','2027-05-07','2027-05-08','2027-05-09','2027-05-10'].forEach(k=>{
+    assert.equal(c.isGymDay(day(k)),false,k+': a paused gym is no gym day');
+    assert.equal(c.schedOnHabitDay(g,day(k).getDay(),c.getSchedule()),false);
+  });
+  go(c,'2027-05-05');
+  const h=c.originalToday();assert.doesNotMatch(h,/class="input-label">Reading<\/div>/,'no Reading row from a paused item');assert.doesNotMatch(h,/class="input-label">Gym (session|\(optional\))<\/div>/,'nor a Gym row');
+  c.downloadICS();assert.doesNotMatch(c.download.body,/Gym · Legs|Reading/,'the phone calendar file leaves them out');assert.match(c.download.body,/SUMMARY:Wake/);
+  c.schedEditing=true;c.schedToggleDay(1,6);
+  const back=c.getSchedule()[1];assert.equal(back.paused,undefined,'one tap brings it back');assert.deepEqual(plain(c.schedClockDays(back)),[6],'on the day he tapped');
+  assert.equal(c.isGymDay(day('2027-05-08')),true,'Sat is a gym day again');assert.equal(c.isGymDay(day('2027-05-07')),false);
+  // An item timed before the day end (Gym at 05:45, day ends 06:00) is asked on its clock day: paused, it is not.
+  const e=app({bth_schedule:[{id:'gym',label:'Gym',time:'05:45',days:[2]}]},'2027-05-03T09:00:00-04:00');go(e,'2027-05-03');
+  const cd=e.schedClockDays(e.getSchedule()[0])[0];assert.equal(e.schedOnHabitDay(e.getSchedule()[0],cd,e.getSchedule()),true,'asked on its clock day');
+  e.schedEditing=true;e.schedToggleDay(0,cd);assert.equal(e.getSchedule()[0].paused,true);
+  assert.equal(e.schedOnHabitDay(e.getSchedule()[0],cd,e.getSchedule()),false,'paused: not even on its clock day');
+});

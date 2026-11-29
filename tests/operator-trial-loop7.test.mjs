@@ -226,18 +226,18 @@ test('V10 the gap card says where LOG THEM starts and what is too old; the quiet
   assert.match(text(h),/3 days before today not logged · mark them off · log Fri/);assert.match(h,/id="gap-line"[\s\S]*onclick="catchUpDay\('2026-11-13'\)"/);
 });
 
-test('V11 day pills: every day shows seven lit, one tap drops one day, the last day can go while he picks',()=>{
+test('V11 day pills: every day shows seven lit, one tap drops one day, the last day off pauses it (round 22 heavy C3)',()=>{
   const c=app({bth_schedule:[{id:'read',label:'Reading',time:'20:30'},{id:'gym',label:'Gym',time:'17:00',days:[6]}]});
   c.schedEditing=true;let h=c.renderScheduleHtml();
   assert.equal((h.match(/class="sched-day on"/g)||[]).length,8,'seven for the every-day item, one for Saturday gym');
   assert.equal(c.schedToggleDay(0,0),true);assert.deepEqual(plain(c.getSchedule()[0].days),[1,2,3,4,5,6],'tapping Sunday on an every-day item leaves the other six');
   assert.equal(c.schedToggleDay(0,0),true);assert.equal(c.getSchedule()[0].days,undefined,'all seven is every day again');
-  assert.equal(c.schedToggleDay(1,6),true);assert.equal(c.lastToast,'Pick a day for Gym. With none picked, DONE keeps the days it had.');
-  assert.deepEqual(plain(c.getSchedule()[1].days),[6],'the stored day stays until a new one is picked');
-  h=c.renderScheduleHtml();assert.equal((h.match(/class="sched-day on"/g)||[]).length,7,'Gym shows no day lit');assert.match(h,/No day picked yet/);
-  assert.equal(c.schedToggleDay(1,0),true);assert.deepEqual(plain(c.getSchedule()[1].days),[0],'the next tap is the new day');
+  assert.equal(c.schedToggleDay(1,6),true);assert.equal(c.lastToast,'Gym is paused: on no day until you tap one.');
+  assert.equal(c.getSchedule()[1].paused,true,'saved as paused now');assert.deepEqual(plain(c.getSchedule()[1].days),[6],'its last day is kept for when he taps one back');
+  h=c.renderScheduleHtml();assert.equal((h.match(/class="sched-day on"/g)||[]).length,7,'Gym shows no day lit');assert.match(h,/Paused: on no day\. Tap a day to bring it back/);
+  assert.equal(c.schedToggleDay(1,0),true);assert.deepEqual(plain(c.getSchedule()[1].days),[0],'the next tap is the new day');assert.equal(c.getSchedule()[1].paused,undefined,'and it is back');
   assert.equal(c.schedToggleDay(1,0),true);c.schedSetEditing(false);
-  assert.deepEqual(plain(c.getSchedule()[1].days),[0],'DONE with no day picked keeps the days it had');assert.match(c.lastToast,/Gym kept its days: no new day was picked/);
+  assert.equal(c.getSchedule()[1].paused,true,'DONE with no day picked leaves it paused');assert.match(c.lastToast,/Gym is paused: on no day until you pick one/);assert.doesNotMatch(c.lastToast,/kept/);
 });
 
 test('V12 a routine time cannot be saved blank; a routine he saved is his even when it matches the sample',()=>{
