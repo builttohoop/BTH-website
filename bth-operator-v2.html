@@ -1633,7 +1633,7 @@ function qaDate(p){
   while(opOf(at)<base)at=on(add(dateKey(new Date(at)),1));
   return opOf(at);
 }
-function qaDuplicate(p,date){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};return (hubLoad().tasks||[]).some(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(p.date?(x.date||'')===date:!x.date||x.date>=date);});}
+function qaDuplicate(p,date){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();},nw=p.time?qaWhen(date,p.time,30):null;return (hubLoad().tasks||[]).some(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(p.date?(x.date||'')===date:!x.date||x.date>=date)&&!(nw&&x.date===date&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start)));});}
 function qaSummary(p){
   if(!p.title)return '';var date=qaDate(p);if(qaDuplicate(p,date))return 'Already on your list';var w=p.time?qaWhen(date,p.time,30):null,bits=[dayLabel(w?whenDay({when:w,date:date}):date)];
   if(w){var wq=whenDayText({when:w,date:date});if(wq.n)bits[0]=dayLabel(String(w.start).slice(0,10));bits.push(timeLabelIso(w.start)+(wq.n?' ('+wq.n.slice(3)+')':''));}else if(p.blockHint)bits.push(p.blockHint==='morning'||p.blockHint==='afternoon'||p.blockHint==='evening'?p.blockHint+' block':'BTH '+p.blockHint+' block');else bits.push(p.date?'first free BTH block':'next free BTH block');
@@ -1665,7 +1665,9 @@ function quickAdd(){
   if(p.badDate){toast('No '+p.badDate+' in '+p.badDateYear+'. Fix the date and add it again.',3600);return null;}
   // No day said means today (Ty, 2026-11-23): the next free BTH block today, or the block-full sheet.
   var date=qaDate(p),nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};
-  var tk=ckToday(),twin=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&x.date<=tk));})[0]||null;
+  // A retype with a new time on the same day moves the time too (heavy C2): only an exact repeat is "Already on your list".
+  var nw=p.time?qaWhen(date,p.time,30):null,newTime=function(x){return !!nw&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start));};
+  var tk=ckToday(),twin=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&x.date<=tk||x.date===date&&newTime(x)));})[0]||null;
   if(twin){var tat=new Date().toISOString();qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});hubPush([twin.id]);var tw=hubFind(twin.id);toast('Already on your list · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:dayLabelFar(date)),3200);return tw;}
   if(qaDuplicate(p,date)){toast('Already on your list');return null;}
   var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,when:p.time?qaWhen(date,p.time,p.estimateMin||30):undefined,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});

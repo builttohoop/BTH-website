@@ -567,3 +567,21 @@ test('V263 heavy C3 MOVE UP / MOVE DOWN say where the row went; the arrow keys s
   const n=c.toasts;assert.equal(c.rankStep(b,1),true);assert.equal(c.toasts,n,'an arrow-key step makes no toast');
   assert.equal(c.rankStep(ids()[3],1,1),false);assert.equal(c.toasts,n,'the last row cannot go down, and says nothing');
 });
+
+test('V264 heavy C2 a retype with a new time on the same day moves the time; an exact repeat is still Already on your list',()=>{
+  const c=app({bth_cockpit_migrated_v1:true},'2026-12-07T15:00:00-05:00');
+  c.el('qa-input').value='Thu: call the accountant at 9pm';assert.ok(c.quickAdd());
+  const one=()=>plain(c.hubLoad().tasks).filter(t=>/call the accountant/i.test(t.title)),start=()=>new Date(one()[0].when.start).getHours();
+  assert.equal(one().length,1);assert.equal(start(),21);
+  // Thu Dec 10, 3 PM: the same task, a new time.
+  c.clock('2026-12-10T15:00:00-05:00');c.autoRollover();
+  c.qaPreview('Thu: call the accountant at 10pm');assert.notEqual(c.el('qa-preview').textContent,'Already on your list','the preview does not say it is already there');
+  c.el('qa-input').value='Thu: call the accountant at 10pm';assert.ok(c.quickAdd());
+  assert.equal(one().length,1,'no twin');assert.equal(start(),22,'the time moved to 10 PM');assert.equal(one()[0].date,'2026-12-10');
+  assert.match(c.lastToast,/^Already on your list · now set for .*10:00 PM/);
+  // The exact same line again: nothing moves.
+  c.qaPreview('Thu: call the accountant at 10pm');assert.equal(c.el('qa-preview').textContent,'Already on your list');
+  c.el('qa-input').value='Thu: call the accountant at 10pm';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Already on your list');assert.equal(start(),22);
+  // A retype for the same day with no time keeps the time it has.
+  c.el('qa-input').value='Today: call the accountant';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Already on your list');assert.equal(start(),22);
+});
