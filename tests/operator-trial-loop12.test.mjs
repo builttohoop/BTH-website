@@ -81,5 +81,5 @@ test('V94 change C6: the banner count and the streak-line count are the same num
 test('V95 nights C7: the question is not a top card any more; it stays the line under the streaks',()=>{
   for(const day of ['2026-11-28','2026-11-30']){const c=partTimer(day);assert.equal(c.todayHoldHtml(true),'',day);assert.notEqual(c.todayHoldHtml(),'',day);}
   const c=partTimer('2026-11-28');// The oldest days were asked first, so they name the first deadline; the later ones have their own.
-  assert.match(text(c.todayHoldHtml()),/Left unanswered, Friday, Nov 13 – Sunday, Nov 15 count as days off after Monday, Nov 30 and the rest later: your streaks keep going, but they score 0 in the week grade\./);
+  assert.match(text(c.todayHoldHtml()),/Left unanswered, Friday, Nov 13 – Sunday, Nov 15 count as days off after Monday, Nov 30 and the rest later: your streaks keep going and the week grade leaves them out\./);
 });

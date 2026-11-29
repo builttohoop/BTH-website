@@ -38,25 +38,27 @@ const owner=()=>{
 };
 const lapse=c=>{go(c,'2026-12-08');for(const k of ASKED){assert.equal(c.getLog(k).off,true);assert.equal(c.getLog(k).offAuto,true,k+' lapsed through gapSweep');}};
 
-test('V140 answering MISSED and letting the same three asked days lapse give the same average and letter',()=>{
+// Round 21 (breaks C9): a lapsed day is a day off for the grade too, so only an answered MISSED scores 0.
+test('V140 answering MISSED scores the three asked days 0; letting them lapse leaves them out of the grade',()=>{
   const honest=owner(),ignoring=owner();honest.dismissGap(ASKED.at(-1));
   for(const k of ASKED)assert.equal(honest.dayState(k),'missed');
   go(honest,'2026-12-08');lapse(ignoring);
   const a=grade(week(honest)),b=grade(week(ignoring));
   assert.equal(a.avg,Math.round((honest.scoreDay(FULL,'2026-11-16')+honest.scoreDay(FULL,'2026-11-17'))/5));
-  assert.deepEqual(b,a);assert.equal(a.letter,'F');
+  assert.equal(a.letter,'F');assert.equal(b.avg,Math.round((honest.scoreDay(FULL,'2026-11-16')+honest.scoreDay(FULL,'2026-11-17'))/2));
+  assert.ok(b.avg>a.avg);
 });
 
 test('V141 pending days warn that they score 0 if left, while the average still excludes them',()=>{
-  const c=owner(),h=week(c);assert.match(text(h),/3 not answered yet, score 0 if left/);
+  const c=owner(),h=week(c);assert.match(text(h),/3 not answered yet/);
   assert.equal(grade(h).avg,Math.round((c.scoreDay(FULL,'2026-11-16')+c.scoreDay(FULL,'2026-11-17'))/2));
 });
 
-test('V142 lapsed days say score 0 in the grade line and each day row',()=>{
+test('V142 lapsed days say counted as days off in the grade line and each day row',()=>{
   const c=owner();lapse(c);const h=week(c),w=text(h);
-  assert.match(w,/3 left unanswered, score 0/);assert.doesNotMatch(w,/3 not answered yet/);
-  assert.equal((w.match(/Not answered · streak kept, score 0/g)||[]).length,3);
-  assert.match(w,/Missed or unanswered days score 0\. Avg points per logged day:/);
+  assert.match(w,/3 left unanswered, counted as days off/);assert.doesNotMatch(w,/3 not answered yet/);
+  assert.equal((w.match(/Not answered · day off, streak kept/g)||[]).length,3);
+  assert.match(w,/Avg points per logged day:/);assert.doesNotMatch(w,/score 0/,'nothing was answered MISSED, so nothing scores 0');
 });
 
 test('V143 chosen days off remain excluded from the grade and keep their OFF row',()=>{
@@ -79,7 +81,7 @@ test('V144 usual skips still are not graded as zero',()=>{
 
 test('V145 the lapse card explains zero scores and the lapse keeps streaks',()=>{
   const c=owner();c.setOffRange('2026-11-23','2026-12-07');const before=plain(c.updateBests().cur);lapse(c);
-  assert.match(text(c.lapseHtml()),/Your streaks keep going\. Those days score 0 in the week grade\./);
+  assert.match(text(c.lapseHtml()),/Your streaks keep going\. Those days are left out of the week grade\./);
   assert.ok(c.gapLapsed().length>=3);const after=plain(c.updateBests().cur);
   for(const key of ['bth','gym','read'])assert.equal(after[key],before[key],key+' kept');
 });
@@ -95,7 +97,7 @@ test('V146 fewer than two logged days and five lapsed days show no grade, not fi
 // quoted last week's grade without the days still waiting on an answer, which later lapse and score 0.
 test('V244 the Last week quote says how many days are not answered yet and that they score 0 if left',()=>{
   const c=owner();c.reviewOffset=0;let h=text(c.renderWeekReview());
-  assert.match(h,/Last week: \S+ · \d+\/100 · 3 not answered yet, score 0 if left/,h.slice(0,300));
+  assert.match(h,/Last week: \S+ · \d+\/100 · 3 not answered yet/,h.slice(0,300));
   c.dismissGap(ASKED.at(-1));c.reviewOffset=0;h=text(c.renderWeekReview());
   assert.match(h,/Last week: \S+ · \d+\/100/);assert.doesNotMatch(h,/not answered yet/,'answered: no warning');
 });
