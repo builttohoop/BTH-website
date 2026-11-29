@@ -533,14 +533,18 @@ test('V261 change C1 a logged sick day that ended the BTH streak is named, and m
   let {c,n}=build('2027-08-15');
   go(c,'2027-08-15');
   assert.ok(n>30,'a long run of BTH days sat behind the sick day');
-  assert.equal(c.bthStreak(),0,'Sun Aug 15: the logged sick day ended it');
+  assert.ok(c.bthStreak()>25,'Sun Aug 15: no BTH answer for the sick day yet, so it holds (round 22 nights C2): '+c.bthStreak());
+  assert.equal(c.bthCutKey(),null);
+  assert.match(c.bthOpenText(),/BTH holds: .+ has no BTH answer yet/);
+  c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},posted:true,reading:true,sleep:'7',energy:'6'});go(c,'2027-08-18');
+  assert.equal(c.bthStreak(),1,'Wed Aug 18: its seven days ran out, so the logged sick day ended the run; only Sun counts');
   const cut=plain(c.bthCutKey());assert.equal(cut.k,'2027-08-10');assert.ok(cut.n>25&&cut.n<=n,'the run counted behind it');n=cut.n;
   const h=c.bthCutHtml();
-  assert.equal(text(h),'BTH restarted after Tue: logged with no BTH work, after a '+n+'-day run. Sick or resting that day? Mark it off and the streak comes back. MARK TUE OFF');
+  assert.match(text(h),new RegExp('^BTH restarted after .+: logged with no BTH work, after a '+n+'-day run\\. Sick or resting that day\\? Mark it off and the streak comes back\\. MARK .+ OFF$'));
   assert.match(h,/id="bth-cut-off"[^>]*onclick="bthCutOff\('2027-08-10'\)"/);
   assert.ok(c.originalToday().includes('id="bth-cut"'),'it shows on Today under the streak line');
   c.bthCutOff('2027-08-10');
-  assert.equal(c.bthStreak(),n,'marked off: the streak is back');
+  assert.equal(c.bthStreak(),n+1,'marked off: the streak is back');
   assert.equal(c.bthCutKey(),null,'and nothing is named');
   // The trial path: he keeps logging, then marks the sick day off from Mark days off two weeks later.
   ({c,n}=build('2027-08-28'));
@@ -832,7 +836,8 @@ test('V278 a restart behind unanswered days names them and one button brings the
   go(c,'2027-11-03');c.activeLogKey=c.OPERATOR_STATE.activeDayId;log('2027-11-03');
   const before=c.bthStreak();assert.ok(before>=60,'run before the gap: '+before);
   c.clock('2027-11-07T01:30:00-04:00');c.autoRollover();log('2027-11-06');
-  go(c,'2027-11-13');
+  go(c,'2027-11-13');assert.equal(c.bthCutKey(),null,'Nov 13: Nov 6 has no BTH answer and is inside its seven days (round 22 nights C2)');
+  go(c,'2027-11-14');
   const cut=c.bthCutKey();assert.ok(cut,'the restart is named');assert.equal(cut.k,'2027-11-06');
   assert.deepEqual(plain(cut.blank).sort(),['2027-11-04','2027-11-05']);
   const html=text(c.bthCutHtml());assert.match(html,/never answered/);assert.match(html,/MARK THE 3 DAYS OFF/);assert.ok(c.bthCutHtml().includes("bthCutOff('2027-11-06,2027-11-04,2027-11-05')"),"the button marks all three");
@@ -866,4 +871,36 @@ test('V279 change C1 a missed weekend gym day is judged only after its six days,
   assert.equal(c.gapGymBlank('2027-09-12'),true,'Sun Sep 19, no session in the six days: Sun Sep 12 is missed');
   log('2027-09-25',FULL);go(c,'2027-09-26');
   assert.equal(c.gapGymBlank('2027-09-12'),true,'a session after the six days never hands it back');
+});
+
+// Round 22 (nights C2, major): a 96-day BTH run; on Sat he opened the app, tapped Training only and closed it, and on
+// Tue BTH read 0. A day logged with no BTH answer now holds BTH like a day he did not open: Today names it, his
+// untick or NO still counts, and once its seven days pass the restart is named for a week with one button.
+test('V280 nights C2 a gym-only day holds BTH like a day not opened, and the restart is named when it lands',()=>{
+  const setup=sat=>{const c=app({},'2027-05-14T21:00:00-04:00');
+    for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-15';d.setDate(d.getDate()+1)){const day=c.ensureOperatorDay(c.dateKey(d));day.submitted=true;c.setLog(day.id,FULL);}
+    go(c,'2027-05-14');const before=c.bthStreak();go(c,'2027-05-15');c.activeLogKey=c.OPERATOR_STATE.activeDayId;sat(c);return {c,before};};
+  let {c,before}=setup(c=>c.toggleHabit('training'));
+  assert.ok(before>=90,'long run: '+before);
+  assert.equal(c.getLog('2027-05-15').gym,true,'Sat: Training tapped');
+  go(c,'2027-05-18');
+  assert.equal(c.bthStreak(),before,'Tue: the gym-only Sat holds BTH');
+  assert.equal(c.bthCutKey(),null,'nothing restarted');
+  assert.match(c.todayStreakText(c.updateBests()),/ · BTH holds: .+ has no BTH answer yet/,'Today names the day');
+  go(c,'2027-05-23');
+  assert.equal(c.bthStreak(),0,'Sun May 23: its seven days ran out with no answer');
+  const cut=plain(c.bthCutKey());assert.equal(cut&&cut.k,'2027-05-15','the restart is named after the hold');
+  assert.doesNotMatch(c.todayStreakText(c.updateBests()),/BTH holds/);
+  c.bthCutOff(cut.k);assert.ok(c.bthStreak()>=before,'one button brings the run back: '+c.bthStreak());
+  ({c,before}=setup(c=>c.toggleHabit('training')));for(const k of ['2027-05-16','2027-05-17']){go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,FULL);}go(c,'2027-05-18');
+  assert.equal(c.bthStreak(),before+2,'Sun and Mon count on top of the held Sat');
+  assert.equal(c.streakFirm(()=>c.bthStreak()),2,'the firm read (what a NO would leave) still counts Sat as no BTH');
+  ({c,before}=setup(c=>c.toggleHabit('training')));go(c,'2027-05-31');
+  assert.equal(c.bthCutKey(),null,'past the second week the notice is gone');
+  ({c,before}=setup(c=>{c.toggleHabit('training');c.toggleHabit('bthBlock');c.toggleHabit('bthBlock');}));
+  assert.equal(c.getLog('2027-05-15').habits.bthBlock,false,'ticked then unticked: an answer');
+  go(c,'2027-05-18');
+  assert.equal(c.bthStreak(),0,'his untick is a no: BTH restarts');
+  assert.equal(plain(c.bthCutKey()).k,'2027-05-15','and the restart is named');
+  assert.doesNotMatch(c.todayStreakText(c.updateBests()),/BTH holds/);
 });
