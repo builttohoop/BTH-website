@@ -636,7 +636,7 @@ function scoreParts(d,when){
   var goals=getGoals(),sl=parseFloat(d.sleep)||0,en=parseInt(d.energy)||0,bth=0;
   // Round 9 (quick C6): a habit not due that day (Training on a rest day, Content off a post day) leaves the
   // denominator, so a rest day with the BTH work done grades like a good day instead of a D.
-  if(d.habitsV===2){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=due.filter(function(h){return habitOn(d,h);}).length;bth=Math.min(1,on/(due.length||1))*30;}
+  if(d.habitsV===2){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=due.filter(function(h){return habitCredit(d,h,when);}).length;bth=Math.min(1,on/(due.length||1))*30;}
   else BTH_ITEMS.forEach(function(it){if(d[it.key])bth+=5;});
   return{sleep:fieldTracked(d,'sleep')?Math.min(20,(sl/8)*20):null,energy:fieldTracked(d,'energy')?Math.min(10,(en/7)*10):null,bth:bth,gym:d.gym||!logIsGymDay(d,when)?20:(!d.working?10:0),protein:proteinTracked(d)?Math.min(1,(parseFloat(d.protein)||0)/goals.protein)*15:null,water:fieldTracked(d,'water')?Math.min(1,(parseFloat(d.water)||0)/goals.water)*5:null};
 }
@@ -665,9 +665,9 @@ function streakFirm(fn){STREAK_FIRM=true;try{return fn();}finally{STREAK_FIRM=fa
 function calcStreak(fn){var n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var ok=hasLogData(lg)&&fn(lg,d);if(ok){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 // A full BTH day: on habits, all three, except Training is not owed on a rest day (year trial: a rest day
 // broke the BTH streak); an older day keeps the six boxes. `when` is a date key or a Date.
-function fullBthDay(l,when){l=l||{};if(l.habitsV===2){var gd=typeof l.gymDay==='boolean'?l.gymDay:(when instanceof Date?isGymDay(when):logIsGymDay(l,when)),pd=typeof l.postDay==='boolean'?l.postDay:(when instanceof Date?isPostDay(when):logIsPostDay(l,when));return HABITS.every(function(h){return(h.field==='gym'&&!gd)||(h.field==='posted'&&!pd)||habitOn(l,h);});}return BTH_ITEMS.every(function(it){return l[it.key];});}
-function bthDoneText(l){l=l||{};if(l.habitsV===2)return HABITS.filter(function(h){return habitOn(l,h);}).map(function(h){return h.label;}).join(', ')||'None';return BTH_ITEMS.filter(function(it){return l[it.key];}).map(function(it){return it.label;}).join(', ')||'None';}
-function bthCountText(l){l=l||{};if(l.habitsV===2)return HABITS.filter(function(h){return habitOn(l,h);}).length+'/'+HABITS.length;return BTH_ITEMS.filter(function(it){return l[it.key];}).length+'/6';}
+function fullBthDay(l,when){l=l||{};if(l.habitsV===2){var gd=typeof l.gymDay==='boolean'?l.gymDay:(when instanceof Date?isGymDay(when):logIsGymDay(l,when)),pd=typeof l.postDay==='boolean'?l.postDay:(when instanceof Date?isPostDay(when):logIsPostDay(l,when));return HABITS.every(function(h){return(h.field==='gym'&&!gd)||(h.field==='posted'&&!pd)||habitCredit(l,h,when);});}return BTH_ITEMS.every(function(it){return l[it.key];});}
+function bthDoneText(l,when){l=l||{};if(l.habitsV===2)return HABITS.filter(function(h){return habitCredit(l,h,when);}).map(function(h){return h.label;}).join(', ')||'None';return BTH_ITEMS.filter(function(it){return l[it.key];}).map(function(it){return it.label;}).join(', ')||'None';}
+function bthCountText(l,when){l=l||{};if(l.habitsV===2)return HABITS.filter(function(h){return habitCredit(l,h,when);}).length+'/'+HABITS.length;return BTH_ITEMS.filter(function(it){return l[it.key];}).length+'/6';}
 // Round 7 (breaks C4, quick C5): "BTH" means BTH work. The BTH streak and the review's BTH days count a day
 // with "BTH work done" ticked or a BTH task finished; Training and Content keep their own lines, and the day's
 // grade still weighs all three. A day from before the habits card keeps its six-box rule.
@@ -692,6 +692,11 @@ function bthOpenHtml(sb){if(!sb||!sb.cur||!sb.cur.bth)return '';var o=bthOpenDay
 function bthAnswer(k,a){if(!/^\d{4}-\d{2}-\d{2}$/.test(k||''))return false;if(a==='off')return setOffDays([k],true)>0;var l=getLog(k)||{};l.habits=l.habits&&typeof l.habits==='object'?l.habits:{};l.habits.bthBlock=a==='yes';l.habitsV=2;setLog(k,l);persistOperator();renderToday();toast(dayLabelFar(k)+(a==='yes'?': BTH done':': no BTH work'));return true;}
 function bthOpenText(){var o=bthOpenDays();if(!o.length)return '';return ' · BTH holds: '+o.map(formatDayLabel).join(', ')+(o.length===1?' has':' have')+' no BTH answer yet';}
 function bthStreak(){var done=hubDoneDayMap(),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var k=dateKey(d);if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done))return;return false;});return n;}
+// Round 23 (quick C3, major): a finished BTH task counted for the streak and the week but the day graded F with no
+// BTH points and the habit read unticked. The app's own line is "BTH counts a day with BTH work done, BTH hours logged
+// or a BTH task finished", so the grade, the full day, the habits card and the report read it the same way.
+function bthCredit(l,when){l=l||{};if(parseFloat(l.bthHrs)>0)return 'hours';if(when===undefined||when===null||when==='')return '';var k=when instanceof Date?dateKey(when):dayLabelOf(when);return hubDoneDayMap()[k]?'task':'';}
+function habitCredit(log,h,when){return habitOn(log,h)||h.key==='bthBlock'&&!!bthCredit(log,when);}
 function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[h.key]);}
 // Whether Today talks in habits (x/3) or the old six boxes: a day already scored on habits, or, once the
 // cockpit is on, a day with none of the six boxes ticked.
@@ -2103,8 +2108,8 @@ function bthChecklistHtml(log){
 function dueHabits(log){var rest=!log.gym&&logIsGymDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,nopost=!log.posted&&logIsPostDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false;return HABITS.filter(function(x){return !(rest&&x.field==='gym')&&!(nopost&&x.field==='posted');});}
 function habitsHtml(log){
   if(!habitsV2(log))return bthChecklistHtml(log);
-  var rest=!log.gym&&logIsGymDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,nopost=!log.posted&&logIsPostDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,list=dueHabits(log),n=list.filter(function(x){return habitOn(log,x);}).length,h='<div class="card ck-habits" id="ck-habits"><div class="card-title">HABITS · '+n+'/'+list.length+(log.off?' · DAY OFF':'')+'</div><div class="ck-habit-row">';
-  HABITS.forEach(function(x){var on=habitOn(log,x);h+='<button class="ck-habit'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="toggleHabit(\''+x.key+'\')"><span class="ck-habit-check" aria-hidden="true">'+(on?'✓':'○')+'</span>'+esc(x.label+(rest&&x.field==='gym'?' (rest day)':'')+(nopost&&x.field==='posted'?' (no post today)':''))+'</button>';});
+  var ak=typeof activeLogKey==='undefined'?null:activeLogKey,rest=!log.gym&&logIsGymDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,nopost=!log.posted&&logIsPostDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,list=dueHabits(log),n=list.filter(function(x){return habitCredit(log,x,ak);}).length,h='<div class="card ck-habits" id="ck-habits"><div class="card-title">HABITS · '+n+'/'+list.length+(log.off?' · DAY OFF':'')+'</div><div class="ck-habit-row">';
+  HABITS.forEach(function(x){var on=habitCredit(log,x,ak),why=on&&!habitOn(log,x)?bthCredit(log,ak):'';h+='<button class="ck-habit'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="toggleHabit(\''+x.key+'\')"><span class="ck-habit-check" aria-hidden="true">'+(on?'✓':'○')+'</span>'+esc(x.label+(rest&&x.field==='gym'?' (rest day)':'')+(nopost&&x.field==='posted'?' (no post today)':'')+(why==='task'?' (BTH task finished)':why==='hours'?' (BTH hours logged)':''))+'</button>';});
   return h+'</div>'+(n===list.length?'<div class="btch-all-done" style="display:block;">FULL BTH DAY — LOCKED IN</div>':'')+'</div>';
 }
 // Goals card: the live BTH numbers first, then Ty's own goals.
@@ -2750,7 +2755,7 @@ function clearAllNotes(){save('bth_claude_notes',[]);renderClaude();}
 function sendDailyReport(){
   var email=load('bth_email');if(!email){toast('Add your email first');return;}
   var log=getLog(OPERATOR_STATE.activeDayId),goals=getGoals(),activeDay=findOperatorDay(OPERATOR_STATE.activeDayId);
-  var bthDone=bthDoneText(log);
+  var bthDone=bthDoneText(log,OPERATOR_STATE.activeDayId);
   var sc=scoreDay(log,OPERATOR_STATE.activeDayId),grade=sc!==null?(scoreToGrade(sc)+' ('+sc+'/100)'):'No data yet';
   var notesList=(load('bth_claude_notes')||[]).map(function(n){return n.text;}).join('\n\n---\n\n')||'None';
   var subj='BTH Operator — Daily Report '+activeDay.labelDate;
@@ -2761,7 +2766,7 @@ function sendCheckIn(){
   var email=load('bth_email');if(!email){toast('Add your email first');return;}
   var log=getLog(OPERATOR_STATE.activeDayId),hasData=Object.keys(log).length>0,activeDay=findOperatorDay(OPERATOR_STATE.activeDayId);
   var subj=hasData?'BTH — Check in '+activeDay.labelDate:'BTH — No logs this operator day, you good?';
-  var body=hasData?'Quick check-in from BTH Operator.\n\nSleep: '+(log.sleep||'—')+'h  ·  Energy: '+(log.energy||'—')+'/7  ·  BTH: '+bthCountText(log)+'\n\nGrade: '+scoreToGrade(scoreDay(log,OPERATOR_STATE.activeDayId))+'\n\nLog the work. Keep your body ready.\n— BTH Operator':'Hey — no logs yet today in BTH Operator.\n\nYou good?\n\nOpen the app and log something. Even just sleep + energy counts.\n\n— BTH System';
+  var body=hasData?'Quick check-in from BTH Operator.\n\nSleep: '+(log.sleep||'—')+'h  ·  Energy: '+(log.energy||'—')+'/7  ·  BTH: '+bthCountText(log,OPERATOR_STATE.activeDayId)+'\n\nGrade: '+scoreToGrade(scoreDay(log,OPERATOR_STATE.activeDayId))+'\n\nLog the work. Keep your body ready.\n— BTH Operator':'Hey — no logs yet today in BTH Operator.\n\nYou good?\n\nOpen the app and log something. Even just sleep + energy counts.\n\n— BTH System';
   window.location.href='mailto:'+email+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
 }
 function downloadFile(name,content,type){var blob=new Blob([content],{type:type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);}
