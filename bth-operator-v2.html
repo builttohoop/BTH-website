@@ -857,10 +857,14 @@ function gapGymWindowShut(k){var p=k.split('-').map(Number);return dateKey(new D
 // graded, when he logged a session within six days either side. With no session that week it still ends Gym and counts
 // as a gym day with no session (round 16 change C12: an owner who never trains does not keep a Gym streak).
 function gapGymWeek(k){var p=k.split('-').map(Number);for(var o=-6;o<=6;o++){if(o&&gapLogAt(dateKey(new Date(p[0],p[1]-1,p[2]+o,12))).gym)return true;}return false;}
-function gapGymBlank(k){var lg=gapLogAt(k);return !lg.off&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&gapGymWindowShut(k)&&!gapGymWeek(k);}
+// Round 22 (change C1 major, breaks C3): the six days after it are part of that week too, but a blank gym day was
+// judged two days after it, so Gym read 0 and came back once the weekend session was logged (54, 0, 55). It now
+// holds until those six days have passed, and Today names the day a session must land by.
+function gapGymWeekShut(k){var p=k.split('-').map(Number);return dateKey(new Date(p[0],p[1]-1,p[2]+6,12))<todayKey();}
+function gapGymBlank(k){var lg=gapLogAt(k);return !lg.off&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&gapGymWindowShut(k)&&gapGymWeekShut(k)&&!gapGymWeek(k);}
 // Round 18 (nights C1): a planned gym day he logged without training read Gym 0 the next evening. It keeps its
 // two days like a blank one, and Today names the deadline.
-function gymDueText(){var t=todayKey(),p=t.split('-').map(Number),due='';[2,1].some(function(o){var k=dateKey(new Date(p[0],p[1]-1,p[2]-o,12)),lg=gapLogAt(k);if(lg.off||lg.gym||!gapGymPlanned(k)||gapGymMoved(k))return false;due=dateKey(new Date(p[0],p[1]-1,p[2]-o+2,12));return true;});return due?' · Gym holds if you train '+(due===t?'today':'by '+formatDayLabel(due)):'';}
+function gymDueText(){var t=todayKey(),p=t.split('-').map(Number),due='';[6,5,4,3,2,1].forEach(function(o){var k=dateKey(new Date(p[0],p[1]-1,p[2]-o,12)),lg=gapLogAt(k),dd='';if(lg.off||lg.gym||!gapGymPlanned(k)||gapGymMoved(k))return;if(!hasLogData(lg)&&!gapTaskActive()[k]){if(!gapGymWeek(k))dd=dateKey(new Date(p[0],p[1]-1,p[2]-o+6,12));}else if(o<=2)dd=dateKey(new Date(p[0],p[1]-1,p[2]-o+2,12));if(dd&&(!due||dd<due))due=dd;});return due?' · Gym holds if you train '+(due===t?'today':'by '+formatDayLabel(due)):'';}
 function gapQuietGraded(){var q=gapQuietFn();return function(k){return q(k)&&!gapGymBlank(k);};}
 function gapQuietFn(){return keep('quiet',gapQuietMake);}
 // Round 20 (change C1): an off day ends a run here. Skipped over, marking a sick day off joined the two short
@@ -2510,8 +2514,8 @@ function weekGrade(keys,pend,quietRv,bthDone,asIfShut){
   var sum=scores.reduce(function(a,b){return a+b;},0),gymScore=scores.length?Math.max(0,sum/scores.length-20):0,avg=Math.round((sum+gymWk*gymScore)/(scores.length+missedWk+gymWk));
   return{avg:avg,grade:scoreToGrade(avg),skipWk:skipWk,missedWk:missedWk,gymWk:gymWk,pendWk:pendWk,open:open};
 }
-function gapGymOpen(k){var lg=gapLogAt(k);return k<todayKey()&&!lg.off&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&!gapGymWindowShut(k)&&!gapGymWeek(k);}
-function gapGymDueLabel(k){var p=k.split('-').map(Number),due=dateKey(new Date(p[0],p[1]-1,p[2]+2,12));return due===todayKey()?'today':'by '+formatDayLabel(due);}
+function gapGymOpen(k){var lg=gapLogAt(k);return k<todayKey()&&!lg.off&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&!gapGymWeekShut(k)&&!gapGymWeek(k);}
+function gapGymDueLabel(k){var p=k.split('-').map(Number),due=dateKey(new Date(p[0],p[1]-1,p[2]+6,12));return due===todayKey()?'today':'by '+formatDayLabel(due);}
 function renderWeekReview(){
   var pend=gapPending(),quietRv=gapQuietGraded(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||hasLogData(d.log));});
   var loggedDays=logs.filter(function(d){return hasLogData(d.log);}).length,offWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&!lg.offAuto;}).length,lapsedWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&lg.offAuto;}).length;

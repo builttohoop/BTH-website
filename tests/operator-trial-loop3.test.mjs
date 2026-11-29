@@ -61,7 +61,7 @@ test('L3-O5 every BTH tick refreshes streak text and best; zero explains the all
   }
   assert.equal(c.load('bth_best_bth'),1);assert.doesNotMatch(c.el('today-streaks').textContent,/needs all/);
   c.toggleBTH(c.BTH_ITEMS[0].key);assert.match(c.el('today-streaks').textContent,/BTH 0.*BTH needs all 6 boxes/);assert.equal(c.load('bth_best_bth'),1);
-  assert.equal(c.todayStreakText({cur:{bth:1,gym:2,read:3}}),'Streaks · BTH 1 · Gym 2 · Read 3');
+  assert.match(c.todayStreakText({cur:{bth:1,gym:2,read:3}}),/^Streaks · BTH 1 · Gym 2 · Read 3( · Gym holds if you train (today|by \w+))?$/);
 });
 
 test('L3-O6 reminder toasts and notifications use item-specific copy; move is reserved for training',()=>{
