@@ -817,3 +817,23 @@ test('V277 a routine item put back under its old name gets back the days it had'
   h.schedAdd();const hs=h.getSchedule();h.schedRename(hs.length-1,'Kid school drop-off');
   assert.deepEqual(plain(h.getSchedule()[hs.length-1].days),[1,2,3,4,5]);
 });
+
+// Round 22 (quick C12, major): a long BTH run, Thu and Fri never opened, Sat logged with Reading only, a
+// trip, back a week later: the streak read 0 and nothing on screen said why or offered a fix, because the
+// hold on Thu and Fri had run out and the restart line stopped at them.
+test('V278 a restart behind unanswered days names them and one button brings the run back',()=>{
+  const c=app({},'2027-11-01T01:30:00-04:00'),DAY=()=>({habitsV:2,habits:{bthBlock:true},posted:true,reading:true,sleep:'7',energy:'6'});
+  for(let d=new c.Date('2027-08-25T12:00:00');c.dateKey(d)<'2027-11-01';d.setDate(d.getDate()+1)){const day=c.ensureOperatorDay(c.dateKey(d));day.submitted=true;c.setLog(day.id,DAY());}
+  const log=k=>{const day=c.findOperatorDay(k)||c.ensureOperatorDay(k);c.setLog(day.id,k==='2027-11-06'?{habitsV:2,habits:{},reading:true}:DAY());};
+  go(c,'2027-11-03');c.activeLogKey=c.OPERATOR_STATE.activeDayId;log('2027-11-03');
+  const before=c.bthStreak();assert.ok(before>=60,'run before the gap: '+before);
+  c.clock('2027-11-07T01:30:00-04:00');c.autoRollover();log('2027-11-06');
+  go(c,'2027-11-13');
+  const cut=c.bthCutKey();assert.ok(cut,'the restart is named');assert.equal(cut.k,'2027-11-06');
+  assert.deepEqual(plain(cut.blank).sort(),['2027-11-04','2027-11-05']);
+  const html=text(c.bthCutHtml());assert.match(html,/never answered/);assert.match(html,/MARK THE 3 DAYS OFF/);assert.ok(c.bthCutHtml().includes("bthCutOff('2027-11-06,2027-11-04,2027-11-05')"),"the button marks all three");
+  c.bthCutOff([cut.k].concat(cut.blank).join(','));
+  for(const k of ['2027-11-04','2027-11-05','2027-11-06'])assert.equal(c.findOperatorDay(k).log.off,true,k);
+  assert.ok(c.bthStreak()>=before,'run back: '+c.bthStreak());
+  assert.equal(c.bthCutKey(),null,'line gone once answered');
+});
