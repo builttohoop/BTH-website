@@ -1360,11 +1360,12 @@ function parseQuickAdd(text,now){
   // "the 5am club post", "my 6am class notes": a time right after the / a / my and in front of a word is a name.
   s=s.replace(/(\s)((?:the|a|an|my|our)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm))(?=\s+(?!(?:today|tonight|tomorrow|tmrw|tmr|on|by|for|at|in|this|next|sun|mon|tue|wed|thu|fri|sat)[a-z]*\b)[a-z])/i,function(all,lead,name){held.push(name);return lead+String.fromCharCode(0xE000+held.length-1);});
   // Time.
+  var bareAm=false;
   var hm=function(h,mi,ap){h=+h;mi=+(mi||0);ap=(ap||'').toLowerCase().replace(/\./g,'');if(ap==='pm'&&h<12)h+=12;else if(ap==='am'&&h===12)h=0;else if(!ap&&h>=1&&h<8)h+=12;if(h>23||mi>59)return null;return pad(h)+':'+pad(mi);};
   take(/(^|\s)(?:at\s+)?(noon|midday)\b/i,function(){out.time='12:00';})||
-  take(/(^|\s)(?:at|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?=\s|$|[,.;:])/i,function(m){out.time=hm(m[2],m[3],m[4]);})||
+  take(/(^|\s)(?:at|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?=\s|$|[,.;:])/i,function(m){out.time=hm(m[2],m[3],m[4]);bareAm=!m[4]&&+m[2]>=8&&+m[2]<=11;})||
   take(/(^|\s)(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\s|$|[,.;:])/i,function(m){out.time=hm(m[2],m[3],m[4]);})||
-  take(/(^|\s)(\d{1,2}):(\d{2})(?=\s|$|[,.;])/,function(m){var h=+m[2];out.time=h>=13&&h<24||h===0?pad(h)+':'+m[3]:h===11&&m[3]==='59'?'23:59':hm(m[2],m[3],'');});
+  take(/(^|\s)(\d{1,2}):(\d{2})(?=\s|$|[,.;])/,function(m){var h=+m[2];out.time=h>=13&&h<24||h===0?pad(h)+':'+m[3]:h===11&&m[3]==='59'?'23:59':hm(m[2],m[3],'');bareAm=h>=8&&h<=11;});
   // Blocks. "BTH content block" names one; "BTH block" / "my block" / "work block" is any block.
   take(/(^|\s)(?:in|during|on|for)?\s*(?:my|the|a)?\s*bth\s+(?!block\b)([a-z]+)\s+block\b[:,]?/i,function(m){out.blockHint=m[2].toLowerCase();})||
   take(/(^|\s)(?:in|during|on|for)?\s*(?:my|the|a)?\s*(?:bth|work)\s+block\b[:,]?/i,function(){})||
@@ -1421,6 +1422,12 @@ function parseQuickAdd(text,now){
   do{prev=t;t=t.replace(/^[\s:;,.\-–—]+/,'').replace(/^(?:hey claude,?\s*)?(?:please\s+)?(?:can you\s+)?(?:(?:add|put)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:new\s+)?(?:task|reminder|to-?do)?|(?:create|make|set(?: up)?|schedule)\s+(?:me\s+)?(?:a|an)\s+(?:new\s+)?(?:task|reminder|to-?do))\s*(?:for me\s+)?(?:to\s+)?(?::\s*)?/i,'')
     .replace(/^(?:remind me to|i need to|i have to|i gotta|need to|have to|gotta|task:?|to-?do:?)\s+/i,'').replace(/[\s:;,\-–—]+$/,'').replace(tailCut?/\s+(?:on|at|in|during|for|by|my|the|and|due)$/i:/$^/,'').trim();}while(t!==prev);
   out.title=t?t.charAt(0).toUpperCase()+t.slice(1):'';
+  // Round 21 (nights C2, major): "post the launch reel at 9" typed at 18:30 on launch night was kept for 9 AM the
+  // next morning, 12 hours late. A bare 8-11 with no am/pm is PM when the owner wakes after noon (a night worker
+  // is asleep at 9 AM), or when that hour this morning has already gone by on the day the task is for.
+  if(bareAm&&out.time&&+out.time.slice(0,2)<12){var wk0=(getSchedule()||[]).filter(schedIsWake)[0],wm=wk0&&/^\d{2}:\d{2}$/.test(wk0.time||'')?timeMinutes(wk0.time):-1,flip=wm>=12*60;
+    if(!flip&&(!out.date||out.date===dateKey(today))){var am=qaWhen(dateKey(today),out.time);flip=!!am&&Date.parse(am.start)<=(now===undefined?Date.now():now);}
+    if(flip)out.time=pad(+out.time.slice(0,2)+12)+out.time.slice(2);}
   return out;
 }
 // One-time move to the cockpit. Never deletes: v1 hub tasks are upgraded in place, and the open day's
@@ -1610,7 +1617,7 @@ function whenDay(t){var w=t&&t.when,s=w&&w.start;if(!s)return t&&t.date||'';if(/
 function whenDayText(t){var w=t&&t.when,op=whenDay(t),cal=w&&w.start?String(w.start).slice(0,10):'';if(!/^\d{4}-\d{2}-\d{2}$/.test(cal)||!op||cal===op||/T00:00/.test(w.start)&&/T23:59/.test(w.end||''))return{d:dayLabelFar(op),n:''};return{d:dayLabelFar(cal),n:' · '+dayLabel(op).split(',')[0]+' night'};}
 function qaWhen(date,time,min){
   var tp=String(time||'').split(':').map(Number);if(tp.length<2||isNaN(tp[0])||isNaN(tp[1]))return null;
-  var at=operatorDate(date);at.setHours(tp[0],tp[1],0,0);if(tp[0]*60+tp[1]<cutoffMinutes())at.setDate(at.getDate()+1);
+  var at=operatorDate(date);if(tp[0]*60+tp[1]<cutoffMinutes())at.setDate(at.getDate()+1);at.setHours(tp[0],tp[1],0,0);
   return{start:hubLocalIso(at.getTime()),end:hubLocalIso(at.getTime()+(min||30)*60000)};
 }
 // Quick add: one line, typed or spoken, read by parseQuickAdd. A day in the line places it on that

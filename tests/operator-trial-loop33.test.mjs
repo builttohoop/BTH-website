@@ -623,3 +623,27 @@ test('V266 quick C2 Today leads with the date, not a slogan, and ADD TASK shows 
   c.qaPreview('film the drill');c.qaPreview('  ');assert.deepEqual(seen,['has-text:true','has-text:false']);
   c.qaPreview('film the drill');h=c.originalToday();assert.match(h,/<div class="card ck-qa has-text" id="ck-qa">/,'a redraw mid-typing keeps it open');
 });
+
+// Round 21 (nights C2): "post the launch reel at 9" typed at 18:30 on launch night was kept for 9 AM next morning.
+// Round 21 (nights C8): "Sun: call the venue at 2am" typed the night before spring-forward was set for 3 AM.
+test('V267 nights C2 a bare 8-11 is PM once that morning hour has gone by or for a night worker; C8 2 AM survives DST',()=>{
+  const plan=(c,s)=>{const p=c.parseQuickAdd(s),d=c.qaDate(p);return[p.time,p.time?c.qaWhen(d,p.time,30).start:null];};
+  let c=app({},'2027-08-01T18:30:00-04:00');
+  assert.deepEqual(plan(c,'post the launch reel at 9'),['21:00','2027-08-01T21:00:00-04:00'],'18:30, 9 AM is gone: tonight 9 PM');
+  assert.equal(plan(c,'post the reel at 9:30')[0],'21:30','a bare 9:30 the same');
+  assert.equal(plan(c,'post the reel at 11')[0],'23:00','11 the same');
+  assert.equal(plan(c,'post the reel 9:30')[0],'21:30','a 9:30 with no at the same');
+  assert.equal(plan(c,'post the reel 11:59')[0],'23:59','a bare 11:59 is end of day');
+  assert.equal(plan(c,'post the reel at 9am')[0],'09:00','am typed: kept');
+  assert.equal(plan(c,'tomorrow: post the reel at 9')[0],'09:00','a later day keeps the morning for a day person');
+  assert.equal(plan(c,'post the reel at 7')[0],'19:00','1-7 unchanged');
+  assert.equal(plan(c,'post the reel at 11:59')[0],'23:59','11:59 stays end of day');
+  c=app({},'2027-08-01T07:00:00-04:00');
+  assert.equal(plan(c,'post the reel at 9')[0],'09:00','07:00, 9 AM still ahead: morning');
+  const night=[{id:'wake',label:'Wake up',time:'16:00'},{id:'sleep',label:'Sleep',time:'07:30'}];
+  c=app({bth_schedule:night},'2027-08-03T03:00:00-04:00');
+  assert.equal(plan(c,'Tue: post the reel at 9')[0],'21:00','a night worker asleep at 9 AM: PM on any day');
+  assert.equal(plan(c,'Tue: post the reel at 9am')[0],'09:00','am typed: kept for the night worker too');
+  c=app({},'2027-03-13T19:00:00-05:00');
+  assert.deepEqual(plan(c,'Sun: call the venue at 2am'),['02:00','2027-03-15T02:00:00-04:00'],'Sunday night 2 AM is Mon 2:00, not 3:00');
+});
