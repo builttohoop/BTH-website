@@ -585,3 +585,28 @@ test('V264 heavy C2 a retype with a new time on the same day moves the time; an 
   // A retype for the same day with no time keeps the time it has.
   c.el('qa-input').value='Today: call the accountant';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Already on your list');assert.equal(start(),22);
 });
+
+test('V265 quick C1 saving a routine whose wake-up is before the day end asks to move the day end, once per wake time',()=>{
+  const sched=()=>[{id:'wake',label:'Wake up',time:'04:30'},{id:'gym',label:'Gym',time:'05:00',days:[2,4,6]}];
+  const c=app({bth_cockpit_migrated_v1:true,bth_schedule:sched()},'2027-02-01T20:10:00-05:00'),asked=[];c.confirm=m=>{asked.push(m);return true;};
+  c.schedSetEditing(true);c.schedSetEditing(false);
+  assert.equal(asked.length,1);assert.equal(asked[0],'Your day ends at 06:00, after Wake up (04:30). Anything before 06:00 would count toward the night before. End your day at 03:30 instead?');
+  assert.equal(c.cutoffTime(),'03:30');assert.match(c.lastToast,/^Schedule saved ✓ · your day now ends at 03:30/);
+  // Tue 05:40: the gym tick lands on Tuesday.
+  c.clock('2027-02-02T05:40:00-05:00');c.autoRollover();assert.equal(c.dateKey(c.opDate()),'2027-02-02');
+  c.schedSetEditing(true);c.schedSetEditing(false);assert.equal(asked.length,1,'nothing to ask once the day end fits');
+  // A no is remembered for that wake time; a new wake time asks again.
+  const d=app({bth_cockpit_migrated_v1:true,bth_schedule:sched()},'2027-02-01T20:10:00-05:00'),dq=[];d.confirm=m=>{dq.push(m);return false;};
+  d.schedSetEditing(true);d.schedSetEditing(false);assert.equal(dq.length,1);assert.equal(d.cutoffTime(),'06:00');assert.equal(d.lastToast,'Schedule saved ✓');
+  d.schedSetEditing(true);d.schedSetEditing(false);assert.equal(dq.length,1,'a no is not asked again');
+  const s2=d.getSchedule();s2[0].time='04:00';d.save('bth_schedule',s2);d.schedSetEditing(true);d.schedSetEditing(false);
+  assert.equal(dq.length,2);assert.match(dq[1],/after Wake up \(04:00\).*End your day at 03:00 instead\?$/);
+  // A wake-up after the day end asks nothing.
+  const e=app({bth_cockpit_migrated_v1:true,bth_schedule:[{id:'wake',label:'Wake up',time:'07:00'}]},'2027-02-01T20:10:00-05:00'),eq=[];e.confirm=m=>{eq.push(m);return true;};
+  e.schedSetEditing(true);e.schedSetEditing(false);assert.equal(eq.length,0);assert.equal(e.cutoffTime(),'06:00');
+  // A night worker's bedtime after the day end keeps its card hint; the save does not ask.
+  const n=app({bth_cockpit_migrated_v1:true,bth_schedule:[{id:'wake',label:'Wake up',time:'15:00'},{id:'sleep',label:'Lights out',time:'08:00'}]},'2027-02-01T20:10:00-05:00'),nq=[];n.confirm=m=>{nq.push(m);return true;};
+  n.schedSetEditing(true);n.schedSetEditing(false);assert.equal(nq.length,0);assert.equal(n.cutoffTime(),'06:00');assert.match(n.schedEarlyHint(n.getSchedule()),/END MY DAY AT 09:00/);
+  // The untouched sample saved as his asks nothing.
+  const p=app({},'2027-02-01T20:10:00-05:00'),pq=[];p.confirm=m=>{pq.push(m);return true;};p.schedSetEditing(true);p.schedSetEditing(false);assert.equal(pq.length,0);assert.equal(p.lastToast,'Schedule saved ✓');
+});

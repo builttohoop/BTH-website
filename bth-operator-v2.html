@@ -2175,10 +2175,19 @@ function schedSetClockDays(item,clock,cut){var s=schedShift(item,cut),d=clock.ma
 function schedIsWake(i){return !!i&&(i.id==='wake'||/\bwake\b/i.test(i.label||''));}
 // A wake-up before the day's end means the day ends too late for this routine: everything between counts
 // toward the night before. Offer the one-tap fix (an hour before the wake-up).
+function schedEarlyTarget(sched){
+  if(scheduleIsSample())return null;var w=sched.filter(function(i){return schedIsWake(i)&&schedShift(i);}).sort(function(a,b){return timeMinutes(a.time)-timeMinutes(b.time);})[0];
+  var bed=!w?sched.filter(function(i){var m=timeMinutes(i.time);return (i.id==='sleep'||/\b(lights? out|bedtime|bed|sleep)\b/i.test(i.label||''))&&m>timeMinutes(cutoffTime())&&m<720;}).sort(function(a,b){return timeMinutes(b.time)-timeMinutes(a.time);})[0]:null;if(!w&&!bed)return null;
+  var m=w?(timeMinutes(w.time)-60+1440)%1440:Math.min(720,timeMinutes(bed.time)+60);return {w:w,bed:bed,t:pad(Math.floor(m/60))+':'+pad(m%60)};
+}
+// Round 21 (quick C1, major): Ty moved Wake to 04:30 and the gym to 05:00 and saved; the day end stayed 06:00, so six
+// early gym ticks filed to the day before and the only fix sat inside this card. Saving now asks once per wake time.
+function schedEarlyAsk(){var e=schedEarlyTarget(getSchedule()),x=schedSig(getSchedule());if(!e||!e.w||x===schedSig(starterSchedule())||x===schedSig(DEFAULT_SCHEDULE))return '';var key=e.w.time+'|'+cutoffTime();if(load('bth_early_asked')===key)return '';save('bth_early_asked',key);
+  if(!confirm('Your day ends at '+cutoffTime()+', after '+e.w.label+' ('+e.w.time+'). Anything before '+cutoffTime()+' would count toward the night before. End your day at '+e.t+' instead?'))return '';
+  setOpCutoff(e.t);return cutoffTime()===e.t?' · your day now ends at '+e.t:'';
+}
 function schedEarlyHint(sched){
-  if(scheduleIsSample())return '';var w=sched.filter(function(i){return schedIsWake(i)&&schedShift(i);}).sort(function(a,b){return timeMinutes(a.time)-timeMinutes(b.time);})[0];
-  var bed=!w?sched.filter(function(i){var m=timeMinutes(i.time);return (i.id==='sleep'||/\b(lights? out|bedtime|bed|sleep)\b/i.test(i.label||''))&&m>timeMinutes(cutoffTime())&&m<720;}).sort(function(a,b){return timeMinutes(b.time)-timeMinutes(a.time);})[0]:null;if(!w&&!bed)return '';
-  var m=w?(timeMinutes(w.time)-60+1440)%1440:Math.min(720,timeMinutes(bed.time)+60),t=pad(Math.floor(m/60))+':'+pad(m%60);
+  var e=schedEarlyTarget(sched);if(!e)return '';var w=e.w,bed=e.bed,t=e.t;
   if(bed)return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">'+esc(bed.label)+' ('+esc(bed.time)+') is after your day ends at '+cutoffTime()+', so it lists first.<button class="btn-secondary" style="margin-top:8px;" onclick="setOpCutoff(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
   return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">Your day ends at '+cutoffTime()+', after '+esc(w.label)+' ('+esc(w.time)+'). Anything before '+cutoffTime()+' counts toward the night before.<button class="btn-secondary" style="margin-top:8px;" onclick="setOpCutoff(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
 }
@@ -2215,7 +2224,7 @@ function renderScheduleHtml(){
 // This order is view state only; add/remove maintain it until DONE releases it.
 function schedEditorOrder(sched){if(schedFrozenOrder&&schedFrozenOrder.length!==sched.length)schedFrozenOrder=null;if(!schedFrozenOrder)schedFrozenOrder=sched.map(function(item,idx){return idx;}).sort(function(a,b){return nightMinutes(sched[a].time)-nightMinutes(sched[b].time);});return schedFrozenOrder;}
 var schedHold=false,schedReorder=false;function schedRedraw(){if(schedHold){schedReorder=true;return;}schedReorder=false;schedRerender();}function schedRerender(){var card=document.getElementById('sched-card');if(!card){renderToday();return;}var tmp=document.createElement('div');tmp.innerHTML=renderScheduleHtml();card.innerHTML=tmp.firstChild.innerHTML;}
-function schedSetEditing(on){if(!on)schedTimeFlush();var kept=getSchedule().filter(function(i){return schedNoDay[schedKeyOf(i)];}).map(function(i){return i.label||'An item';});schedNoDay={};if(on&&!schedEditing){schedFrozenOrder=null;schedEditorOrder(getSchedule());}if(!on)schedFrozenOrder=null;schedEditing=!!on;if(!on)save('bth_schedule_mine',true);schedRerender();if(!on){var st=icsStale(),kt=kept.length?' · '+kept.join(', ')+' kept '+(kept.length>1?'their':'its')+' days: no new day was picked':'';toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
+function schedSetEditing(on){if(!on)schedTimeFlush();var kept=getSchedule().filter(function(i){return schedNoDay[schedKeyOf(i)];}).map(function(i){return i.label||'An item';});schedNoDay={};if(on&&!schedEditing){schedFrozenOrder=null;schedEditorOrder(getSchedule());}if(!on)schedFrozenOrder=null;schedEditing=!!on;if(!on)save('bth_schedule_mine',true);schedRerender();if(!on){var ea=schedEarlyAsk(),st=icsStale(),kt=(ea||'')+(kept.length?' · '+kept.join(', ')+' kept '+(kept.length>1?'their':'its')+' days: no new day was picked':'');toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
 function schedRename(idx,val){var sched=getSchedule(),v=String(val).trim().slice(0,40);if(!v){toast('Name can\'t be empty');schedRerender();return;}sched[idx].label=v;save('bth_schedule',sched);}
 // The Sunday a THIS WEEK ONLY item ends on. On a Sunday, or when the item has no day left this week,
 // that is next week's Sunday: an item never ends before it has run once (round 2, quick C2).
