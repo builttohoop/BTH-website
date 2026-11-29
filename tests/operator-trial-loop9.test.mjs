@@ -191,7 +191,7 @@ test('V60 retyping a LATE task moves it instead of adding a twin',()=>{
   c.el('qa-input').value='Fri: groceries';c.quickAdd();
   assert.equal(g().length,1);assert.equal(g()[0].date,'2026-12-11');
   c.el('qa-input').value='Mon: groceries';c.quickAdd();
-  assert.equal(c.hubLoad().tasks.length,2,'a future-dated task is left alone: Monday is a new one');
+  assert.equal(g().length,1,'round 21 heavy C1: a task set for a day still ahead moves too, never a twin');assert.equal(g()[0].date,'2026-12-14');
 });
 
 // breaks C8 (round 9): a 10-task launch batch is on the first screen the next day, not under last winter's work.

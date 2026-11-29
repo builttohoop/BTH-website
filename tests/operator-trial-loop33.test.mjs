@@ -733,3 +733,33 @@ test('V272 a week with no session on its gym days cannot read a high Gym score',
   c.setLog(c.findOperatorDay('2026-12-02').id,{habitsV:2,habits:{bthBlock:true},gym:true,posted:true,reading:true,working:false});
   assert.match(text(c.renderWeekReview()),/\(1 of 3 trained\)/);
 });
+
+// Round 21 (heavy C1, major): a retype with a new day moved a task only once its old day was today or
+// past, so "Wed: edit the clip batch" then "Thu: edit the clip batch" on Sunday made two tasks, and the
+// one he did not finish sat LATE on top of his list for weeks.
+test('V273 retyping a task set for a day still ahead with a new day moves it, and the toast says where it was',()=>{
+  const c=app({},'2026-12-06T21:00:00-05:00');
+  const one=()=>plain(c.hubLoad().tasks).filter(t=>/edit the clip batch/i.test(t.title));
+  c.el('qa-input').value='Wed: edit the clip batch';assert.ok(c.quickAdd());
+  assert.equal(one().length,1);assert.equal(one()[0].date,'2026-12-09');
+  c.el('qa-input').value='Thu: edit the clip batch';assert.ok(c.quickAdd());
+  assert.equal(one().length,1,'one task, never a twin');assert.equal(one()[0].date,'2026-12-10','it moved to Thursday');
+  assert.match(c.lastToast,/now set for Thu.*\(was Wed.*\)\. Need both\? Give the second one its own name\./);
+  c.el('qa-input').value='Thu: edit the clip batch';c.quickAdd();
+  assert.equal(c.lastToast,'Already on your list','the exact same line again changes nothing');
+  assert.equal(one().length,1);
+});
+
+// Round 21 (heavy C2, major): on Tue Dec 1 he planned "Thu: my dentist at 9am"; the office moved it, and
+// "Thu: my dentist at 10am" was refused with "Already on your list" and the 9:00 kept.
+test('V274 retyping a task planned for a later day with a new time moves the time',()=>{
+  const c=app({},'2026-12-01T21:00:00-05:00');
+  const one=()=>plain(c.hubLoad().tasks).filter(t=>/my dentist/i.test(t.title));
+  c.el('qa-input').value='Thu: my dentist at 9am';assert.ok(c.quickAdd());
+  assert.equal(one().length,1);assert.equal(new Date(one()[0].when.start).getHours(),9);
+  c.qaPreview('Thu: my dentist at 10am');assert.notEqual(c.el('qa-preview').textContent,'Already on your list');
+  c.el('qa-input').value='Thu: my dentist at 10am';assert.ok(c.quickAdd());
+  assert.equal(one().length,1,'no twin');assert.equal(one()[0].date,'2026-12-03');assert.equal(new Date(one()[0].when.start).getHours(),10,'the time moved to 10 AM');
+  assert.match(c.lastToast,/now set for Thu.*10:00 AM/);
+  assert.doesNotMatch(c.lastToast,/\(was /,'a time change on the same day does not say "was"');
+});
