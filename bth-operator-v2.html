@@ -269,6 +269,10 @@
     .ck-mic{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--gray);background:var(--dark);color:var(--ink);border-radius:2px;cursor:pointer;}
     .ck-mic.on{background:var(--gold);border-color:var(--gold);color:var(--on-gold);}
     .ck-qa-preview{min-height:20px;margin:6px 0 8px;}
+    .ck-qa:not(.has-text) .ck-qa-preview,.ck-qa:not(.has-text) > .btn-primary{display:none;}
+    .today-head .amber-wordmark{margin-bottom:6px !important;}
+    .today-head .page-sub{font-size:15px !important;font-weight:700;letter-spacing:.06em !important;color:var(--ink) !important;margin-top:0;}
+    .today-head{margin-bottom:4px !important;padding-bottom:4px !important;}
     .ck-sheet{border:2px solid var(--gold);}
     .ck-sheet .btn-primary,.ck-sheet .btn-secondary{margin-top:10px;}
     .ck-list-note{margin:-4px 0 8px;}
@@ -748,7 +752,9 @@ function renderToday(){
   var lateId=notActive?null:lateLogDayId(),endsLine='';
   if(!notActive)endsLine=(lateId&&submitIsAhead()?'<div class="input-sub opday-ends" id="opday-ends">Tomorrow · opens '+cutoffTime()+'</div>':'<div class="input-sub opday-ends" id="opday-ends">Operator day · ends '+cutoffTime()+(lateId?' · yesterday closed itself at '+cutoffTime():'')+'</div>')+(lateId?'<button class="btn-secondary" id="log-closed" style="margin-top:8px;" onclick="logToClosedDay()">LOG TO '+esc(formatDate(operatorDate(lateId)).toUpperCase())+'</button>':'');
   var html='<div class="page-head"><div class="page-title">BTH OPERATOR</div><div class="page-sub">'+formatDate(dateD)+'</div>'+endsLine+'<div id="today-micro"></div></div>';
-  if(operatorAmber)html=amberHead('OWN YOUR DAY.',formatDate(dateD))+endsLine+'<div id="today-micro"></div>'+(notActive?amberTodayHero()+amberMetrics(log,goals):'');
+  // Round 21 (quick C2, major): on launch morning the slogan, the date block and a full-width ADD TASK took ~450px, so the
+  // task due today was row 5, off screen. Today's head is the wordmark and the date; the list starts near the top.
+  if(operatorAmber)html='<div class="page-head today-head"><div class="amber-wordmark">BTH <span>OPERATOR</span></div><div class="page-sub">'+formatDate(dateD)+'</div></div>'+endsLine+'<div id="today-micro"></div>'+(notActive?amberTodayHero()+amberMetrics(log,goals):'');
   if(late){var nx=catchUp?catchUpNext(dayLabelOf(activeLogKey)):'';html+='<div class="yesterday-banner" id="late-banner" style="flex-wrap:wrap;gap:8px;"><div class="yesterday-text"><b>Logging to '+esc(formatDate(dateD))+'</b>, not today. What you enter here saves to that day.</div><div style="display:flex;flex-wrap:wrap;gap:8px;">'+(nx?'<button class="btn-secondary" id="late-next" style="width:auto;margin:0;" onclick="catchUpDay(\''+nx+'\')">NEXT · '+esc(formatDayLabel(nx)).toUpperCase()+' '+esc(nx.slice(5).replace('-','/'))+'</button>':'')+'<button class="btn-secondary" id="late-back" style="width:auto;margin:0;" onclick="returnToToday()">BACK TO TODAY</button></div></div>';}
   if(late)html+=lateStreakNote();
   if(isYest){html+='<div class="yesterday-banner ck-view-pin"><div class="yesterday-text">Viewing another operator day · read only</div><div class="yesterday-back" role="button" tabindex="0" onclick="returnToToday()">← Active Day</div></div>';if(catchUpOk(activeLogKey))html+='<button class="btn-secondary" id="catch-up-here" data-keep style="margin:0 0 10px;" onclick="catchUpDay(\''+dayLabelOf(activeLogKey)+'\')">'+(hasLogData(log)?'EDIT THIS DAY':'LOG THIS DAY')+'</button>';}
@@ -1640,10 +1646,10 @@ function qaSummary(p){
   bits.push((p.estimateMin||30)+' min');if(p.importance==='money')bits.push('money');else if(p.importance==='low')bits.push('low');
   return p.title+' → '+bits.join(' · ');
 }
-function qaPreview(v){qaText=String(v||'');var el=document.getElementById('qa-preview');if(el)el.textContent=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';}
+function qaPreview(v){qaText=String(v||'');var card=document.getElementById('ck-qa');if(card&&card.classList)card.classList.toggle('has-text',!!qaText.trim());var el=document.getElementById('qa-preview');if(el)el.textContent=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';}
 function quickAddHtml(){
   var p=qaText.trim()?qaSummary(parseQuickAdd(qaText)):'';
-  return '<div class="card ck-qa" id="ck-qa"><div class="ck-qa-row"><input id="qa-input" class="tw-input" type="text" autocomplete="off" enterkeyhint="done" aria-label="Add a task" placeholder="film the drill · Tue: email leads" maxlength="200" value="'+esc(qaText)+'" oninput="qaVoice=false;qaPreview(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quickAdd();}">'
+  return '<div class="card ck-qa'+(String(qaText||'').trim()?' has-text':'')+'" id="ck-qa"><div class="ck-qa-row"><input id="qa-input" class="tw-input" type="text" autocomplete="off" enterkeyhint="done" aria-label="Add a task" placeholder="film the drill · Tue: email leads" maxlength="200" value="'+esc(qaText)+'" oninput="qaVoice=false;qaPreview(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quickAdd();}">'
     +'<button class="ck-mic'+(qaRec?' on':'')+'" id="qa-mic" aria-label="Say a task" aria-pressed="'+!!qaRec+'" onclick="qaMic()"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>'
     +'<div class="input-sub ck-qa-preview" id="qa-preview" aria-live="polite">'+esc(p)+'</div><button class="btn-primary" onclick="quickAdd()">ADD TASK</button></div>';
 }

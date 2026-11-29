@@ -610,3 +610,16 @@ test('V265 quick C1 saving a routine whose wake-up is before the day end asks to
   // The untouched sample saved as his asks nothing.
   const p=app({},'2027-02-01T20:10:00-05:00'),pq=[];p.confirm=m=>{pq.push(m);return true;};p.schedSetEditing(true);p.schedSetEditing(false);assert.equal(pq.length,0);assert.equal(p.lastToast,'Schedule saved ✓');
 });
+
+test('V266 quick C2 Today leads with the date, not a slogan, and ADD TASK shows only once something is typed',()=>{
+  const c=app({bth_cockpit_migrated_v1:true},'2027-08-02T07:30:00-04:00');c.operatorAmber=true;
+  let h=c.originalToday();
+  assert.doesNotMatch(h,/OWN YOUR DAY/);
+  assert.match(h,/<div class="page-head today-head"><div class="amber-wordmark">BTH <span>OPERATOR<\/span><\/div><div class="page-sub">Monday, Aug 2<\/div><\/div>/);
+  assert.match(h,/<div class="card ck-qa" id="ck-qa">/,'empty: no has-text, so ADD TASK and the preview are folded');
+  assert.match(h,/ADD TASK<\/button>/,'the button stays in the page for when he types');
+  // Typing marks the card; clearing unmarks it.
+  const seen=[];c.el('ck-qa').classList={toggle:(k,on)=>seen.push(k+':'+on),add(){},remove(){}};
+  c.qaPreview('film the drill');c.qaPreview('  ');assert.deepEqual(seen,['has-text:true','has-text:false']);
+  c.qaPreview('film the drill');h=c.originalToday();assert.match(h,/<div class="card ck-qa has-text" id="ck-qa">/,'a redraw mid-typing keeps it open');
+});
