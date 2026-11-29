@@ -688,3 +688,48 @@ test('V269 a week keeps its grade after its unanswered days lapse; only an answe
   const w=text(c.renderWeekReview());assert.match(w,/3 left unanswered, counted as days off/);assert.doesNotMatch(w,/score 0/);
   assert.doesNotMatch(text(c.lapseHtml()),/score 0/);assert.match(text(c.lapseHtml()),/Those days are left out of the week grade\./);
 });
+
+// Round 21 (change C1, major): a day-end change at 07:40 Monday reopened Sunday, and the routine edit made in the same
+// sitting regraded Sunday, though the history had kept Sunday's routine.
+test('V270 a day reopened by a day-end change keeps the routine it had; the routine edit applies from the next day',()=>{
+  const c=app({bth_schedule:[{id:'wake',label:'Wake',time:'07:00'},{id:'gym',label:'Gym',time:'17:00',days:[1,3,5]}]},'2027-05-02T21:00:00-04:00');
+  for(let d=new c.Date('2027-04-19T12:00:00');c.dateKey(d)<'2027-05-02';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{habitsV:2,habits:{bthBlock:true},posted:true,reading:true,...([1,3,5].includes(d.getDay())?{gym:true}:{})});}
+  const sun='2027-05-02';c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},posted:true,reading:true});
+  const before=c.scoreDay(c.getLog(sun),sun),streak=c.gymStreak();
+  c.clock('2027-05-03T07:05:00-04:00');c.autoRollover();
+  assert.notEqual(c.dateKey(c.operatorDate(c.OPERATOR_STATE.activeDayId)),sun,'06:00 closed Sunday by itself');
+  c.clock('2027-05-03T07:40:00-04:00');c.setOpCutoff('12:00');
+  assert.equal(c.dateKey(c.operatorDate(c.OPERATOR_STATE.activeDayId)),sun,'a 12:00 day end at 07:40 is still Sunday: it opens again');
+  const s=c.getSchedule();s.find(i=>i.id==='gym').days=[0,6];c.save('bth_schedule',s);
+  assert.equal(c.isGymDay(new c.Date('2027-05-02T12:00:00')),false,'Sunday was a rest day under the routine it had');
+  assert.equal(c.scoreDay(c.getLog(sun),sun),before,'its grade does not move');
+  assert.equal(c.gymStreak(),streak,'nor does the Gym streak');
+  assert.deepEqual(plain(c.schedFor('2027-05-03').find(i=>i.id==='gym').days),[0,6],'Monday on takes the new routine');
+  assert.equal(c.isGymDay(new c.Date('2027-05-08T12:00:00')),true,'Sat May 8 is a gym day now');
+});
+
+// Round 21 (change C2, major): he sleeps 08:00-15:00, typed 14:00, and it silently became midnight.
+test('V271 an afternoon day end is noon for a night worker and midnight, said plainly, for anyone else',()=>{
+  const night=app({bth_schedule:[{id:'sleep',label:'Sleep',time:'08:00'},{id:'wake',label:'Wake',time:'15:00'},{id:'s',label:'Shift',time:'18:00'}]},'2027-09-01T13:30:00-04:00');
+  go(night,'2027-09-01');let said='';night.toast=m=>{said=m;};
+  night.setOpCutoff('14:00');
+  assert.equal(night.cutoffTime(),'12:00','the latest a day can end');
+  assert.match(said,/ends at 12:00/);assert.doesNotMatch(said,/midnight/);
+  const day=app({bth_schedule:[{id:'wake',label:'Wake',time:'06:30'},{id:'bed',label:'Bedtime',time:'22:30'}]},'2027-09-01T13:30:00-04:00');
+  go(day,'2027-09-01');let said2='';day.toast=m=>{said2=m;};
+  day.setOpCutoff('23:00');
+  assert.equal(day.cutoffTime(),'00:00','a day person typing 23:00 means bedtime');
+  assert.match(said2,/midnight \(00:00\)\. Working nights\? Pick a day end up to 12:00\./);
+});
+
+// Round 21 (change C3, major): "0 days GYM" sat beside "Gym 16/20".
+test('V272 a week with no session on its gym days cannot read a high Gym score',()=>{
+  const c=app({bth_schedule:[{id:'gym',label:'Gym',time:'17:00',days:[1,3,5]}]},'2026-12-06T20:00:00-05:00');
+  for(let d=new c.Date('2026-11-30T12:00:00');c.dateKey(d)<='2026-12-06';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=k<'2026-12-06';c.setLog(day.id,{habitsV:2,habits:{bthBlock:true},posted:true,reading:true,working:false});}
+  go(c,'2026-12-06');c.reviewOffset=0;
+  const w=text(c.renderWeekReview());
+  assert.match(w,/Gym 10\/20 on gym days \(0 of 3 trained\)/,w.slice(0,600));
+  assert.doesNotMatch(w,/Gym 1[5-9]\/20|Gym 20\/20/);
+  c.setLog(c.findOperatorDay('2026-12-02').id,{habitsV:2,habits:{bthBlock:true},gym:true,posted:true,reading:true,working:false});
+  assert.match(text(c.renderWeekReview()),/\(1 of 3 trained\)/);
+});

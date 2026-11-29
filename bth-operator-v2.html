@@ -456,6 +456,10 @@ function load(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):null}c
 // 12:00 too). A later time is a bedtime: the day turns over at midnight, so 07:00 Monday is Monday.
 function cutoffTime(){var t=load('bth_opday_cutoff');return /^([01]\d|2[0-3]):[0-5]\d$/.test(t||'')?(cutoffIsBed(t)?'00:00':t):'06:00';}
 function cutoffIsBed(t){return timeMinutes(t)>720;}
+// Round 21 (change C2, major): Ty sleeps 08:00-15:00 and typed 14:00; it became midnight without asking, and three
+// weeks of Tuesday night shifts filed under Wednesday. A night worker (wakes after noon, or sleeps in the morning)
+// gets noon, the latest a day can end; anyone else gets midnight. Both are said out loud.
+function cutoffNight(){return getSchedule().some(function(i){var m=timeMinutes(i&&i.time);return (schedIsWake(i)&&m>=720)||((i.id==='sleep'||/\b(lights? out|bedtime|bed|sleep)\b/i.test(i.label||''))&&m>=240&&m<720);});}
 function timeMinutes(t){var p=String(t).split(':').map(Number);return p[0]*60+p[1];}
 function cutoffMinutes(){return timeMinutes(cutoffTime());}
 function opDate(d){var out=new Date(d===undefined?new Date():d);if(out.getHours()*60+out.getMinutes()<cutoffMinutes())out.setDate(out.getDate()-1);return out;}
@@ -464,7 +468,7 @@ function tyNow(){return opDate(new Date());}
 function nightMinutes(t,cut){return /^\d\d:\d\d$/.test(t||'')?(timeMinutes(t)-(cut===undefined?cutoffMinutes():cut)+1440)%1440:1440;}
 function setOpCutoff(t){
   if(!editableOrSay())return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return;
-  var typed=t,bedNote=function(){if(typed!==t)toast(typed+' is a bedtime, so your next day starts at midnight (00:00).',4200);};if(cutoffIsBed(t))t='00:00';
+  var typed=t,night=cutoffIsBed(t)&&cutoffNight(),bedNote=function(){if(typed!==t)toast(night?'A day can end at 12:00 at the latest, so yours ends at 12:00. Anything before noon counts toward the night before.':typed+' is a bedtime, so your next day starts at midnight (00:00). Working nights? Pick a day end up to 12:00.',5200);};if(cutoffIsBed(t))t=night?'12:00':'00:00';
   if(t===cutoffTime()){if(typed!==t){renderToday();bedNote();}return;}
   // Confirm before a new cutoff closes the open day (ISS-0422).
   var now=new Date(),next=new Date(now);if(now.getHours()*60+now.getMinutes()<timeMinutes(t))next.setDate(next.getDate()-1);
@@ -503,12 +507,15 @@ function legacyLoad(prefix,key){return load(prefix+key)||load(prefix+legacyDate(
 function isGymItem(i){return !!i&&(i.id==='gym'||/gym|lift/i.test(i.label||''));}
 // Round 5 (heavy C2): a post day is a day the routine has a post item on. No post item at all = every day, as before.
 function isPostItem(i){return !!i&&(i.id==='post'||/\bpost|content/i.test(i.label||''));}
-function schedFor(k){try{var a=OPERATOR_STATE&&OPERATOR_STATE.activeDayId?dateKey(operatorDate(OPERATOR_STATE.activeDayId)):'';if(!a||!k||k>=a)return getSchedule();var h=load('bth_sched_hist')||[];for(var i=0;i<h.length;i++)if(h[i]&&h[i].until>=k&&Array.isArray(h[i].sched))return h[i].sched;}catch(e){}return getSchedule();}
+// Round 21 (change C1, major): a day-end change at 07:40 Monday reopened Sunday, so Sunday became the open day and
+// the routine edit made seconds later regraded it, though the history had kept Sunday's routine. A history entry
+// that covers the open day means the day was reopened after its routine was recorded: that one stands.
+function schedFor(k){try{var a=OPERATOR_STATE&&OPERATOR_STATE.activeDayId?dateKey(operatorDate(OPERATOR_STATE.activeDayId)):'';if(!a||!k||k>a)return getSchedule();var h=load('bth_sched_hist')||[];for(var i=0;i<h.length;i++)if(h[i]&&h[i].until>=k&&Array.isArray(h[i].sched))return h[i].sched;}catch(e){}return getSchedule();}
 function isPostDay(d){var k=dateKey(d),items=schedFor(k).filter(isPostItem);if(!items.length)return true;var all=schedFor(k);return items.some(function(i){return schedLive(i,k)&&schedOnHabitDay(i,d.getDay(),all);});}
 function logIsPostDay(d,when){if(d&&typeof d.postDay==='boolean')return d.postDay;if(when===undefined||when===null)return true;return isPostDay(operatorDate(when));}
 // While the routine is still the untouched sample, the real Calendar answers "gym day?" for any date it
 // has events for (year trial: the sample's Mon/Wed/Fri gym fought his calendar). Else the routine does.
-function isGymDay(d){var k=dateKey(d);if(scheduleIsSample()){var m=calGymMap();if(Object.prototype.hasOwnProperty.call(m,k))return m[k];}return getSchedule().some(function(i){return isGymItem(i)&&schedLive(i,k)&&schedOnHabitDay(i,d.getDay());});}
+function isGymDay(d){var k=dateKey(d);if(scheduleIsSample()){var m=calGymMap();if(Object.prototype.hasOwnProperty.call(m,k))return m[k];}var list=schedFor(k);return list.some(function(i){return isGymItem(i)&&schedLive(i,k)&&schedOnHabitDay(i,d.getDay(),list);});}
 function schedSig(list){return JSON.stringify((list||[]).map(function(i){return[i.label,i.time,(Array.isArray(i.days)?i.days.slice().sort():[]).join(),i.until||''];}));}
 function scheduleIsSample(){if(load('bth_schedule_mine'))return false;var x=schedSig(getSchedule());return x===schedSig(starterSchedule())||x===schedSig(DEFAULT_SCHEDULE);}
 var gymCalMemo={sig:null,map:{}};
@@ -673,7 +680,7 @@ function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[
 // cockpit is on, a day with none of the six boxes ticked.
 function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&&!BTH_ITEMS.some(function(it){return log[it.key];});}
 // Gym counts only on scheduled gym days. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
-function gymWalk(visit){var items=getSchedule().filter(isGymItem),hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:items.some(function(i){return schedOnHabitDay(i,d.getDay());});if(!scheduled)return;var k=dateKey(d);if(lg.gym)return visit(k,true);if(inProgress||hold[k]||(hasLogData(lg)||gapTaskActive()[k])&&(!gapGymWindowShut(k)||gapGymMoved(k))||quiet(k)&&!gapGymBlank(k))return;return visit(k,false);});}
+function gymWalk(visit){var live=getSchedule(),hist=load('bth_sched_hist')||[],act=OPERATOR_STATE&&OPERATOR_STATE.activeDayId?dateKey(operatorDate(OPERATOR_STATE.activeDayId)):'',listAt=function(k){if(act&&k<=act)for(var i=0;i<hist.length;i++)if(hist[i]&&hist[i].until>=k&&Array.isArray(hist[i].sched))return hist[i].sched;return live;},hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:listAt(dateKey(d)).some(function(i){return isGymItem(i)&&schedOnHabitDay(i,d.getDay());});if(!scheduled)return;var k=dateKey(d);if(lg.gym)return visit(k,true);if(inProgress||hold[k]||(hasLogData(lg)||gapTaskActive()[k])&&(!gapGymWindowShut(k)||gapGymMoved(k))||quiet(k)&&!gapGymBlank(k))return;return visit(k,false);});}
 // Round 20 (quick C1): a gym day opened only to finish a task gets the same two days as a logged or blank one.
 // Before, task activity with nothing logged made the day neither quiet nor logged, and Gym ended the next morning.
 function gymStreak(){var n=0;gymWalk(function(k,ok){if(ok){n++;return;}return false;});return n;}
@@ -2470,8 +2477,11 @@ function gradePointsHtml(logs,missed){
   var scored=logs.filter(function(d){return scoreDay(d.log,d.key)!==null;});if(!scored.length)return '';
   var parts=[['sleep','Sleep',20],['energy','Energy',10],['bth','BTH',30],['gym','Gym',20],['protein','Protein',15],['water','Water',5]],sums={},counts={};
   // Protein averages over the days it was entered; a week with none shows a dash, not 0 (ISS-0547).
-  scored.forEach(function(d){var p=scoreParts(d.log,d.key);parts.forEach(function(x){if(p[x[0]]===null)return;sums[x[0]]=(sums[x[0]]||0)+p[x[0]];counts[x[0]]=(counts[x[0]]||0)+1;});});
-  return '<div class="grade-points input-sub" style="margin-top:10px;line-height:1.6;">'+(missed?'Missed days score 0. ':'')+'Avg points per logged day: '+parts.map(function(x){return x[1]+' '+(counts[x[0]]?Math.round(sums[x[0]]/counts[x[0]]):'—')+'/'+x[2];}).join(' · ')+'</div>';
+  // Round 21 (change C3, major): rest days score Gym 20 of 20, so a week with no session on three gym days read
+  // "0 days GYM" beside "Gym 16/20". Gym now averages over the gym days only and says how many he trained.
+  var gymN=0,gymDone=0;
+  scored.forEach(function(d){var p=scoreParts(d.log,d.key),gd=logIsGymDay(d.log,d.key)||!!d.log.gym;if(gd){gymN++;if(d.log.gym)gymDone++;}parts.forEach(function(x){if(p[x[0]]===null||(x[0]==='gym'&&!gd))return;sums[x[0]]=(sums[x[0]]||0)+p[x[0]];counts[x[0]]=(counts[x[0]]||0)+1;});});
+  return '<div class="grade-points input-sub" style="margin-top:10px;line-height:1.6;">'+(missed?'Missed days score 0. ':'')+'Avg points per logged day: '+parts.map(function(x){return x[1]+' '+(counts[x[0]]?Math.round(sums[x[0]]/counts[x[0]]):'—')+'/'+x[2]+(x[0]==='gym'?(gymN?' on gym days ('+gymDone+' of '+gymN+' trained)':' (no gym days)'):'');}).join(' · ')+'</div>';
 }
 function reviewDate(key){var d=operatorDate(key);return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate()+(d.getFullYear()!==operatorDate(OPERATOR_STATE.activeDayId).getFullYear()?', '+d.getFullYear():'');}
 // One week's grade, or null when it has fewer than 2 logged days. The review shows it; the empty current week
