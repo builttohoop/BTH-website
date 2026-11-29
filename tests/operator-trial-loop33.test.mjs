@@ -1080,3 +1080,41 @@ test('V287 quick C1 Enter on the MONEY boxes saves the entry and the goal, like 
     assert.ok(m[0].includes('onkeydown="if(event.key==='+BS+Q+'Enter'+BS+Q+'){event.preventDefault();'+fn+'();}"'),id);
   }
 });
+
+// Round 23 (quick C2, major): "BTH holds: Wed has no BTH answer yet" had no button, so a 28-day streak dropped to 1
+// a week later with no warning. Each held day now asks under the Streaks line: YES / NO / DAY OFF.
+test('V288 quick C2 a held BTH day asks YES / NO / DAY OFF and each answer lands on that day',()=>{
+  const setup=()=>{const c=app({},'2027-05-14T21:00:00-04:00');
+    for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-15';d.setDate(d.getDate()+1)){const day=c.ensureOperatorDay(c.dateKey(d));day.submitted=true;c.setLog(day.id,FULL);}
+    go(c,'2027-05-14');const before=c.bthStreak();go(c,'2027-05-15');c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.toggleHabit('training');go(c,'2027-05-18');return {c,before};};
+  const tap=(c,label)=>{const html=c.bthOpenHtml(c.updateBests());const m=html.match(new RegExp('<button[^>]*onclick="([^"]*)"[^>]*>'+label+'</button>'));assert.ok(m,label+' button');vm.runInContext(m[1],c);};
+  let {c,before}=setup();
+  assert.equal(c.bthStreak(),before,'Tue: the gym-only Sat holds BTH');
+  let html=c.bthOpenHtml(c.updateBests());
+  assert.match(html,/id="bth-ask-2027-05-15"/,'the held Sat asks');
+  assert.match(html,/Did you do BTH work Sat[^?]*\?/);
+  assert.match(html,/up to Sat, May 22/,'it says how long the hold lasts');
+  for(const b of ['YES','NO','DAY OFF'])assert.match(html,new RegExp('>'+b+'</button>'));
+  assert.match(source,/'<\/div>'\+bthOpenHtml\(sb\)\+gymCutHtml\(\)/,'Today renders it under the Streaks line');
+  tap(c,'YES');
+  assert.equal(c.getLog('2027-05-15').habits.bthBlock,true,'YES ticks BTH on Sat');
+  assert.equal(c.getLog('2027-05-15').gym,true,'his Training tick stays');
+  assert.ok(c.bthStreak()>=before,'the run holds: '+c.bthStreak());
+  assert.equal(c.bthOpenHtml(c.updateBests()),'','answered: the ask is gone');
+  assert.match(c.lastToast,/BTH done/);
+  ({c,before}=setup());tap(c,'NO');
+  assert.equal(c.getLog('2027-05-15').habits.bthBlock,false,'NO is an answer');
+  assert.equal(c.bthStreak(),0,'NO restarts BTH now, not a week later');
+  assert.equal(plain(c.bthCutKey()).k,'2027-05-15','and the restart is named');
+  assert.equal(c.bthOpenHtml(c.updateBests()),'');
+  ({c,before}=setup());tap(c,'DAY OFF');
+  assert.equal(c.getLog('2027-05-15').off,true,'DAY OFF marks Sat off');
+  assert.ok(c.bthStreak()>=before,'an off day keeps the run: '+c.bthStreak());
+  assert.equal(c.bthOpenHtml(c.updateBests()),'');
+  assert.equal(c.bthAnswer('nope','yes'),false,'a bad day key does nothing');
+  ({c,before}=setup());assert.notEqual(c.bthOpenHtml(c.updateBests()),'');assert.equal(c.bthOpenHtml({cur:{bth:0}}),'','no streak to hold: no ask');
+  // A held day logged the old way (sleep only, no habit ticks yet): YES still counts it.
+  ({c,before}=setup());c.setLog('2027-05-15',{sleep:'6'});assert.match(c.bthOpenHtml(c.updateBests()),/bth-ask-2027-05-15/,'the sleep-only Sat asks');
+  tap(c,'YES');assert.equal(c.getLog('2027-05-15').sleep,'6','his sleep stays');assert.equal(c.bthWorkDay(c.getLog('2027-05-15'),'2027-05-15'),true,'YES makes Sat a BTH day');
+  assert.ok(c.bthStreak()>=before,'the run holds: '+c.bthStreak());
+});

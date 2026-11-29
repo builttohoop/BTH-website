@@ -684,6 +684,12 @@ function bthWorkDay(l,key,done){l=l||{};if(l.off)return false;if(done&&done[key]
 function bthAnswered(l,k,done){l=l||{};if(l.off||done&&done[k])return true;if(l.bthHrs!==undefined&&l.bthHrs!==null&&l.bthHrs!=='')return true;if(l.habits&&typeof l.habits.bthBlock==='boolean')return true;return l.habitsV!==2&&BTH_ITEMS.some(function(it){return l[it.key]!==undefined;});}
 function bthOpen(lg,k,done){return !STREAK_FIRM&&k>=catchUpMin()&&k>(gapFloor()||'')&&hasLogData(lg)&&!bthAnswered(lg,k,done);}
 function bthOpenDays(){var done=hubDoneDayMap(),open=dayLabelOf(OPERATOR_STATE.activeDayId),d=operatorDate(OPERATOR_STATE.activeDayId),out=[];d.setHours(12);for(var i=0;i<7;i++){d.setDate(d.getDate()-1);var k=dateKey(d);if(k>=open)continue;var lg=getLog(k);if(lg&&bthOpen(lg,k,done))out.unshift(k);}return out;}
+// Round 23 (quick C2, major): "BTH holds: Wed has no BTH answer yet" had no button, so the streak climbed for a week and
+// then dropped 28 -> 1 with no warning. Each held day now asks right under the Streaks line: YES / NO / DAY OFF.
+function bthOpenHtml(sb){if(!sb||!sb.cur||!sb.cur.bth)return '';var o=bthOpenDays();if(!o.length)return '';var html='';o.slice(0,3).forEach(function(k){var d=operatorDate(k);d.setHours(12);d.setDate(d.getDate()+7);var until=dayLabelFar(dateKey(d)),day=dayLabelFar(k);
+  html+='<div class="input-sub bth-ask" id="bth-ask-'+k+'" style="margin-top:6px;">Did you do BTH work '+esc(day)+'? It was logged with no BTH answer. The streak holds until you answer, up to '+esc(until)+'.<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-secondary" onclick="bthAnswer(\''+k+'\',\'yes\')">YES</button><button class="btn-secondary" onclick="bthAnswer(\''+k+'\',\'no\')">NO</button><button class="btn-secondary" onclick="bthAnswer(\''+k+'\',\'off\')">DAY OFF</button></div></div>';});
+  if(o.length>3)html+='<div class="input-sub" style="margin-top:6px;">'+(o.length-3)+' more '+(o.length-3===1?'day':'days')+' to answer after these.</div>';return html;}
+function bthAnswer(k,a){if(!/^\d{4}-\d{2}-\d{2}$/.test(k||''))return false;if(a==='off')return setOffDays([k],true)>0;var l=getLog(k)||{};l.habits=l.habits&&typeof l.habits==='object'?l.habits:{};l.habits.bthBlock=a==='yes';l.habitsV=2;setLog(k,l);persistOperator();renderToday();toast(dayLabelFar(k)+(a==='yes'?': BTH done':': no BTH work'));return true;}
 function bthOpenText(){var o=bthOpenDays();if(!o.length)return '';return ' · BTH holds: '+o.map(formatDayLabel).join(', ')+(o.length===1?' has':' have')+' no BTH answer yet';}
 function bthStreak(){var done=hubDoneDayMap(),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var k=dateKey(d);if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done))return;return false;});return n;}
 function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[h.key]);}
@@ -800,7 +806,7 @@ function renderToday(){
     +'<div class="bar-wrap"><div class="bar-fill '+(waterPct>=100?'bar-green':'bar-blue')+'" id="water-bar" style="width:'+waterPct+'%"></div></div></div>';
   html+='<div class="card amber-logged"><div class="card-title">LOGGED '+(notActive?formatDate(dateD).split(',')[0].toUpperCase():'TODAY')+'</div>';
   // The streak number where Ty logs (ISS-0556). Current streaks, so only on the open day.
-  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+gymCutHtml()+bthCutHtml()+todayHoldHtml();
+  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+bthOpenHtml(sb)+gymCutHtml()+bthCutHtml()+todayHoldHtml();
   // Each row follows any schedule item that plays its part, matched by id or by name: a deleted
   // starter Gym plus a new "Lift" still gets the gym row (ISS-0548, ISS-0462). Deleting every
   // matching item still hides the row; its old logs stay saved (OD14).
