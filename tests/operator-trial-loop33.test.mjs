@@ -1056,3 +1056,27 @@ test('V286 breaks C2 shoes and clothes with a price are personal; BTH work about
   for(const s of ['film the new shoes video $40','$60 shoes for the camp giveaway','BTH shoes $60','pay the editor $250'])
     assert.equal(P(s),false,s);
 });
+
+// Round 23 (quick C1, major): Go/Enter on the MONEY boxes saved nothing; $216 of launch-week sales were lost.
+test('V287 quick C1 Enter on the MONEY boxes saves the entry and the goal, like the buttons',()=>{
+  const c=app({},'2027-07-29T21:00:00-04:00');
+  const enter=(html,id)=>{const m=html.match(new RegExp('<input[^>]*id="'+id+'"[^>]*>'));assert.ok(m,id+' rendered');
+    const h=m[0].match(/onkeydown="([^"]*)"/);assert.ok(h,id+' has an Enter handler');assert.match(m[0],/enterkeyhint="done"/);
+    let stopped=0;c.event={key:'Enter',preventDefault(){stopped++;}};vm.runInContext(h[1],c);assert.equal(stopped,1,id+' Enter does not submit a page');
+    c.event={key:'a',preventDefault(){}};const before=JSON.stringify(c.TW);vm.runInContext(h[1],c);assert.equal(JSON.stringify(c.TW),before,id+' other keys do nothing');};
+  let html=c.twMoneyHtml();
+  c.el('tw-money-goal').value='500';enter(html,'tw-money-goal');
+  assert.equal(c.TW.moneyGoal,500);assert.equal(c.lastToast,'Money goal saved');
+  html=c.twMoneyHtml();
+  c.el('tw-amt').value='27';c.el('tw-note').value='first fall camp sale';enter(html,'tw-amt');
+  const wk=()=>c.TW.weeks[c.twWeekKey(0)].money;
+  assert.equal(wk().length,1);assert.equal(wk()[0].amt,27);assert.equal(wk()[0].note,'first fall camp sale');assert.equal(c.lastToast,'Logged $27');
+  c.el('tw-amt').value='81';c.el('tw-note').value='camp';enter(c.twMoneyHtml(),'tw-note');
+  assert.equal(wk().length,2);assert.equal(wk()[1].amt,81);
+  // The other add boxes on This Week and Today's own-task box answer Enter too.
+  for(const [id,fn] of [['tw-new-goal','twAddGoal'],['tw-new-min','twAddMin'],['tw-new-target','twAddMin'],['new-task','addOwnTask']]){
+    const m=source.match(new RegExp('<input[^>]*id="'+id+'"[^>]*>'));assert.ok(m,id);
+    const BS=String.fromCharCode(92),Q=String.fromCharCode(39);
+    assert.ok(m[0].includes('onkeydown="if(event.key==='+BS+Q+'Enter'+BS+Q+'){event.preventDefault();'+fn+'();}"'),id);
+  }
+});
