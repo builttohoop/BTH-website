@@ -1173,3 +1173,32 @@ test('V290 nights C1 an after-midnight personal time names its calendar day and 
   assert.match(text(c.ckDayHtml(c.ckToday(),c.hubLoad().tasks)),/LATE · Thu, Dec 31/,'an untimed one keeps its day');
   assert.match(html,/\.toast-el\{[^}]*white-space:normal;[^}]*max-width:calc\(100vw - 32px\)/,'a long toast wraps on a phone instead of running off both edges');
 });
+
+// Round 23 (heavy C1, major): a sick day logged with real numbers (sleep 10, energy 3, no BTH) cut a 66-day streak.
+// The warning said "mark the day Off" but the Off box sat further down the card. The one Off switch is now in the warning.
+test('V291 heavy C1 the late streak warning carries the one Off switch and keeps the streak in one tap',()=>{
+  const c=app(hub([]));c.setLog(c.OPERATOR_STATE.activeDayId,{...FULL,gymDay:true});
+  go(c,'2026-11-17');c.setLog(c.OPERATOR_STATE.activeDayId,{...FULL,gymDay:true});
+  go(c,'2026-11-19');c.setLog(c.OPERATOR_STATE.activeDayId,{...FULL,gymDay:true});
+  c.setLog('2026-11-18',{gymDay:true});
+  const before=c.streaksNow().bth,beforeRead=c.streaksNow().read;
+  assert.equal(c.catchUpDay('2026-11-18'),true);
+  c.el('late-streak-note').remove=()=>{};c.el('late-banner').insertAdjacentHTML=(w,h)=>{c.noteMarkup=h;};
+  c.db('sleep','10');c.db('energy','3');c.flushFieldSaves();
+  const sw=c.el('off-card').style.display;assert.ok(c.streaksNow().read<beforeRead,'logging sleep and energy cuts Read, as heavy saw');
+  let page=c.originalToday();
+  const note=page.split('id="late-streak-note"')[1].split('<div class="card')[0];
+  assert.match(note,/<input type="checkbox" data-keep onchange="toggleOffDay\(\)"> Off \(sick \/ vacation \/ rest\): keeps the streaks/,'the switch is in the warning');
+  assert.match(page,/<div class="card" id="off-card" style="display:none">/,'the card below hides');
+  const shown=page.replace(/<div class="card" id="off-card" style="display:none">[\s\S]*?<\/div>/,'');
+  assert.equal((shown.match(/onchange="toggleOffDay\(\)"/g)||[]).length,1,'one Off switch on screen, never two');
+  assert.match(c.noteMarkup,/toggleOffDay/,'the live refresh after a save carries it too');assert.equal(sw,'none','and hides the card it replaces');
+  c.renderToday=()=>{c.originalToday();};c.toggleOffDay();
+  assert.equal(c.getLog('2026-11-18').off,true);
+  page=c.originalToday();
+  assert.doesNotMatch(page,/late-streak-note/);
+  assert.match(page,/<div class="card" id="off-card"><label><input type="checkbox" data-keep checked onchange="toggleOffDay\(\)">/,'once Off, the card is back and ticked, so it can be undone');
+  assert.equal(c.streaksNow().read,beforeRead,'the cut streak stands again');assert.equal(c.streaksNow().bth,before);
+  c.noteMarkup='x';c.refreshLateStreakNote();
+  assert.equal(c.noteMarkup,'','Off: no warning');assert.equal(c.el('off-card').style.display,'','the live refresh shows the card again');
+});

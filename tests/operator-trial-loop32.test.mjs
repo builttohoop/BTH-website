@@ -45,7 +45,7 @@ test('V226 S1 late sleep or hours names each streak cut and restores the log and
     for(const [key,label,word] of [['bth','BTH','BTH'],['read','Read','reading']].filter(x=>x[0]!=='bth'))assert.ok(text(page).includes('No '+word+' ticked: '+label+' streak '+before[key]+' → '+current[key]+'.'));
     assert.doesNotMatch(page,/No gym ticked/,'round 18 nights C1: the Nov 17 and Nov 19 sessions cover the late day, Gym is not cut');assert.equal(current.gym,before.gym);
     assert.ok(text(page).includes('This day now counts. No reading ticked:'));assert.doesNotMatch(page,/No BTH ticked/);assert.equal((page.match(/This day now counts/g)||[]).length,1,'said once');
-    assert.ok(text(page).includes('Tick what you did, or mark the day Off to keep them.'));assert.doesNotMatch(page.split('late-streak-note')[1].split('</div></div>')[0],/<button/);
+    assert.ok(text(page).includes('Tick what you did, or mark the day Off to keep them.'));assert.doesNotMatch(page.split('late-streak-note')[1].split('</label></div>')[0],/<button/);
     assert.deepEqual(plain(c.streaksNow()),current);assert.deepEqual(plain(c.getLog(c.activeLogKey)),saved);assert.equal(Object.hasOwn(c.getLog(c.activeLogKey),'off'),false);
     let draws=0;c.renderToday=()=>{draws++;c.originalToday();};c.toggleHabit('bthBlock');assert.ok(draws>0);assert.doesNotMatch(c.el('tab-today').innerHTML,/No BTH ticked/);
     c.toggleField('gym');c.toggleField('reading');assert.doesNotMatch(c.originalToday(),/late-streak-note/);
