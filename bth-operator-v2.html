@@ -504,9 +504,13 @@ function cutoffReopen(prev){
 function canonicalDate(k){var p=String(k).split('-');return p.length===3?p[0]+'-'+pad(p[1])+ '-'+pad(p[2]):k;}
 function legacyDate(k){return String(k).split('-').map(Number).join('-');}
 function legacyLoad(prefix,key){return load(prefix+key)||load(prefix+legacyDate(key));}
-function isGymItem(i){return !!i&&(i.id==='gym'||/gym|lift/i.test(i.label||''));}
+// Round 22 (heavy C1/C2, major): "Kid gymnastics class" made Saturday a gym day and "post office run" made Tuesday a
+// post day. Whole words only, and an item about a kid, or a post office / post-game, is not his.
+function gymWord(s){s=String(s||'');return /\bgym\b|\blift(s|ing)?\b/i.test(s)&&!/\b(kids?|son|daughter)\b/i.test(s);}
+function postWord(s){s=String(s||'');return /\bpost(s|ing|ed)?\b(?![\s-]*(office|game|practice|workout|season))|\bcontent\b/i.test(s)&&!/\b(kids?|son|daughter)\b/i.test(s);}
+function isGymItem(i){return !!i&&(i.id==='gym'||gymWord(i.label));}
 // Round 5 (heavy C2): a post day is a day the routine has a post item on. No post item at all = every day, as before.
-function isPostItem(i){return !!i&&(i.id==='post'||/\bpost|content/i.test(i.label||''));}
+function isPostItem(i){return !!i&&(i.id==='post'||postWord(i.label));}
 // Round 21 (change C1, major): a day-end change at 07:40 Monday reopened Sunday, so Sunday became the open day and
 // the routine edit made seconds later regraded it, though the history had kept Sunday's routine. A history entry
 // that covers the open day means the day was reopened after its routine was recorded: that one stands.
@@ -519,7 +523,7 @@ function isGymDay(d){var k=dateKey(d);if(scheduleIsSample()){var m=calGymMap();i
 function schedSig(list){return JSON.stringify((list||[]).map(function(i){return[i.label,i.time,(Array.isArray(i.days)?i.days.slice().sort():[]).join(),i.until||''];}));}
 function scheduleIsSample(){if(load('bth_schedule_mine'))return false;var x=schedSig(getSchedule());return x===schedSig(starterSchedule())||x===schedSig(DEFAULT_SCHEDULE);}
 var gymCalMemo={sig:null,map:{}};
-function calGymMap(){var c=calCache(),sig=c.pulledAt+':'+c.events.length;if(gymCalMemo.sig!==sig){var m={};c.events.forEach(function(e){var ms=Date.parse(e&&e.start);if(isNaN(ms))return;var k=dateKey(opDate(new Date(ms)));m[k]=!!m[k]||/gym|lift/i.test(e.title||'');});gymCalMemo={sig:sig,map:m};}return gymCalMemo.map;}
+function calGymMap(){var c=calCache(),sig=c.pulledAt+':'+c.events.length;if(gymCalMemo.sig!==sig){var m={};c.events.forEach(function(e){var ms=Date.parse(e&&e.start);if(isNaN(ms))return;var k=dateKey(opDate(new Date(ms)));m[k]=!!m[k]||gymWord(e.title);});gymCalMemo={sig:sig,map:m};}return gymCalMemo.map;}
 // An item marked THIS WEEK ONLY carries until = that week's Sunday and stops after it.
 function schedLive(item,key){return !item.until||!key||key<=item.until;}
 // The open day, or the day a night submit just closed while "log to" is on (ISS-0431).

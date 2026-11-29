@@ -904,3 +904,29 @@ test('V280 nights C2 a gym-only day holds BTH like a day not opened, and the res
   assert.equal(plain(c.bthCutKey()).k,'2027-05-15','and the restart is named');
   assert.doesNotMatch(c.todayStreakText(c.updateBests()),/BTH holds/);
 });
+
+// Round 22 (heavy C1/C2, major): "Kid gymnastics class" on Saturdays made Saturday a gym day, and "post office run"
+// on Tuesdays made Tuesday a content day. Gym, lift and post now match as whole words, and a kid's item is not his.
+test('V281 heavy C1/C2 a kid gymnastics class is not a gym day and a post office run is not a post day',()=>{
+  const c=app({bth_schedule:[{id:'wake',label:'Wake',time:'07:00'},{id:'g1',label:'Gym · Legs',time:'17:00',days:[1,3]},{id:'kid',label:'Kid gymnastics class',time:'09:30',days:[6]},{id:'po',label:'post office run',time:'12:00',days:[2]},{id:'pc',label:'Post content',time:'19:00',days:[4]}]},'2027-05-01T21:00:00-04:00');
+  const day=s=>new c.Date(s+'T12:00:00');
+  assert.equal(c.isGymDay(day('2027-05-01')),false,'Sat: only the kid class, not his gym');
+  assert.equal(c.isGymDay(day('2027-05-03')),true,'Mon: Gym · Legs still counts');
+  assert.equal(c.isGymItem({label:'Kid gymnastics class'}),false);
+  assert.equal(c.isGymItem({label:'Gymnastics'}),false,'gymnastics is not gym');
+  assert.equal(c.isGymItem({label:'Lift'}),true);assert.equal(c.isGymItem({label:'Lifting · upper'}),true);
+  assert.equal(c.isGymItem({label:'Gym (short) · Upper'}),true);
+  assert.equal(c.isGymItem({label:'Drive son to gym'}),false,'a kid item is not his gym');
+  assert.equal(c.isPostItem({label:'post office run'}),false);
+  assert.equal(c.isPostItem({label:'Post-game film'}),false);
+  assert.equal(c.isPostItem({label:'Post content'}),true);assert.equal(c.isPostItem({label:'Posting'}),true);
+  assert.equal(c.isPostItem({label:'Film content'}),true);
+  assert.equal(c.isPostItem({label:'Poster for the gala'}),false);
+  const tue=c.schedFor('2027-05-04').filter(c.isPostItem);
+  assert.equal(tue.length,1,'Tue: the post office run is not a post item, so only Post content (Thu) is: '+tue.map(i=>i.label));
+  assert.equal(c.isPostDay(day('2027-05-04')),false,'Tue is not a content day');
+  assert.equal(c.isPostDay(day('2027-05-06')),true,'Thu is');
+  c.save(c.CAL_KEY,{pulledAt:1,events:[{start:'2027-05-08T13:30:00Z',title:'Kid gymnastics class'},{start:'2027-05-10T21:00:00Z',title:'Gym · Legs'}]});
+  const m=plain(c.calGymMap());
+  assert.equal(m['2027-05-08'],false,'calendar: the kid class is not gym');assert.equal(m['2027-05-10'],true,'calendar: Gym · Legs is');
+});
