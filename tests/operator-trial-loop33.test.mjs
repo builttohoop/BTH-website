@@ -1016,3 +1016,43 @@ test('V284 heavy C12 selling is BTH work, not MONEY; sales numbers and payments 
   for(const s of ['review sales numbers Wed','pull the sales total','send the sales report','check revenue','Pay the accountant $250','refund Dre'])
     assert.equal(imp(s),'money',s);
 });
+
+// Round 23 (breaks C4, major): "launch day checklist" retyped with no day the night before moved off launch day.
+test('V285 breaks C4 a retype with no day leaves a task dated ahead alone; a LATE one still moves to today',()=>{
+  const c=app({bth_cockpit_migrated_v1:true},'2027-08-26T21:00:00-04:00');
+  const one=re=>plain(c.hubLoad().tasks).filter(t=>re.test(t.title));
+  c.el('qa-input').value='Sep 1: launch day checklist';assert.ok(c.quickAdd());
+  assert.equal(one(/launch day checklist/i)[0].date,'2027-09-01');
+  c.el('qa-input').value='Aug 28: film launch trailer';assert.ok(c.quickAdd());
+  // Tue Aug 31, 23:50: the same line with no day, just to check it is there.
+  c.clock('2027-08-31T23:50:00-04:00');c.autoRollover();
+  c.qaPreview('launch day checklist');assert.equal(c.el('qa-preview').textContent,'Already on your list');
+  c.el('qa-input').value='launch day checklist';assert.equal(c.quickAdd(),null);
+  assert.equal(c.lastToast,'Already on your list');
+  assert.equal(one(/launch day checklist/i).length,1,'no twin');
+  assert.equal(one(/launch day checklist/i)[0].date,'2027-09-01','launch day is kept');
+  // With a time and no day it lands on the first day that time is ahead (Sep 1, 9 AM): launch day is kept.
+  c.el('qa-input').value='launch day checklist at 9am';c.quickAdd();assert.equal(one(/launch day checklist/i).length,1);
+  assert.equal(one(/launch day checklist/i)[0].date,'2027-09-01');
+  // A LATE task retyped with no day moves to today (unchanged).
+  const today=c.ckToday();
+  c.el('qa-input').value='film launch trailer';assert.ok(c.quickAdd());
+  assert.equal(one(/film launch trailer/i).length,1);assert.equal(one(/film launch trailer/i)[0].date,today);
+  // A new day typed still moves the task dated ahead (round 21 heavy C1, unchanged).
+  c.el('qa-input').value='Sep 2: launch day checklist';assert.ok(c.quickAdd());
+  assert.equal(one(/launch day checklist/i).length,1);assert.equal(one(/launch day checklist/i)[0].date,'2027-09-02');
+  // An earlier day typed moves it back too.
+  c.el('qa-input').value='Sep 1: launch day checklist';assert.ok(c.quickAdd());
+  assert.equal(one(/launch day checklist/i).length,1);assert.equal(one(/launch day checklist/i)[0].date,'2027-09-01');
+});
+
+// Round 23 (breaks C2, major): "$60 new shoes for the gym" was MONEY on the BTH list for months.
+test('V286 breaks C2 shoes and clothes with a price are personal; BTH work about shoes is not',()=>{
+  const c=app(hub([]),'2026-12-28T21:00:00-05:00');
+  const P=(title)=>c.ckPersonal({id:'x'+title,title,importance:c.parseQuickAdd(title).importance});
+  assert.equal(c.parseQuickAdd('$60 new shoes for the gym').importance,'money');
+  for(const s of ['$60 new shoes for the gym','buy running shoes $120','$90 basketball shoes','new sneakers $80','$45 clothes for the trip','$45 new clothes'])
+    assert.equal(P(s),true,s);
+  for(const s of ['film the new shoes video $40','$60 shoes for the camp giveaway','BTH shoes $60','pay the editor $250'])
+    assert.equal(P(s),false,s);
+});
