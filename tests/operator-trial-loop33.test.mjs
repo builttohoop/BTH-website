@@ -1148,3 +1148,28 @@ test('V289 quick C3 a finished BTH task gives the day its BTH points and ticks B
   assert.doesNotMatch(c.habitsHtml(c.getLog(K)),/\(BTH (task finished|hours logged)\)/,'his own tick needs no reason');
   assert.equal(c.bthCredit(c.getLog(K),null),'','no day: no task credit');
 });
+
+// Round 23 (nights C1, major): "text the crew happy new year at 12am" typed at 21:00 NYE was saved for Jan 1 00:00,
+// but the toast said "On Thu, Dec 31 12:00 AM" and the late list "LATE · Thu, Dec 31": both read as the midnight gone.
+test('V290 nights C1 an after-midnight personal time names its calendar day and the night it belongs to',()=>{
+  const add=(txt,cut,at='2026-12-31T21:00:00-05:00')=>{const c=app(hub([]),at);c.cutoffTime=()=>cut;c.el('qa-input').value=txt;const t=c.quickAdd();return {c,t};};
+  let {c,t}=add('text the crew happy new year at 12am','09:00');
+  assert.equal(t.when.start,'2027-01-01T00:00:00-05:00','the instant was always right: the coming midnight');
+  assert.equal(t.date,'2026-12-31','filed under Thursday night');
+  assert.match(c.lastToast,/^On Fri, Jan 1 12:00 AM · Thu night\. Personal/);
+  ({c,t}=add('text the crew happy new year at 12am','00:00'));
+  assert.match(c.lastToast,/^On Fri, Jan 1 12:00 AM\. Personal/,'a midnight day end: Jan 1 is its own day, no night tag');
+  ({c,t}=add('text mom at 7pm','09:00','2026-12-31T15:00:00-05:00'));
+  assert.match(c.lastToast,/^On Thu, Dec 31 7:00 PM\. Personal/,'an evening time is unchanged');
+  ({c,t}=add('text mom','09:00'));
+  assert.match(c.lastToast,/^On Thu, Dec 31\. Personal/,'no time: the day alone');
+  ({c,t}=add('text the crew happy new year at 12am','09:00'));
+  c.clock('2027-01-02T21:00:00-05:00');c.autoRollover();
+  const today=c.ckToday(),late=text(c.ckDayHtml(today,c.hubLoad().tasks).split('Personal, still open')[1]||'');
+  assert.match(late,/LATE · Fri, Jan 1 · Thu night/,'the late list says which midnight it was');
+  assert.doesNotMatch(late,/LATE · Thu, Dec 31/);
+  ({c,t}=add('text mom','09:00'));
+  c.clock('2027-01-02T21:00:00-05:00');c.autoRollover();
+  assert.match(text(c.ckDayHtml(c.ckToday(),c.hubLoad().tasks)),/LATE · Thu, Dec 31/,'an untimed one keeps its day');
+  assert.match(html,/\.toast-el\{[^}]*white-space:normal;[^}]*max-width:calc\(100vw - 32px\)/,'a long toast wraps on a phone instead of running off both edges');
+});

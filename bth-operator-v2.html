@@ -161,7 +161,7 @@
     .added-ex-name{font-size:13px;font-weight:500;color:var(--ink);}
     .added-ex-sets{font-family:'DM Sans',sans-serif;font-variant-numeric:tabular-nums;font-size:10px;color:var(--muted);}
     .added-ex-del{font-size:12px;color:var(--muted);cursor:pointer;padding:4px;}
-    .toast-el{position:fixed;bottom:calc(var(--nav-h) + var(--sb) + 16px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--band);color:var(--on-band);padding:10px 20px;border:2px solid var(--gold);border-radius:2px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:999;white-space:nowrap;}
+    .toast-el{position:fixed;bottom:calc(var(--nav-h) + var(--sb) + 16px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--band);color:var(--on-band);padding:10px 20px;border:2px solid var(--gold);border-radius:2px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:999;white-space:normal;width:max-content;max-width:calc(100vw - 32px);text-align:center;box-sizing:border-box;}
     .toast-el.show{opacity:1;transform:translateX(-50%) translateY(0);}
     .yesterday-banner{background:var(--gold-bg);border:1px solid var(--gold);border-radius:2px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
     #tab-today.ck-ro [disabled]{pointer-events:none;}
@@ -1744,7 +1744,7 @@ function quickAdd(){
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
-  if(ckPersonal(t)){hubPush([t.id]);toast('On '+dayLabelFar(date)+(p.time?' '+timeLabelIso(t.when.start):'')+'. Personal, so it stays out of your BTH blocks',3200);return t;}
+  if(ckPersonal(t)){hubPush([t.id]);var pw=p.time?whenDayText(t):null;toast('On '+(pw?pw.d+' '+timeLabelIso(t.when.start)+pw.n:dayLabelFar(date))+'. Personal, so it stays out of your BTH blocks',3200);return t;}
   placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date});
   return t;
 }
@@ -1823,7 +1823,7 @@ function ckDayHtml(date,tasks){
   if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d');});}
   if(planned.length){h+='<div class="ck-sub">Planned, not placed</div>';planned.forEach(function(t){h+=ckChipHtml(t,'d');});}
   if(ag.other.length||personal.length){h+='<div class="ck-sub">Also on your calendar</div>';var rows=ag.other.map(function(e){return{start:e.start,event:e};}).concat(personal.map(function(t){return{start:t.when.start,task:t};}));rows.sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);}).forEach(function(row){if(row.task)h+=ckChipHtml(row.task,'d');else{var e=row.event;h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';}});}
-  if(date===ckToday()){var overdue=tasks.filter(function(t){var day=t.when&&t.when.start?whenDay(t):t.date;return ckPersonal(t)&&t.status!=='done'&&day&&day<date;});overdue.sort(function(a,b){var ad=a.when&&a.when.start?whenDay(a):a.date,bd=b.when&&b.when.start?whenDay(b):b.date;return ad<bd?-1:ad>bd?1:0;});if(overdue.length){h+='<div class="ck-sub">Personal, still open</div>';overdue.forEach(function(t){h+=ckChipHtml(t,'d','LATE · '+dayLabel(t.when&&t.when.start?whenDay(t):t.date));});}}
+  if(date===ckToday()){var overdue=tasks.filter(function(t){var day=t.when&&t.when.start?whenDay(t):t.date;return ckPersonal(t)&&t.status!=='done'&&day&&day<date;});overdue.sort(function(a,b){var ad=a.when&&a.when.start?whenDay(a):a.date,bd=b.when&&b.when.start?whenDay(b):b.date;return ad<bd?-1:ad>bd?1:0;});if(overdue.length){h+='<div class="ck-sub">Personal, still open</div>';overdue.forEach(function(t){var lw=t.when&&t.when.start?whenDayText(t):null;h+=ckChipHtml(t,'d','LATE · '+(lw?lw.d+lw.n:dayLabel(t.date)));});}}
   return h;
 }
 function ckWeekHtml(tasks){
