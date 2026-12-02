@@ -1775,3 +1775,40 @@ test('V305 a typed time inside a full block says the block is full, not that no 
   d.placeNoRoom('t1',{reason:'no_block',date:'2026-12-09',suggestion:thu},req);
   assert.equal(d.lastToast,'Kept at Wed, Dec 9 9:00 PM on your list. No BTH block covers that time.');assert.equal(d.lastToastMs,3600);
 });
+
+test('V306 idle money hidden behind SHOW ALL is named under the list with its question (round 26 nights C1)',()=>{
+  const T=(id,o)=>Object.assign({id,title:id,status:'open',importance:'normal',date:'',addedAt:'2027-10-01T12:00:00-04:00',fieldsAt:{}},o);
+  const M=(id,at)=>T(id,{importance:'money',addedAt:at});
+  // Six money items with no day, typed May to September and never touched. Eight plain jobs fill the top of the list.
+  const tasks=[M('$400 camera lens','2027-05-12T20:00:00-04:00'),M('$75 domain renewal','2027-07-15T20:00:00-04:00'),M('$600 launch ad budget','2027-08-02T20:00:00-04:00'),
+    M('Collect $500 from the partner gym','2027-08-04T20:00:00-04:00'),M('$200 refund for the double charge','2027-08-05T20:00:00-04:00'),M('$150 tax estimate','2027-09-16T20:00:00-04:00')];
+  for(let i=0;i<8;i++)tasks.push(T('job '+i,{addedAt:'2027-10-0'+(i+1)+'T12:00:00-04:00'}));
+  const c=app(hub(tasks),'2027-12-01T21:00:00-05:00');
+  const look=()=>{const v=c.rankView(),ids=Array.from(v.shown,t=>t.id),h=c.rankListHtml();
+    return{v,ids,h,owed:(h.match(/<div class="input-sub ck-hidden-new" id="ck-owed-hidden">([\s\S]*?)<\/div>/)||[])[1]||'',nd:(h.match(/<div class="input-sub ck-hidden-new">([\s\S]*?)<\/div>/)||[])[1]||''};};
+  let k=look();
+  // the three longest-idle questions are on the first screen, as before; the other three are behind SHOW ALL
+  for(const id of ['$400 camera lens','$75 domain renewal','$600 launch ad budget'])assert.ok(k.ids.includes(id),id+' on the first screen: '+k.ids.join(', '));
+  for(const id of ['Collect $500 from the partner gym','$200 refund for the double charge','$150 tax estimate'])assert.ok(!k.ids.includes(id),id+' is hidden: '+k.ids.join(', '));
+  assert.equal(k.v.hidden,4,'three idle money items and job 7');
+  // they are named under the list with the question, and a tap opens the task
+  assert.equal(text(k.owed),'Still owed? Money untouched 30 days: Collect $500 from the partner gym · $200 refund for the double charge · +1 more',text(k.owed));
+  assert.ok(k.owed.includes(`onclick="cockpitShowAll=true;ckListTask('Collect $500 from the partner gym')"`),k.owed);
+  // the no-day line no longer carries them, so none is named twice
+  assert.equal(text(k.nd),'Also on your list, no day yet: job 7',text(k.nd));
+  assert.ok(k.h.indexOf('id="ck-owed-hidden"')<k.h.indexOf('Also on your list, no day yet')&&k.h.indexOf('id="ck-owed-hidden"')>k.h.indexOf('id="ck-rank-list"'),'the question sits right under the rows, over the no-day line');
+  // STILL OWED on one puts it back with money: it is on screen again and leaves the line
+  c.rankOwed('Collect $500 from the partner gym');k=look();
+  assert.ok(k.ids.includes('Collect $500 from the partner gym'));
+  assert.equal(text(k.owed),'Still owed? Money untouched 30 days: $200 refund for the double charge · $150 tax estimate',text(k.owed));
+  // SHOW ALL shows every row with its own STILL OWED? tag, so the line is not needed
+  c.cockpitShowAll=true;k=look();assert.equal(k.owed,'');assert.equal(k.nd,'');assert.match(text(c.rankTagsHtml(c.hubFind('$150 tax estimate'))),/STILL OWED\?/);c.cockpitShowAll=false;
+  // fresh money that is hidden for another reason is not asked about: a new bill due far out waits for its day
+  const d=app(hub(tasks.concat([T('Pay the venue $900',{importance:'money',date:'2028-03-01',addedAt:'2027-11-01T12:00:00-04:00'})])),'2027-12-01T21:00:00-05:00');
+  assert.ok(!Array.from(d.rankView().shown,t=>t.id).includes('Pay the venue $900'),'the fixture hides the far bill');
+  assert.doesNotMatch(d.rankListHtml(),/Still owed\?[^<]*(<[^>]+>[^<]*)*Pay the venue/);
+  assert.equal(text((d.rankListHtml().match(/id="ck-owed-hidden">([\s\S]*?)<\/div>/)||[])[1]||''),'Still owed? Money untouched 30 days: Collect $500 from the partner gym · $200 refund for the double charge · +1 more','the far bill is not counted either');
+  // with three or fewer idle questions all are on screen and there is no line
+  const e=app(hub(tasks.filter(t=>!/gym|refund|tax/.test(t.id))),'2027-12-01T21:00:00-05:00');
+  assert.doesNotMatch(e.rankListHtml(),/ck-owed-hidden/);
+});

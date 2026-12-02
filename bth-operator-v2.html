@@ -2163,8 +2163,15 @@ function rankListHtml(){
   h+='</div>';
   // Round 20 (nights C1): "load the launch emails" left the first screen the night six launch tasks came in and was
   // never seen again. The list stays short, but the newest hidden tasks with no day are named under it, and a tap opens one.
-  if(!cockpitShowAll&&v.hidden>0){var inSh={};shown.forEach(function(t){inSh[t.id]=1;});var nd=fresh.filter(function(t){return !inSh[t.id]&&!rankDue(t)&&!(t.when&&t.when.start);}).sort(function(a,b){return (Date.parse(b.addedAt||'')||0)-(Date.parse(a.addedAt||'')||0);});
-    if(nd.length)h+='<div class="input-sub ck-hidden-new">Also on your list, no day yet: '+nd.slice(0,2).map(function(t){return '<button class="ck-inline" onclick="cockpitShowAll=true;ckListTask(\x27'+t.id+'\x27)">'+esc(t.title)+'</button>';}).join(' · ')+(nd.length>2?' · +'+(nd.length-2)+' more':'')+'</div>';}
+  // Round 26 (nights C1, major): the first screen holds the three longest-idle STILL OWED? questions. A fourth and
+  // later one ("Collect $500 from the partner gym", typed in August) sat behind SHOW ALL with its question unseen, or
+  // as a plain name in the no-day line. Hidden idle money now gets its own line that asks; a tap opens the task, where
+  // STILL OWED and MARK DONE are. Those tasks leave the no-day line, so none is named twice.
+  if(!cockpitShowAll&&v.hidden>0){var inSh={},nowL=Date.now(),btn=function(t){return '<button class="ck-inline" onclick="cockpitShowAll=true;ckListTask(\x27'+t.id+'\x27)">'+esc(t.title)+'</button>';};shown.forEach(function(t){inSh[t.id]=1;});
+    var owed=fresh.filter(function(t){return !inSh[t.id]&&rankMoneyIdle(t,nowL);});
+    if(owed.length)h+='<div class="input-sub ck-hidden-new" id="ck-owed-hidden">Still owed? Money untouched '+RANK_MONEY_IDLE+' days: '+owed.slice(0,2).map(btn).join(' · ')+(owed.length>2?' · +'+(owed.length-2)+' more':'')+'</div>';
+    var nd=fresh.filter(function(t){return !inSh[t.id]&&!rankDue(t)&&!(t.when&&t.when.start)&&!rankMoneyIdle(t,nowL);}).sort(function(a,b){return (Date.parse(b.addedAt||'')||0)-(Date.parse(a.addedAt||'')||0);});
+    if(nd.length)h+='<div class="input-sub ck-hidden-new">Also on your list, no day yet: '+nd.slice(0,2).map(btn).join(' · ')+(nd.length>2?' · +'+(nd.length-2)+' more':'')+'</div>';}
   if(cockpitShowAll?fresh.length>7:v.hidden>0)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW FEWER':'SHOW ALL · '+v.hidden+' more')+'</button>';
   if((fresh.length||v.deadHidden)&&(cockpitShowOld?v.old.length:v.oldHidden))h+='<button class="tw-link ck-old-toggle" aria-expanded="'+cockpitShowOld+'" onclick="cockpitShowOld=!cockpitShowOld;renderToday()">'+(cockpitShowOld?'HIDE OLD':'OLD · '+v.oldHidden+' more'+(v.deadHidden?(v.deadHidden===v.oldHidden?', 3+ weeks late':', '+v.deadHidden+' of them 3+ weeks late')+': still on?':''))+'</button>';
   if(v.old.length&&v.oldOpen)h+='<div class="ck-row ck-list-tools ck-old-tools"><button class="btn-secondary" onclick="rankBringAllBack()">BRING ALL BACK</button><button class="btn-secondary" onclick="rankRemoveAllOld()">REMOVE ALL OLD</button></div>';
