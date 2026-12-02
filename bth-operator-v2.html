@@ -1390,14 +1390,18 @@ function hintMatches(block,hint){
 // Where a task with a date goes. ok -> the slot. Otherwise reason block_full (the matching blocks are
 // full) or no_block (no BTH block that day), with the next free slot as the suggestion: a later block
 // the same day first, then up to 14 days out. `at` is the exact time Ty said, when he said one.
+// Round 26 (heavy C1, major): a typed time is exact. "call the editor at 3pm" with a task already at 3:00 was put at
+// 3:30 and nothing said so. A taken time now answers slot_taken, with that next gap as the suggestion, and his time
+// stays on the task. A task with no typed time still takes the next gap, as before.
 function planPlacement(req,events,tasks,now){
   now=now===undefined?Date.now():now;var min=req.estimateMin||30,blocks=calBlocks(events),today=dateKey(opDate(new Date(now)));
   var date=req.date&&req.date>=today?req.date:today,hint=req.blockHint||(req.time||null),others=(tasks||[]).filter(function(t){return t.id!==req.id;});
   var at=null;if(req.time){var p=date.split('-').map(Number),tm=req.time.split(':').map(Number),d=new Date(p[0],p[1]-1,p[2],tm[0],tm[1]);if(tm[0]*60+tm[1]<cutoffMinutes())d.setDate(d.getDate()+1);at=d.getTime();}
   function tryBlock(b,nb){var slot=placeInBlock(b,others,min,Math.max(now,nb||0));return slot?{block:b,start:slot.start,end:slot.end}:null;}
   var day=blocks.filter(function(b){return b.date===date&&Date.parse(b.end)>now;}),cands=day.filter(function(b){return hintMatches(b,hint)&&(at===null||Date.parse(b.start)<=at&&Date.parse(b.end)>at);});
-  for(var i=0;i<cands.length;i++){var got=tryBlock(cands[i],at);if(got){got.ok=true;got.date=date;return got;}}
-  var reason=cands.length?'block_full':'no_block',sugg=null;
+  var atSlot=at===null?null:Math.ceil(Math.max(now,at)/300000)*300000,moved=null;
+  for(var i=0;i<cands.length;i++){var got=tryBlock(cands[i],at);if(got&&(at===null||Date.parse(got.start)===atSlot)){got.ok=true;got.date=date;return got;}if(got&&!moved)moved=got;}
+  var reason=moved?'slot_taken':cands.length?'block_full':'no_block',sugg=moved;
   for(var j=0;j<day.length&&!sugg;j++)if(cands.indexOf(day[j])<0||at!==null)sugg=tryBlock(day[j]);
   var last=new Date(Date.parse(date+'T12:00:00'));last.setDate(last.getDate()+14);var lastKey=dateKey(last);
   for(var k=0;k<blocks.length&&!sugg;k++)if(blocks[k].date>date&&blocks[k].date<=lastKey)sugg=tryBlock(blocks[k]);
@@ -1683,7 +1687,7 @@ function placeUndate(id){
 var placeNoRoomDay='';
 function placeNoRoom(id,d,req,quiet,typed){
   var sg=d.suggestion||null,t=hubFind(id);req=req||{};
-  if(req.time){toast((t&&t.when&&t.when.start?'Kept at '+whenDayText(t).d+' '+timeLabelIso(t.when.start)+whenDayText(t).n:'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':'No BTH block covers that time.'),3600);return;}
+  if(req.time){toast((t&&t.when&&t.when.start?'Kept at '+whenDayText(t).d+' '+timeLabelIso(t.when.start)+whenDayText(t).n:'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.'+(sg&&sg.start?' Next free: '+(sg.date&&d.date&&sg.date!==d.date?dayLabel(sg.date)+' ':'')+timeLabelIso(sg.start)+'.':''):'No BTH block covers that time.'),3600);return;}
   if(!(sg&&sg.start)){var day=ckToday(),prefix=typed&&t&&t.date?'Set for '+dayLabelFar(t.date)+'. ':'';toast(placeNoRoomDay===day?(prefix||'On your list. ')+'Still no free block.':prefix+'No free BTH block in the next 14 days. It\'s on your list.',3600);placeNoRoomDay=day;return;}
   var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||'',typed:!!typed};
   if(quiet){var msg=cockpitSheet&&cockpitSheet.id!==c.id?placeSheetKeep(cockpitSheet,true):'';cockpitSheet=c;if(msg)toast(msg);}else ckShowSheet(c);

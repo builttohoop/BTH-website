@@ -1568,3 +1568,46 @@ test('V299 nights C1 a day end changed on the way to the next routine field keep
   d.confirm=()=>true;box={value:'04:00'};d.cutoffBlur(box,{relatedTarget:q.next});
   assert.equal(d.cutoffTime(),'04:00');assert.notEqual(d.OPERATOR_STATE.activeDayId,open,'the day closed');assert.equal(q.swaps.length,1,'a new day is never shown inside the old card');
 });
+
+// Round 25 heavy C1 (major): "Order the banner" sat at 3:00 PM in the BTH block. "call the editor at 3pm" was then put at
+// 3:30 PM and the only message was "In BTH block · Wed, Dec 2 3:30 PM". A time he typed is exact: taken means he is told.
+test('V300 a typed time that is taken is not slid to the next gap in silence (round 25 heavy C1)',()=>{
+  const c=app();c.clock('2026-12-02T12:00:00-05:00');const ms=s=>Date.parse(s),now=ms('2026-12-02T12:00:00-05:00');
+  const cal=[{id:'pm',title:'BTH Afternoon',start:'2026-12-02T14:30:00-05:00',end:'2026-12-02T17:30:00-05:00'},{id:'thu',title:'BTH Morning',start:'2026-12-03T09:00:00-05:00',end:'2026-12-03T10:00:00-05:00'}];
+  const banner={id:'b1',title:'Order the banner',status:'open',date:'2026-12-02',estimateMin:30,when:{start:'2026-12-02T15:00:00-05:00',end:'2026-12-02T15:30:00-05:00'}};
+  const plan=(req,tasks,at)=>plain(c.planPlacement({id:'x',date:'2026-12-02',estimateMin:30,...req},cal,tasks||[banner],at||now));
+  let r=plan({time:'15:00'});
+  assert.equal(r.ok,false,'3:00 is taken: the call is not placed somewhere else');assert.equal(r.reason,'slot_taken');assert.equal(ms(r.at),ms('2026-12-02T15:00:00-05:00'));
+  assert.equal(r.suggestion.block.id,'pm');assert.equal(ms(r.suggestion.start),ms('2026-12-02T15:30:00-05:00'),'the next gap is offered, not taken');
+  // A free time is placed exactly where he said, right up against the task before or after it.
+  r=plan({time:'16:00'});assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T16:00:00-05:00'));
+  r=plan({time:'14:30'});assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T14:30:00-05:00'));
+  r=plan({time:'15:30'});assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T15:30:00-05:00'));
+  // A time that would run into the next task is taken too (2:45 for 30 minutes hits the 3:00 one).
+  r=plan({time:'14:45'});assert.equal(r.ok,false);assert.equal(r.reason,'slot_taken');assert.equal(ms(r.suggestion.start),ms('2026-12-02T15:30:00-05:00'));
+  r=plan({time:'14:45',estimateMin:15});assert.equal(r.ok,true,'15 minutes fits before it');assert.equal(ms(r.start),ms('2026-12-02T14:45:00-05:00'));
+  // His own task does not block itself; a done task blocks nothing.
+  r=plan({id:'b1',time:'15:00'});assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T15:00:00-05:00'));
+  r=plan({time:'15:00'},[{...banner,status:'done'}]);assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T15:00:00-05:00'));
+  // A time between five-minute marks still rounds up, and a time already past today starts now: neither is 'taken'.
+  r=plan({time:'16:02'});assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T16:05:00-05:00'));
+  r=plan({time:'16:00'},[banner],ms('2026-12-02T16:10:00-05:00'));assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T16:10:00-05:00'));
+  // No room from his time to the end of the block is still block_full, and outside any block still no_block.
+  const wall={id:'w',title:'Edit the reel',status:'open',date:'2026-12-02',when:{start:'2026-12-02T15:00:00-05:00',end:'2026-12-02T17:30:00-05:00'}};
+  r=plan({time:'15:00'},[wall]);assert.equal(r.ok,false);assert.equal(r.reason,'block_full');assert.equal(r.suggestion.block.id,'pm');assert.equal(ms(r.suggestion.start),ms('2026-12-02T14:30:00-05:00'));
+  r=plan({time:'13:00'});assert.equal(r.ok,false);assert.equal(r.reason,'no_block');
+  // With no typed time the next gap is still taken without a question.
+  r=plan({},[{...banner,when:{start:'2026-12-02T14:30:00-05:00',end:'2026-12-02T15:00:00-05:00'}},banner]);assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T15:30:00-05:00'));
+  r=plan({blockHint:'afternoon'});assert.equal(r.ok,true);assert.equal(ms(r.start),ms('2026-12-02T14:30:00-05:00'));
+  // What he is told: his time is kept, the time is taken, and where the next gap is. No sheet that would move it.
+  const call={id:'t1',title:'Call the editor',status:'open',date:'2026-12-02',estimateMin:30,when:{start:'2026-12-02T15:00:00-05:00',end:'2026-12-02T15:30:00-05:00'},addedAt:'2026-12-02T12:00:00-05:00',fieldsAt:{}};
+  const d=app(hub([call]));d.clock('2026-12-02T12:00:00-05:00');
+  d.placeNoRoom('t1',{reason:'slot_taken',date:'2026-12-02',suggestion:{blockId:'pm',blockTitle:'BTH Afternoon',date:'2026-12-02',start:'2026-12-02T15:30:00-05:00'}},{date:'2026-12-02',time:'15:00'});
+  assert.equal(d.lastToast,'Kept at Wed, Dec 2 3:00 PM on your list. That time is taken in the block. Next free: 3:30 PM.');assert.equal(String(d.placeSheetHtml()),'','no button that would move a time he typed');
+  d.placeNoRoom('t1',{reason:'slot_taken',date:'2026-12-02',suggestion:{blockId:'thu',blockTitle:'BTH Morning',date:'2026-12-03',start:'2026-12-03T09:00:00-05:00'}},{date:'2026-12-02',time:'15:00'});
+  assert.equal(d.lastToast,'Kept at Wed, Dec 2 3:00 PM on your list. That time is taken in the block. Next free: Thu, Dec 3 9:00 AM.');
+  d.placeNoRoom('t1',{reason:'slot_taken',date:'2026-12-02',suggestion:null},{date:'2026-12-02',time:'15:00'});
+  assert.equal(d.lastToast,'Kept at Wed, Dec 2 3:00 PM on your list. That time is taken in the block.');
+  d.placeNoRoom('t1',{reason:'no_block',date:'2026-12-02',suggestion:{blockId:'thu',blockTitle:'BTH Morning',date:'2026-12-03',start:'2026-12-03T09:00:00-05:00'}},{date:'2026-12-02',time:'15:00'});
+  assert.equal(d.lastToast,'Kept at Wed, Dec 2 3:00 PM on your list. No BTH block covers that time.','a time outside every block names no gap');
+});
