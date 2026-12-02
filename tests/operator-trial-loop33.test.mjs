@@ -1814,7 +1814,7 @@ test('V306 idle money hidden behind SHOW ALL is named under the list with its qu
 });
 
 test('V307 a look at Today with nothing logged is a not-logged day, not a miss, unless he logs most days (round 26 change C1)',()=>{
-  const LOG={habitsV:2,habits:{bthBlock:true},reading:true};
+  const LOG={habitsV:2,habits:{bthBlock:true},reading:true,gym:true,gymDay:true};
   const c=app({},'2027-09-20T21:00:00-05:00');
   const open=k=>{c.clock(k+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapSeen();c.lapseHtml();c.welcomeBackHtml();c.todayHoldHtml();c.todayHoldHtml(true);};
   const log=()=>c.setLog(c.OPERATOR_STATE.activeDayId,plain(LOG));
@@ -1823,20 +1823,20 @@ test('V307 a look at Today with nothing logged is a not-logged day, not a miss, 
   for(let i=1;i<20;i++){const day=c.ensureOperatorDay('2027-09-'+String(i).padStart(2,'0'));day.submitted=true;c.setLog(day.id,plain(LOG));}
   c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapSeen();log();
   for(const k of ['2027-10-04','2027-10-18','2027-11-01']){open(k);log();}
-  assert.equal(c.readStreak(),23);assert.equal(c.bthStreak(),23);
-  // Sat Nov 6: he has Today on screen for ten seconds and logs nothing.
-  open('2027-11-06');assert.ok(plain(c.gapSeenDays()).includes('2027-11-06'),'the look is noted');assert.equal(c.readStreak(),23);
+  assert.equal(c.readStreak(),23);assert.equal(c.bthStreak(),23);assert.equal(c.gymStreak(),23);
+  // Sat Nov 6, a gym day: he has Today on screen for ten seconds and logs nothing.
+  open('2027-11-06');c.setLog(c.OPERATOR_STATE.activeDayId,{gymDay:true});assert.ok(plain(c.gapSeenDays()).includes('2027-11-06'),'the look is noted');assert.equal(c.readStreak(),23);
   // The next day it is asked about with the closed days before it, reads "not answered", and ends nothing.
   open('2027-11-07');
   assert.ok(pend().includes('2027-11-06'),'the looked-at day is asked about: '+pend().join(','));
   assert.ok(pend().includes('2027-11-05'),'so is the closed day before it');
   assert.equal(c.dayState('2027-11-06'),'pending');
-  assert.equal(c.readStreak(),23,'Read holds over the look');assert.equal(c.bthStreak(),23,'BTH holds over the look');
-  log();assert.equal(c.readStreak(),24);assert.equal(c.bthStreak(),24);
+  assert.equal(c.readStreak(),23,'Read holds over the look');assert.equal(c.bthStreak(),23,'BTH holds over the look');assert.equal(c.gymStreak(),23,'Gym holds over the look');
+  log();assert.equal(c.readStreak(),24);assert.equal(c.bthStreak(),24);assert.equal(c.gymStreak(),24);
   // Never answered: after the 14 days it becomes a day off like its neighbours, and the streaks keep going.
   open('2027-11-22');
   assert.equal(c.getLog('2027-11-06').offAuto,true,'the look lapsed to a day off');assert.equal(c.getLog('2027-11-05').offAuto,true);
-  assert.equal(c.dayState('2027-11-06'),'off');assert.equal(c.readStreak(),24);assert.equal(c.bthStreak(),24);
+  assert.equal(c.dayState('2027-11-06'),'off');assert.equal(c.readStreak(),24);assert.equal(c.bthStreak(),24);assert.equal(c.gymStreak(),24);
   // Who a look still counts as "here" for: logged, or used the list, on 4 of the 7 days before it.
   const D='2027-11-10';
   const at=(offs,extra)=>{const a=app(Object.assign({bth_seen_days:[D]},extra||{}),'2027-11-12T21:00:00-05:00');
@@ -1850,8 +1850,10 @@ test('V307 a look at Today with nothing logged is a not-logged day, not a miss, 
   const done={id:'x',title:'x',status:'done',importance:'normal',date:'',addedAt:'2027-11-01T15:00:00-04:00',doneAt:'2027-11-05T15:00:00-05:00',fieldsAt:{}};
   assert.equal(at([1,2,3],hub([done])).gapActive()[D],true,'three logged days and one day on the list');
   assert.equal(at([],hub([done])).gapActive()[D],undefined,'one day on the list alone is not most days');
-  // a log kept under the old per-day key counts too
-  assert.equal(at([1,2,3],{'bth_d_2027-11-06':LOG}).gapActive()[D],true,'an old-format log counts as logged');
+  // a log kept under the old per-day key (a day with no day record, answered later) counts too
+  const lg=at([1,2,3]);lg.setLog('2027-11-06',plain(LOG));
+  assert.equal(lg.findOperatorDay('2027-11-06'),null,'no day record: the log sits under the old key');
+  assert.equal(lg.gapActive()[D],true,'an old-format log counts as logged');
   // the daily logger of V38 is unchanged: his looked-at day is here, not asked about, and ends the streak
   const v=at([1,2,3,4,5,6,7]);v.setLog(v.ensureOperatorDay('2027-11-11').id,plain(LOG));
   assert.ok(!Object.keys(plain(v.gapPending())).includes(D),'a daily logger is not asked about the day he looked');
