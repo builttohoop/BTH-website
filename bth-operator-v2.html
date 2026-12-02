@@ -1948,9 +1948,11 @@ function rankView(now){
   var oldOpen=cockpitShowOld||!fresh.length,fs=shown.length,oldKeep={};
   liveOld.slice().sort(function(a,b){return rankDays(rankDue(b),rankDue(a));}).slice(0,3).forEach(function(t){oldKeep[t.id]=1;});
   liveOld.slice(0,fresh.length?Math.max(0,7-fs):liveOld.length).forEach(function(t){oldKeep[t.id]=1;});
-  // One of them, the least late, keeps a row (a late tax payment is still real); the rest wait behind the question.
-  var deadOld=old.filter(dead).sort(function(a,b){return rankDays(rankDue(b),rankDue(a));});if(deadOld.length)oldKeep[deadOld[0].id]=1;
-  var oldRows=cockpitShowOld?old:old.filter(function(t){return oldKeep[t.id]===1;}),oldShown=oldRows.length,deadHidden=cockpitShowOld?0:Math.max(0,deadOld.length-1);
+  // Round 24 (quick C1): the one dead row that kept a place sat at #1 all year ("Script hook G · LATE · 108 DAYS") over
+  // this week's work. A dead row now keeps a place only when nothing else would show, so the list never reads empty;
+  // with live work on screen every dead row waits behind the question.
+  var deadOld=old.filter(dead).sort(function(a,b){return rankDays(rankDue(b),rankDue(a));});if(deadOld.length&&!fs&&!liveOld.length)oldKeep[deadOld[0].id]=1;
+  var oldRows=cockpitShowOld?old:old.filter(function(t){return oldKeep[t.id]===1;}),oldShown=oldRows.length,deadHidden=cockpitShowOld?0:deadOld.filter(function(t){return oldKeep[t.id]!==1;}).length;
   // Round 16 (nights C6): far work keys sit below OLD, so it shows below the OLD rows too.
   // Round 20 (change C2): OLD rows sit in their ranked place, under dated work and over no-day work.
   var far=shown.filter(function(t){return rankFar(t,now);}),inV={};shown.concat(oldRows).forEach(function(t){if(!rankFar(t,now))inV[t.id]=1;});shown=ranked.filter(function(t){return inV[t.id]===1;}).concat(far);

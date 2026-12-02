@@ -777,21 +777,42 @@ test('V274 retyping a task planned for a later day with a new time moves the tim
 
 // Round 21 (heavy C4, major): planned work he never did stayed on top for months. On Feb 12 "Email the Black
 // Friday buyers · LATE · 76 DAYS" led an 11-deep late pile over this week's work.
-test('V275 work 3+ weeks late keeps one row; the rest wait behind one "still on?" line, and the list never reads empty',()=>{
+test('V275 work 3+ weeks late waits behind one "still on?" line; alone, one row shows so the list never reads empty',()=>{
   const T=(id,date)=>({id,title:id,status:'open',importance:'normal',date,addedAt:'2026-11-20T12:00:00-05:00',fieldsAt:{}});
   const dead=['Email the Black Friday buyers','Record 3 hook videos','Record the podcast intro','Write the January update','Film the mobility series'];
   const tasks=dead.map((id,i)=>T(id,'2026-11-2'+(7+i%3)));tasks[4].date='2027-01-10';
   tasks.push(T('Film this week\'s drill','2027-02-12'),T('Edit the promo','2027-02-01'));
   const c=app(hub(tasks),'2027-02-12T21:00:00-05:00'),v=c.rankView(),ids=v.shown.map(t=>t.id);
   assert.ok(ids.includes("Film this week's drill")&&ids.includes('Edit the promo'),'this week and 11-day-late work show: '+ids.join(', '));
-  assert.equal(ids.filter(id=>dead.includes(id)).length,1,'one dead row: '+ids.join(', '));
-  assert.ok(ids.includes('Film the mobility series'),'the least late of them');
-  assert.equal(v.deadHidden,4);
-  const h=c.rankListHtml();assert.match(h,/OLD · 4 more, 3\+ weeks late: still on\?/);assert.match(h,/RUNNING LIST · 7</);
+  // Round 24 (quick C1): with live work on screen, no dead row keeps a place.
+  assert.equal(ids.filter(id=>dead.includes(id)).length,0,'no dead row over live work: '+ids.join(', '));
+  assert.equal(v.deadHidden,5);
+  const h=c.rankListHtml();assert.match(h,/OLD · 5 more, 3\+ weeks late: still on\?/);assert.match(h,/RUNNING LIST · 7</);
   c.cockpitShowOld=true;const w=c.rankView();assert.equal(w.shown.length,7,'one tap shows them all');assert.match(c.rankListHtml(),/REMOVE ALL OLD/);
   // Only dead work left: one row shows and the question is there, never an empty list.
   c.cockpitShowOld=false;const only=app(hub(tasks.slice(0,5)),'2027-07-02T21:00:00-04:00'),o=only.rankView();
-  assert.equal(o.shown.length,1);assert.match(only.rankListHtml(),/OLD · 4 more, 3\+ weeks late: still on\?/);
+  assert.equal(o.shown.length,1);assert.equal(o.shown[0].id,'Film the mobility series','the least late of them');assert.match(only.rankListHtml(),/OLD · 4 more, 3\+ weeks late: still on\?/);
+});
+
+// Round 24 (quick C1): "Script hook G · LATE · 108 DAYS" sat at #1 from spring to December, over the no-day work he
+// could do this week; removing it put "Post the reel · LATE · 109 DAYS" there. Owner: "Something 3+ weeks dead goes
+// into OLD. My top rows are what I can do this week."
+test('V292 quick C1 a months-dead task never tops the list over this week\'s work; one line holds it, one tap shows it',()=>{
+  const T=(id,date,added)=>({id,title:id,status:'open',importance:'normal',date,addedAt:added||'2027-06-28T12:00:00-04:00',fieldsAt:{}});
+  const tasks=[T('Script hook G','2027-03-16','2027-03-10T12:00:00-04:00'),T('Post the reel','2027-03-15','2027-03-10T12:00:00-04:00'),T('Call the gym owner'),T('Draft the caption'),T('Fix the bio link')];
+  const c=app(hub(tasks),'2027-07-02T21:00:00-04:00'),v=c.rankView(),ids=v.shown.map(t=>t.id);
+  assert.equal(ids.filter(id=>/Script hook G|Post the reel/.test(id)).length,0,'no dead row on the first screen: '+ids.join(', '));
+  assert.equal(ids.length,3,'this week\'s work shows: '+ids.join(', '));assert.equal(v.deadHidden,2);
+  const h=c.rankListHtml();assert.match(h,/OLD · 2 more, 3\+ weeks late: still on\?/);assert.doesNotMatch(h,/LATE · 10[89] DAYS/);
+  // Removing the top one never promotes the next dead task.
+  const c2=app(hub(tasks.slice(1)),'2027-07-02T21:00:00-04:00');assert.ok(!c2.rankView().shown.some(t=>t.id==='Post the reel'));assert.match(c2.rankListHtml(),/OLD · 1 more, 3\+ weeks late: still on\?/);
+  // One tap shows them, under nothing hidden.
+  c.cockpitShowOld=true;const w=c.rankView();assert.equal(w.shown.length,5);assert.equal(w.deadHidden,0);assert.match(c.rankListHtml(),/LATE · 108 DAYS/);
+  // A task 10 days late is not dead: it keeps its place.
+  const c3=app(hub(tasks.concat([T('Send the invoice note','2027-06-22')])),'2027-07-02T21:00:00-04:00');assert.ok(c3.rankView().shown.some(t=>t.id==='Send the invoice note'),'10 days late still shows');
+  // Only late work left: the 10-day row shows by itself and the dead two still wait behind the line.
+  const c4=app(hub(tasks.slice(0,2).concat([T('Send the invoice note','2027-06-22')])),'2027-07-02T21:00:00-04:00'),v4=c4.rankView();
+  assert.equal(v4.shown.length,1);assert.equal(v4.shown[0].id,'Send the invoice note');assert.equal(v4.deadHidden,2);assert.match(c4.rankListHtml(),/OLD · 2 more, 3\+ weeks late: still on\?/);
 });
 
 // Round 21 (heavy C3, minor): physio, parent night, a holiday party, school supplies, sleeping in and the
