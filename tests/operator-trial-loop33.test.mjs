@@ -1649,3 +1649,51 @@ test('V301 the first screen never skips a day: Monday shows Wednesday before Thu
   const q=app(hub(week(4,4).map(t=>({...t,addedAt:'2026-11-10T12:00:00-05:00'}))),MON);
   assert.equal(ids(q),'m0 m1 m2 m3 t0 t1 t2 t3');assert.equal(q.rankView().hidden,16);
 });
+
+test('V302 a personal bill with an amount shows on top of the list from its day until it is paid (round 26 quick C1)',()=>{
+  const mk=(id,title,date,extra={})=>({id,title,status:'open',source:'app',date,estimateMin:30,importance:'normal',addedAt:'2027-04-20T12:00:00-04:00',fieldsAt:{},steps:[],...extra});
+  const add=(c,line)=>{c.el('qa-input').value=line;c.qaText=line;return c.quickAdd();};
+  const bills=c=>c.rankBills().map(t=>t.id).join(' '),list=c=>text(c.rankListHtml());
+  // He types the bill a week ahead: it is personal and money, the message says where it will show, and it waits.
+  const c=app(hub([mk('edit','Pay the editor $120','2027-05-01',{importance:'money'})]),'2027-04-24T17:00:00-04:00');
+  const t=add(c,'pay the gym membership $45 May 1');assert.ok(t,'the bill is saved');
+  assert.equal(t.date,'2027-05-01');assert.equal(t.importance,'money');assert.equal(c.ckPersonal(t),true,'a gym membership is his own bill');
+  assert.match(c.lastToast,/^On Sat, May 1\. Personal bill: it stays out of your BTH blocks and shows on top of your list on its day$/);
+  assert.equal(c.rankBills().length,0,'not due yet: nothing on top of the list');assert.doesNotMatch(c.rankListHtml(),/ck-bills/);
+  const sp=add(c,'new gym shoes $60 May 8');assert.equal(c.ckPersonal(sp),true);assert.match(c.lastToast,/^On Sat, May 8\. Personal, so it stays out of your BTH blocks$/,'his own spend is not called a bill');
+  assert.equal(c.qaSummary(c.parseQuickAdd('Pay the editor $120 May 1')),'Already on your list','a BTH repeat keeps the old words');
+  // On its day it shows on top of the card, with no rank number, and the list total does not count it.
+  const to=iso=>{c.clock(iso);c.autoRollover();};to('2027-05-01T10:00:00-04:00');
+  assert.equal(bills(c),t.id);assert.match(list(c),/^RUNNING LIST · 1 .*Personal bill due · not BTH work DUE TODAY pay the gym membership \$45 MONEY ≡ 1 Pay the editor \$120/i);
+  assert.ok(c.rankListHtml().indexOf('id="ck-bills"')<c.rankListHtml().indexOf('id="ck-rank-list"'),'the bill sits above the ranked rows');
+  assert.equal(c.rankView().ranked.map(x=>x.id).join(' '),'edit','the bill is not ranked with BTH work');
+  // A tap opens it in place, with the usual task buttons.
+  c.ckTask('b',t.id);assert.match(c.rankListHtml(),new RegExp('id="ck-detail-b-'+t.id+'"'));c.ckTask('b',t.id);
+  // Seven months on it still shows, marked late with its day.
+  to('2027-12-02T10:00:00-05:00');assert.match(list(c),/Personal bill due · not BTH work LATE · Sat, May 1 pay the gym membership \$45 MONEY/i);
+  // A retype says where it is, and never "on your list".
+  add(c,'pay the gym membership $45 Dec 6');assert.match(c.lastToast,/^Already saved as personal · now set for Mon, Dec 6/);assert.equal(c.rankBills().length,0,'moved ahead: it waits for its new day');
+  add(c,'pay the gym membership $45 Dec 6');assert.equal(c.lastToast,'Already saved as personal');assert.equal(c.qaSummary(c.parseQuickAdd('pay the gym membership $45 Dec 6')),'Already saved as personal');
+  add(c,'Pay the editor $120 May 1');assert.match(String(c.lastToast),/^Already on your list/,'a BTH task keeps the old words');
+  // Paid: it leaves the card.
+  to('2027-12-06T10:00:00-05:00');assert.equal(bills(c),t.id);c.hubDone(t.id);assert.equal(c.rankBills().length,0);assert.doesNotMatch(c.rankListHtml(),/ck-bills/);
+
+  // What does not show there: his own spend, personal work with no amount, BTH money, and a bill with no day.
+  const AT='2027-05-03T10:00:00-04:00';
+  const n=app(hub([mk('shoes','New gym shoes $60','2027-05-01',{importance:'money'}),mk('hotel','Book the vacation hotel $300','2027-05-01',{importance:'money'}),mk('dent','Dentist','2027-05-01'),
+    mk('edit','Pay the editor $120','2027-05-01',{importance:'money'}),mk('noday','Pay the electric bill $90','',{importance:'money'}),mk('later','Pay rent $900','2027-05-04',{importance:'money'})]),AT);
+  assert.equal(bills(n),'','spend, no amount, BTH money, no day and a later day all stay out');assert.equal(n.ckPersonal(n.hubFind('noday')),true);
+  // Up to three show, earliest first; the rest are counted and stay in the personal section.
+  const m=app(hub([mk('b4','Pay the water bill $40','2027-05-03',{importance:'money'}),mk('b2','Pay rent $900','2027-05-01',{importance:'money'}),mk('b1','Car insurance $130','2027-04-28',{importance:'money'}),
+    mk('b3','Pay the phone bill $70','2027-05-02',{importance:'money',when:{start:'2027-05-02T15:00:00-04:00',end:'2027-05-02T15:30:00-04:00'}}),mk('done','Pay the gas bill $30','2027-04-20',{importance:'money',status:'done',doneAt:'2027-04-21T12:00:00-04:00'}),mk('gone','Pay the cable bill $60','2027-04-20',{importance:'money',status:'removed'})]),AT);
+  assert.equal(bills(m),'b1 b2 b3 b4');const mt=list(m);
+  assert.match(mt,/Personal bills due · not BTH work LATE · Wed, Apr 28 Car insurance \$130 MONEY LATE · Sat, May 1 Pay rent \$900 MONEY LATE · Sun, May 2 Pay the phone bill \$70 MONEY \+1 more under Personal, still open/i);
+  assert.doesNotMatch(mt,/water bill/,'the fourth is counted, not listed');
+  // His own call wins both ways: NOT BTH WORK puts a priced task there, COUNT AS BTH WORK takes a bill back to the list.
+  const o=app({...hub([mk('edit','Pay the editor $120','2027-05-01',{importance:'money'}),mk('rent','Pay rent $900','2027-05-01',{importance:'money'})]),bth_personal_over:{edit:true,rent:false}},AT);
+  assert.equal(bills(o),'edit');assert.equal(o.rankView().ranked.map(x=>x.id).join(' '),'rent');
+
+  // quick C2: wrapping gifts is personal with any of the usual words in between; a giveaway is still BTH work.
+  for(const s of ['wrap the last gifts','Wrap presents','wrapping the kids\' presents','wrap all christmas gifts','wrap the last birthday presents'])assert.equal(c.ckPersonal({id:'x',title:s}),true,s);
+  for(const s of ['wrap the giveaway gifts','wrap up the launch email','gift guide carousel'])assert.equal(c.ckPersonal({id:'x',title:s}),false,s);
+});
