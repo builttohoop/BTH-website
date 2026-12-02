@@ -303,7 +303,7 @@ test('V68 clearing a task day says so, names the day, and closes the panel',()=>
 test('V69 the day end saves when he leaves the box, not on the first digit',()=>{
   const c=app({bth_schedule:[{id:'wake',label:'Wake up',time:'14:30'}]});c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   const h=c.renderScheduleHtml(),box=(h.match(/My day ends at <input[^>]*>/)||[''])[0];
-  assert.match(box,/onblur="setOpCutoff\(this\.value\)"/);assert.doesNotMatch(box,/onchange=/);assert.match(box,/onkeydown=/);
+  assert.match(box,/onblur="cutoffBlur\(this,event\)"/);assert.doesNotMatch(box,/onchange=/);assert.match(box,/onkeydown=/);
   // Leaving the box with the same time changes nothing.
   const before=c.localStorage.getItem('bth_sched_hist');c.setOpCutoff(c.cutoffTime());assert.equal(c.localStorage.getItem('bth_sched_hist'),before);
 });

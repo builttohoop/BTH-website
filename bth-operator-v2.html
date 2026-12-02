@@ -466,20 +466,36 @@ function opDate(d){var out=new Date(d===undefined?new Date():d);if(out.getHours(
 function opDayKeyAt(ms,hist){var h=hist||load('bth_sched_hist')||[];for(var i=0;i<h.length;i++){var e=h[i];if(!e||typeof e.cut!=='number'||!isFinite(e.cut))continue;var d=new Date(ms);if(d.getHours()*60+d.getMinutes()<e.cut)d.setDate(d.getDate()-1);var k=dateKey(d);if(k<=e.until)return k;}return dateKey(opDate(new Date(ms)));}
 function tyNow(){return opDate(new Date());}
 function nightMinutes(t,cut){return /^\d\d:\d\d$/.test(t||'')?(timeMinutes(t)-(cut===undefined?cutoffMinutes():cut)+1440)%1440:1440;}
+// Round 25 (nights C1, major): Ty changed "My day ends at", pressed Tab and typed the next routine time. The day
+// end saved on blur and redrew all of Today, so the field he had moved to was gone: the page jumped to the top and
+// the time he typed was lost. When focus moves to another control in the routine card, the card he is in now stays
+// in the page (everything around it is redrawn) and is drawn fresh once he leaves it or taps one of its buttons.
+// A card put back into the page would replay its fade-in under his finger, so the kept card's animation is off.
+var cutoffHold=null;
+function cutoffBlur(el,ev){
+  var card=document.getElementById&&document.getElementById('sched-card'),rt=ev&&ev.relatedTarget;
+  cutoffHold=card&&rt&&rt!==el&&card.contains&&card.contains(rt)?card:null;
+  try{setOpCutoff(el.value);}finally{cutoffHold=null;}
+  if(el.value!==cutoffTime())el.value=cutoffTime();
+}
+function cutoffDraw(dayWas){
+  var card=cutoffHold;renderToday();if(!card||(dayWas&&dayWas!==OPERATOR_STATE.activeDayId))return;
+  var fresh=document.getElementById('sched-card');if(fresh&&fresh!==card&&fresh.parentNode&&fresh.parentNode.replaceChild){if(card.style)card.style.animation='none';fresh.parentNode.replaceChild(card,fresh);schedReorder=true;}
+}
 function setOpCutoff(t){
   if(!editableOrSay())return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return;
-  var typed=t,night=cutoffIsBed(t)&&cutoffNight(),bedNote=function(){if(typed!==t)toast(night?'A day can end at 12:00 at the latest, so yours ends at 12:00. Anything before noon counts toward the night before.':typed+' is a bedtime, so your next day starts at midnight (00:00). Working nights? Pick a day end up to 12:00.',5200);};if(cutoffIsBed(t))t=night?'12:00':'00:00';
-  if(t===cutoffTime()){if(typed!==t){renderToday();bedNote();}return;}
+  var dayWas=OPERATOR_STATE.activeDayId,typed=t,night=cutoffIsBed(t)&&cutoffNight(),bedNote=function(){if(typed!==t)toast(night?'A day can end at 12:00 at the latest, so yours ends at 12:00. Anything before noon counts toward the night before.':typed+' is a bedtime, so your next day starts at midnight (00:00). Working nights? Pick a day end up to 12:00.',5200);};if(cutoffIsBed(t))t=night?'12:00':'00:00';
+  if(t===cutoffTime()){if(typed!==t){cutoffDraw();bedNote();}return;}
   // Confirm before a new cutoff closes the open day (ISS-0422).
   var now=new Date(),next=new Date(now);if(now.getHours()*60+now.getMinutes()<timeMinutes(t))next.setDate(next.getDate()-1);
   var current=findOperatorDay(OPERATOR_STATE.activeDayId);
-  if(current&&operatorDate(current.id).getTime()<new Date(next.getFullYear(),next.getMonth(),next.getDate()).getTime()&&!confirm('A '+t+' cutoff closes '+formatDate(operatorDate(current.id))+' now. Change it?')){renderToday();return;}
+  if(current&&operatorDate(current.id).getTime()<new Date(next.getFullYear(),next.getMonth(),next.getDate()).getTime()&&!confirm('A '+t+' cutoff closes '+formatDate(operatorDate(current.id))+' now. Change it?')){cutoffDraw();return;}
   var back=cutoffReopenDay(dateKey(next));
-  if(back&&!confirm('With your day ending at '+t+', it is still '+formatDate(operatorDate(back.id))+'. '+(hasLogData(current.log)?'What you logged since '+cutoffTime()+' moves back to it.':'It opens again.')+' Change it?')){renderToday();return;}
+  if(back&&!confirm('With your day ending at '+t+', it is still '+formatDate(operatorDate(back.id))+'. '+(hasLogData(current.log)?'What you logged since '+cutoffTime()+' moves back to it.':'It opens again.')+' Change it?')){cutoffDraw();return;}
   var saved=load('bth_schedule'),old=cutoffMinutes(),clocks=Array.isArray(saved)?saved.map(function(i){return schedClockDays(i,old);}):[];
   if(timeMinutes(t)!==old)schedStampPast();save('bth_opday_cutoff',t);if(back)cutoffReopen(back);
   if(Array.isArray(saved)&&saved.some(function(i,n){return clocks[n].length&&schedShift(i,old)!==schedShift(i);})){saved.forEach(function(i,n){if(clocks[n].length)schedSetClockDays(i,clocks[n]);});save('bth_schedule',saved);}
-  autoRollover();renderToday();bedNote();
+  autoRollover();cutoffDraw(dayWas);bedNote();
 }
 // Round 6 (change C1): Ty moved his day end from 06:00 to 10:00 at 07:10, after 06:00 had closed Monday by
 // itself and opened Tuesday. Under 10:00 it is still Monday, so Monday opens again and what he logged on
@@ -2319,7 +2335,7 @@ function schedDaysText(item){var only=item.until?' · this week only':'';if(!Arr
 function renderScheduleHtml(){
   var snapE=schedSnapAt(activeLogKey),snap=snapE&&snapE.sched,sched=snap||getSchedule(),dow=operatorDate(activeLogKey).getDay(),cut=snapE&&typeof snapE.cut==='number'?snapE.cut:undefined;
   var html='<div class="card" id="sched-card"><div class="collapsible-header open" role="button" tabindex="0" aria-expanded="true" onclick="toggleCollapsible(this)"><div class="card-title" style="margin:0;">DAILY ROUTINE</div><div class="collapsible-arrow">▼</div></div><div class="collapsible-body open"><div style="padding-top:10px;">';
-  html+='<label class="input-row">My day ends at <input type="time" class="sched-time" value="'+cutoffTime()+'" onblur="setOpCutoff(this.value)" onkeydown="if(event.keyCode===13)this.blur()"></label><div class="input-sub" id="cutoff-sub" style="padding:0 0 6px;">When your next day starts, from 00:00 to 12:00.</div>';
+  html+='<label class="input-row">My day ends at <input type="time" class="sched-time" value="'+cutoffTime()+'" onblur="cutoffBlur(this,event)" onkeydown="if(event.keyCode===13)this.blur()"></label><div class="input-sub" id="cutoff-sub" style="padding:0 0 6px;">When your next day starts, from 00:00 to 12:00.</div>';
   if(!schedEditing||snap||activeLogKey!==OPERATOR_STATE.activeDayId){
     var dayK=dateKey(operatorDate(activeLogKey));if(scheduleIsSample())html+='<div class="input-sub" id="sched-sample" style="padding:6px 0;color:var(--gold-text);font-weight:600;">SAMPLE ROUTINE — edit to match your day. Reminders stay off until you do.</div>';
     var today=sched.filter(function(item){return schedOnDay(item,dow)&&schedLive(item,dayK);}).sort(function(a,b){return nightMinutes(a.time,cut)-nightMinutes(b.time,cut);});

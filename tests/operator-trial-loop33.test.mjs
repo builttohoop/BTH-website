@@ -1517,3 +1517,54 @@ test('V298 breaks C1 the open gym day line carries a dated deadline and the poin
   go(c2,'2027-05-17');c2.setLog(c2.OPERATOR_STATE.activeDayId,plain(DAY));c2.reviewOffset=-1;w=text(c2.renderWeekReview());
   assert.match(w,/on gym days \(0 of 1 trained, Wed and Fri still open\)/,w.slice(0,500));
 });
+
+// nights C1 (round 25, major): he changed "My day ends at", pressed Tab and typed the next routine time. The day end
+// saved on blur and redrew all of Today, so the field he had moved to was gone and the time he typed was lost.
+test('V299 nights C1 a day end changed on the way to the next routine field keeps the routine card he is in',()=>{
+  const seed={bth_schedule:[{id:'wake',label:'Wake up',time:'15:00'},{id:'gym',label:'Gym',time:'16:00'}]};
+  // The page: the card he is in, and the fresh card a redraw of Today puts in its place.
+  const page=c=>{
+    const card=c.el('sched-card'),next={},p={draws:0,swaps:[],cardDraws:0,card,next,outside:{}};card.contains=x=>x===next;
+    const parent={replaceChild:(a,b)=>{p.swaps.push([a,b]);c.document.getElementById=id=>id==='sched-card'?a:c.el(id);}};
+    c.renderToday=()=>{p.draws++;const fresh={parentNode:parent};p.fresh=fresh;c.document.getElementById=id=>id==='sched-card'?fresh:c.el(id);};
+    c.schedRerender=()=>{p.cardDraws++;};return p;
+  };
+  const c=app(seed,'2026-12-02T18:40:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;
+  assert.match(c.renderScheduleHtml(),/My day ends at <input[^>]*onblur="cutoffBlur\(this,event\)"/,'the day end saves through the blur that knows where focus went');
+  const p=page(c),day=c.OPERATOR_STATE.activeDayId;
+  // Tab to the next field in the card: the day end saves, Today is redrawn around the card, and his card stays.
+  let box={value:'08:00'};c.cutoffBlur(box,{relatedTarget:p.next});
+  assert.equal(c.cutoffTime(),'08:00','the day end saved');assert.equal(p.draws,1,'Today is redrawn once');
+  assert.equal(p.swaps.length,1,'the card he is in goes back in place of the fresh one');assert.equal(p.swaps[0][0],p.card);assert.equal(p.swaps[0][1],p.fresh);
+  assert.equal(p.card.style.animation,'none','the kept card does not fade in again while he types');
+  assert.equal(c.OPERATOR_STATE.activeDayId,day);
+  // The time he types next lands and saves; leaving the card then draws the card fresh.
+  const gym={value:'16:00',getAttribute:k=>k==='data-sidx'?'1':null};c.schedTimeFocus(gym);
+  assert.equal(c.updateSchedTime(1,'16:30',gym),true);gym.value='16:30';assert.equal(c.schedTimeBlur(gym,{relatedTarget:p.outside}),true);
+  assert.equal(c.getSchedule()[1].time,'16:30','the next time he typed stuck');assert.equal(p.cardDraws,1,'the held card is drawn fresh when he leaves it');
+  // A bedtime is still corrected, and the box he left shows the time that was saved.
+  box={value:'23:00'};c.lastToast='';c.cutoffBlur(box,{relatedTarget:p.next});
+  assert.equal(c.cutoffTime(),'12:00');assert.equal(box.value,'12:00','the box shows the saved time, not the typed one');assert.match(c.lastToast,/ends at 12:00/);assert.equal(p.swaps.length,2);
+  // The same time again changes nothing and draws nothing.
+  c.cutoffBlur({value:'12:00'},{relatedTarget:p.next});assert.equal(p.draws,2);assert.equal(p.swaps.length,2);
+  // A second bedtime corrects to the day end he already has: nothing to save, but the box is put right and his card stays.
+  box={value:'22:30'};c.cutoffBlur(box,{relatedTarget:p.next});assert.equal(box.value,'12:00');assert.equal(p.draws,3);assert.equal(p.swaps.length,3,'the card is kept through a corrected bedtime too');
+  // He leaves the card without changing a time: the kept card is still drawn fresh.
+  const wake={value:c.getSchedule()[0].time,getAttribute:k=>k==='data-sidx'?'0':null};c.schedTimeFocus(wake);c.schedTimeBlur(wake,{relatedTarget:p.outside});
+  assert.equal(p.cardDraws,2,'a kept card is drawn fresh when he leaves it, changed or not');
+  // A day end set by a button (END MY DAY AT) after a held one redraws everything: the hold ends with the save it was for.
+  c.setOpCutoff('11:00');assert.equal(c.cutoffTime(),'11:00');assert.equal(p.draws,4);assert.equal(p.swaps.length,3,'the hold does not outlive its save');
+  // Leaving the card (a tap outside, Enter) redraws the whole screen as before.
+  c.cutoffBlur({value:'09:00'},{relatedTarget:p.outside});assert.equal(c.cutoffTime(),'09:00');assert.equal(p.draws,5);assert.equal(p.swaps.length,3,'nothing held when he has left the card');
+  c.cutoffBlur({value:'09:30'},{relatedTarget:null});assert.equal(p.draws,6);assert.equal(p.swaps.length,3);
+  c.cutoffBlur({value:'10:00'});assert.equal(c.cutoffTime(),'10:00');assert.equal(p.swaps.length,3);
+  // 05:00 the next morning, day end 06:00, so Wednesday is still open. A 04:00 day end would close it: he is asked.
+  const d=app(seed,'2026-12-02T18:40:00-05:00');d.autoRollover();d.activeLogKey=d.OPERATOR_STATE.activeDayId;const q=page(d),open=d.OPERATOR_STATE.activeDayId;
+  d.clock('2026-12-03T05:00:00-05:00');let asked=0;d.confirm=()=>{asked++;return false;};
+  box={value:'04:00'};d.cutoffBlur(box,{relatedTarget:q.next});
+  assert.equal(asked,1);assert.equal(d.cutoffTime(),'06:00','No keeps the old day end');assert.equal(box.value,'06:00','and puts it back in the box');
+  assert.equal(q.swaps.length,1,'his card stays for the field he moved to');assert.equal(d.OPERATOR_STATE.activeDayId,open);
+  // Yes closes the day: that is a new day on screen, so the whole of Today is drawn fresh and nothing is held.
+  d.confirm=()=>true;box={value:'04:00'};d.cutoffBlur(box,{relatedTarget:q.next});
+  assert.equal(d.cutoffTime(),'04:00');assert.notEqual(d.OPERATOR_STATE.activeDayId,open,'the day closed');assert.equal(q.swaps.length,1,'a new day is never shown inside the old card');
+});
