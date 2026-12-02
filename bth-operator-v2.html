@@ -1992,6 +1992,13 @@ function rankView(now){
   var mf=function(t){var due=rankDue(t);return t.importance==='money'&&(!due||due<=hz)&&!rankMoneyIdle(t,now);},win={};fresh.filter(function(t){return !mf(t)&&!rankMoneyIdle(t,now);}).slice(0,7).forEach(function(t){win[t.id]=1;});
   // Surface the three longest-idle money questions, using the same last-touch dates as rankMoneyIdle.
   var idle={};fresh.filter(function(t){return rankMoneyIdle(t,now);}).map(function(t){var f=t.fieldsAt||{},due=rankDue(t);return{t:t,last:Math.max(Date.parse(t.addedAt||'')||0,Date.parse(f.owed||'')||0,Date.parse(f.rank||'')||0,Date.parse(f.place||'')||0,due?Date.parse(due+'T12:00:00Z'):0)};}).sort(function(a,b){return a.last-b.last;}).slice(0,3).forEach(function(x){idle[x.t.id]=1;});
+  // Round 26 (heavy C2, major): on Monday the first screen showed Mon and Tue, then Thu to Sun (typed last night, so
+  // "newest"), while all four Wednesday tasks sat behind SHOW ALL: the week read lighter than it was. Work with a day
+  // past tomorrow now takes those newest places by day, nearest first, and the last day that gets a place shows whole.
+  // So no day is skipped. Work added today, the top seven, money, pins and work with no day are untouched.
+  var later=fresh.filter(function(t){var a=Date.parse(t.addedAt||''),due=rankDue(t);return !!due&&due>tomorrow&&win[t.id]!==1&&!mf(t)&&idle[t.id]!==1&&!rankPinned(t,now)&&!(!isNaN(a)&&dateKey(opDate(new Date(a)))===today);});
+  var places=later.filter(function(t){return recent[t.id]===1;}).length,byDay=later.slice().sort(function(x,y){var p=rankDue(x),q=rankDue(y);return p<q?-1:p>q?1:0;});
+  later.forEach(function(t){delete recent[t.id];});byDay.forEach(function(t,i){if(i<places||places&&rankDue(t)===rankDue(byDay[places-1]))recent[t.id]=1;});
   var shown=cockpitShowAll?fresh.slice():fresh.filter(function(t){var a=Date.parse(t.addedAt||''),due=rankDue(t);return !!due&&(due===today||due===tomorrow)||win[t.id]===1||mf(t)||idle[t.id]===1||recent[t.id]===1||!isNaN(a)&&dateKey(opDate(new Date(a)))===today||!!due&&due<=today&&!rankMoneyIdle(t,now);});
   // With no fresh work the old rows show by themselves: the list never reads empty over hidden work.
   // Round 21 (heavy C4): "Email the Black Friday buyers · LATE · 76 DAYS" led his list in February, and by July the whole

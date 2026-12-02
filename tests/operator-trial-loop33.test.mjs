@@ -1611,3 +1611,41 @@ test('V300 a typed time that is taken is not slid to the next gap in silence (ro
   d.placeNoRoom('t1',{reason:'no_block',date:'2026-12-02',suggestion:{blockId:'thu',blockTitle:'BTH Morning',date:'2026-12-03',start:'2026-12-03T09:00:00-05:00'}},{date:'2026-12-02',time:'15:00'});
   assert.equal(d.lastToast,'Kept at Wed, Dec 2 3:00 PM on your list. No BTH block covers that time.','a time outside every block names no gap');
 });
+
+test('V301 the first screen never skips a day: Monday shows Wednesday before Thursday to Sunday (round 25 heavy C2)',()=>{
+  const mk=(id,date,addedAt,extra={})=>({id,title:id,status:'open',source:'app',date,estimateMin:30,addedAt,fieldsAt:{},steps:[],...extra});
+  const OLD='2026-12-02T12:00:00-05:00',sun=i=>'2026-12-06T22:'+String(10+i).padStart(2,'0')+':00-05:00',MON='2026-12-07T10:00:00-05:00';
+  const week=(nMon,nTue)=>{const a=[];let i=0;
+    for(let k=0;k<nMon;k++)a.push(mk('m'+k,'2026-12-07',OLD));for(let k=0;k<nTue;k++)a.push(mk('t'+k,'2026-12-08',OLD));for(let k=0;k<4;k++)a.push(mk('w'+k,'2026-12-09',OLD));
+    for(let k=0;k<3;k++)a.push(mk('th'+k,'2026-12-10',sun(i++)));for(let k=0;k<4;k++)a.push(mk('f'+k,'2026-12-11',sun(i++)));for(let k=0;k<3;k++)a.push(mk('sa'+k,'2026-12-12',sun(i++)));for(let k=0;k<2;k++)a.push(mk('su'+k,'2026-12-13',sun(i++)));return a;};
+  const ids=c=>c.rankView().shown.map(t=>t.id).join(' ');
+  // No day is skipped: every task still behind SHOW ALL is due no sooner than the last dated row on screen.
+  const inOrder=c=>{const v=c.rankView(),on={};v.shown.forEach(t=>{on[t.id]=1;});const last=v.shown.map(t=>t.date).sort().pop();return v.fresh.filter(t=>!on[t.id]).every(t=>t.date>last);};
+  // His Monday: 4 + 4 for Mon and Tue fill the top seven and "tomorrow"; Wed was typed last week; Thu to Sun were typed Sunday night.
+  const c=app(hub(week(4,4)),MON),v=c.rankView();
+  assert.equal(ids(c),'m0 m1 m2 m3 t0 t1 t2 t3 w0 w1 w2 w3 th0 th1 th2 f0 f1 f2 f3','Wednesday shows, then the days after it in order; the ten newest places went to the nearest days and Friday shows whole');
+  assert.equal(v.hidden,5,'Saturday and Sunday wait behind SHOW ALL');assert.match(c.rankListHtml(),/SHOW ALL · 5 more/);assert.ok(inOrder(c));
+  c.cockpitShowAll=true;assert.equal(c.rankView().shown.length,24,'SHOW ALL still shows every task');c.cockpitShowAll=false;
+  // A row he dragged keeps its place on screen, and the rest still fill by day.
+  assert.ok(c.rankMove('su1',8));assert.equal(ids(c),'m0 m1 m2 m3 t0 t1 t2 t3 su1 w0 w1 w2 w3 th0 th1 th2 f0 f1 f2 f3','a dragged Sunday task stays where he put it');
+  // Seven newest places land exactly on Thursday's last task: Thursday shows whole and Friday does not start.
+  const G7=['f2','f3','sa0','sa1','sa2','su0','su1'],g=keep=>week(4,4).map(t=>keep.includes(t.id)?t:{...t,addedAt:'2026-11-20T12:00:00-05:00'}),THU='m0 m1 m2 m3 t0 t1 t2 t3 w0 w1 w2 w3 th0 th1 th2';
+  const g7=app(hub(g(G7)),MON);assert.equal(ids(g7),THU,'seven places: Wednesday and Thursday, nothing of Friday');assert.equal(g7.rankView().hidden,9);assert.ok(inOrder(g7));
+  // Eight places: the eighth starts Friday, so Friday shows whole. Tomorrow's work shows anyway and takes none of them.
+  const g8=app(hub(g([...G7,'f1'])),MON);assert.equal(ids(g8),THU+' f0 f1 f2 f3','eight places reach Friday, and Friday shows whole');
+  // A task he typed today shows today, whatever its day; it takes none of the by-day places.
+  const d=app(hub([...g(G7),mk('new-sun','2026-12-13','2026-12-07T09:30:00-05:00')]),MON);
+  assert.equal(ids(d),THU+' new-sun','a task typed today shows; the seven places still end at Thursday');
+  // The top seven are untouched and use none of the by-day places: with a light Mon and Tue, Wed is in the top seven and the places reach Saturday.
+  const e=app(hub(week(2,2)),MON);
+  assert.equal(ids(e),'m0 m1 t0 t1 w0 w1 w2 w3 th0 th1 th2 f0 f1 f2 f3 sa0 sa1 sa2','ten places after the top seven: Wed 4th, Thu, Fri, then Saturday whole');assert.equal(e.rankView().hidden,2);assert.ok(inOrder(e));
+  // Money due this fortnight always shows and uses none of the places.
+  const m=app(hub([...g(G7),mk('pay','2026-12-12','2026-12-06T22:40:00-05:00',{importance:'money'})]),MON);
+  assert.equal(ids(m),'pay '+THU,'money shows on top; the seven places still end at Thursday');
+  // Work with no day keeps its newest places (round 4), and takes none from dated work it does not outrank in age.
+  const n=app(hub([...week(4,4),mk('idea','','2026-12-06T23:30:00-05:00')]),MON);
+  assert.match(ids(n),/ idea$/,'the newest no-day task still shows');assert.match(ids(n),/w0 w1 w2 w3 th0 th1 th2 f0 f1 f2 f3/,'and Wednesday to Friday still show whole');
+  // Nothing typed lately: no places, so nothing past tomorrow shows except the top seven, and no day is skipped.
+  const q=app(hub(week(4,4).map(t=>({...t,addedAt:'2026-11-10T12:00:00-05:00'}))),MON);
+  assert.equal(ids(q),'m0 m1 m2 m3 t0 t1 t2 t3');assert.equal(q.rankView().hidden,16);
+});
