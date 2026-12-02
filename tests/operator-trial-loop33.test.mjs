@@ -26,6 +26,71 @@ const text=h=>String(h).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
 const FULL={habitsV:2,habits:{bthBlock:true},gym:true,posted:true,reading:true};
 const go=(c,day)=>{c.clock(day+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.welcomeBackHtml();c.todayHoldHtml();c.todayHoldHtml(true);};
 
+test('V294 typing today\'s weekday protects today\'s task and names next week on new tasks',async()=>{
+  const instant='2026-12-08T21:00:00-05:00';
+  const task=(id,title,date)=>({id,title,date,status:'open',source:'app',importance:'normal',estimateMin:30,fieldsAt:{place:'2026-12-01T12:00:00.000Z'}});
+  const add=(c,line)=>{c.el('qa-input').value=line;c.qaText=line;return c.quickAdd();};
+  const capture=c=>{c.toast=(msg,ms)=>{c.lastToast=msg;c.lastToastMs=ms;};};
+  let c=app(hub([task('today','Email leads','2026-12-08')]),instant);capture(c);
+  c.hubEdit('today',(s,k)=>{s.tasks[k].when={start:'2026-12-08T22:00:00-05:00',end:'2026-12-08T22:30:00-05:00'};});
+  const before=JSON.stringify(c.hubFind('today'));c.qaVoice=true;
+  assert.equal(add(c,'Tue: email leads').id,'today');
+  assert.equal(JSON.stringify(c.hubFind('today')),before,'no date, time, timestamp or other field changes');
+  assert.equal(c.hubLoad().tasks.filter(t=>t.title.toLowerCase()==='email leads').length,1);
+  assert.match(c.lastToast,/Already on today's list\. For next week, type next Tue:/);
+  assert.equal(c.lastToastMs,4600);assert.equal(c.el('qa-input').value,'');assert.equal(c.qaText,'');assert.equal(c.qaVoice,false);
+  for(const old of ['2026-12-08','2026-12-05']){
+    c=app(hub([task('call','Call the gym owner',old)]),instant);capture(c);
+    assert.equal(add(c,'Thu: call the gym owner').date,'2026-12-10');
+    assert.equal(c.hubLoad().tasks.length,1);
+    if(old==='2026-12-08'){assert.match(c.lastToast,/\(was Tue, Dec 8\)\. Need both\?/);assert.equal(c.lastToastMs,4600);}
+    else{assert.doesNotMatch(c.lastToast,/\(was /);assert.equal(c.lastToastMs,3200);}
+  }
+  c=app(hub([]),instant);capture(c);
+  const personal=add(c,'Tue: dentist');assert.equal(c.ckPersonal(personal),true);assert.equal(personal.date,'2026-12-15');
+  assert.equal(c.lastToast,'On next Tue, Dec 15 · Personal. Meant today? Type today: ...');assert.equal(c.lastToastMs,4600);
+  for(const [line,date] of [['today: email the leads','2026-12-08'],['Tue: email leads at 11pm','2026-12-08'],['Wed: post the reel','2026-12-09']]){
+    c=app(hub([]),instant);const t=add(c,line);assert.equal(t.date,date);await Promise.resolve();
+    if(line.includes('11pm'))assert.equal(new Date(t.when.start).getHours(),23);
+    assert.equal(c.lastToast,'Saved on this phone. Turn on sync to put it on your calendar');assert.doesNotMatch(c.lastToast,/next/);
+  }
+  // Placement finishes asynchronously: the final notice follows its toast and preserves its result.
+  for(const outcome of ['placed','sheet','removed']){
+    c=app(hub([]),instant);capture(c);let settle,request;
+    c.placeTask=(id,req)=>{request=req;return new Promise(resolve=>{settle=()=>{
+      if(outcome==='removed')c.hubEdit(id,(s,k)=>{s.tasks.splice(k,1);});
+      else if(outcome==='sheet')c.cockpitSheet={id};
+      else c.hubEdit(id,(s,k)=>{const t=s.tasks[k];t.date='2026-12-16';t.when={start:'2026-12-16T10:00:00-05:00',end:'2026-12-16T10:30:00-05:00'};t.fieldsAt.place='placed';});
+      c.toast('Placement result');resolve(true);
+    };});};
+    const t=add(c,'Tue: email leads');assert.equal(t.date,'2026-12-15');assert.equal(request.date,'2026-12-15');assert.equal(c.lastToast,undefined);
+    settle();const placed=JSON.stringify(c.hubFind(t.id));await Promise.resolve();
+    assert.equal(JSON.stringify(c.hubFind(t.id)),placed,'the notice never changes placement');
+    if(outcome==='placed'){assert.equal(c.lastToast,'Set for next Tue, Dec 15. Meant today? Type today: ...');assert.equal(c.lastToastMs,4600);}
+    else assert.equal(c.lastToast,'Placement result','no notice over a block-full sheet or after removal');
+  }
+  c=app(hub([task('sun',"Mother's day brunch",'2027-05-09')]),'2027-05-09T21:00:00-04:00');
+  assert.equal(add(c,"Sun: mother's day brunch").date,'2027-05-09');assert.match(c.lastToast,/type next Sun:/);
+  c=app(hub([task('today','Email leads','2026-12-08')]),instant);
+  assert.equal(add(c,'next Tue: email leads').date,'2026-12-15','explicit next week still moves the task');
+  assert.match(c.lastToast,/\(was Tue, Dec 8\)/);
+  // a no-day or late twin sent a week out by today's weekday says "next"
+  for(const old of [undefined,'2026-12-05']){
+    c=app(hub([task('nd','Email leads',old)]),instant);capture(c);
+    assert.equal(add(c,'Tue: email leads').date,'2026-12-15');assert.equal(c.hubLoad().tasks.length,1);
+    assert.equal(c.lastToast,'Already on your list · now set for next Tue, Dec 15');
+  }
+  c=app(hub([task('nd','Email leads',undefined)]),instant);capture(c);
+  assert.equal(add(c,'Thu: email leads').date,'2026-12-10');assert.equal(c.lastToast,'Already on your list · now set for Thu, Dec 10','another weekday has no "next"');
+  // a FINISHED task on today is no twin: the new one is added for next week
+  c=app(hub([{...task('done','Email leads','2026-12-08'),status:'done',doneAt:'2026-12-08T20:00:00-05:00'}]),instant);capture(c);
+  const fresh=add(c,'Tue: email leads');assert.notEqual(fresh.id,'done');assert.equal(fresh.date,'2026-12-15');assert.equal(c.hubLoad().tasks.length,2);
+  // a typed time already past today (6pm typed at 9pm) is a real move to next week: the task goes, with the was-note
+  c=app(hub([task('today','Email leads','2026-12-08')]),instant);capture(c);
+  const timed=add(c,'Tue: email leads at 6pm');assert.equal(timed.id,'today');assert.equal(timed.date,'2026-12-15');
+  assert.match(c.lastToast,/^Already on your list · now set for /);assert.match(c.lastToast,/\(was Tue, Dec 8\)/);assert.doesNotMatch(c.lastToast,/today's list/);
+});
+
 function tabs(c){
   const names=['today','train','nutrition'],pages=names.map(n=>c.el('tab-'+n)),nav=names.map(n=>c.el('nav-'+n));let active=pages[0];
   pages.forEach((p,i)=>{p.id='tab-'+names[i];p.classList={add:()=>{active=p;},remove:()=>{}};});

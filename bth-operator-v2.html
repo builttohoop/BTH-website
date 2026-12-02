@@ -1740,15 +1740,20 @@ function quickAdd(){
   // Round 23 (breaks C4): a retype with NO day only moves a LATE task to today. A task dated ahead is left alone
   // ("launch day checklist" retyped the night before moved off launch day and read LATE on launch day).
   var nw=p.time?qaWhen(date,p.time,30):null,newTime=function(x){return !!nw&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start));};
-  var tk=ckToday(),twin=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&(!!p.date||x.date<date)||x.date===date&&newTime(x)));})[0]||null;
-  if(twin){var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});hubPush([twin.id]);var tw=hubFind(twin.id);toast('Already on your list · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:dayLabelFar(date))+(od&&od!==date&&od>tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>tk?4600:3200);return tw;}
+  var tk=ckToday(),nextWk=p.dayWk&&!p.time&&date===ckAddDays(tk,7),tasks=hubLoad().tasks||[],onToday=nextWk?tasks.filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&x.date===tk;})[0]:null;
+  if(onToday){qaText='';qaVoice=false;if(el)el.value='';toast('Already on today\'s list. For next week, type next '+dayLabelFar(date).split(',')[0]+': ...',4600);return onToday;}
+  var twin=tasks.filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&(!!p.date||x.date<date)||x.date===date&&newTime(x)));})[0]||null;
+  if(twin){var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});hubPush([twin.id]);var tw=hubFind(twin.id);toast('Already on your list · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);return tw;}
   if(qaDuplicate(p,date)){toast('Already on your list');return null;}
   var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,when:p.time?qaWhen(date,p.time,p.estimateMin||30):undefined,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
-  if(ckPersonal(t)){hubPush([t.id]);var pw=p.time?whenDayText(t):null;toast('On '+(pw?pw.d+' '+timeLabelIso(t.when.start)+pw.n:dayLabelFar(date))+'. Personal, so it stays out of your BTH blocks',3200);return t;}
-  placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date});
+  if(ckPersonal(t)){hubPush([t.id]);var pw=p.time?whenDayText(t):null;toast(nextWk?'On next '+dayLabelFar(date)+' · Personal. Meant today? Type today: ...':'On '+(pw?pw.d+' '+timeLabelIso(t.when.start)+pw.n:dayLabelFar(date))+'. Personal, so it stays out of your BTH blocks',nextWk?4600:3200);return t;}
+  var placing=placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date});
+  // Round 24 (heavy C1, major): "Tue: email leads" typed on a Tuesday is next Tuesday (round 9 ruling), but it never said so and it
+  // took today's task with it. A task already on today stays; anything that lands a week out says "next" and how to get today.
+  if(nextWk&&placing&&typeof placing.then==='function')placing.then(function(){if(hubFind(t.id)&&!cockpitSheet)toast('Set for next '+dayLabelFar(date)+'. Meant today? Type today: ...',4600);});
   return t;
 }
 function qaMicState(on){var b=document.getElementById('qa-mic');if(b&&b.setAttribute){b.setAttribute('aria-pressed',String(!!on));if(b.classList)b.classList.toggle('on',!!on);}}
