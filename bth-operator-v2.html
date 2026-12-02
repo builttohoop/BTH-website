@@ -1688,10 +1688,14 @@ function placeUndate(id){
 // pick: both get one line instead of a sheet.
 // A day Ty typed ("pay the editor Fri") is his, even when it is today: KEEP keeps it, so it can go LATE
 // (heavy round 7 C1). Only a day the app filled in, or the picker's default, comes back off.
+// Round 26 (nights C2, major): with his 9 PM block full he typed "call the editor at 9pm" and was told "No BTH block
+// covers that time" while looking at the block. A block with no room from his time on (block_full) now says so and
+// names the next free time, like a taken time does. A line that names a next time stays up longer.
 var placeNoRoomDay='';
 function placeNoRoom(id,d,req,quiet,typed){
   var sg=d.suggestion||null,t=hubFind(id);req=req||{};
-  if(req.time){toast((t&&t.when&&t.when.start?'Kept at '+whenDayText(t).d+' '+timeLabelIso(t.when.start)+whenDayText(t).n:'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.'+(sg&&sg.start?' Next free: '+(sg.date&&d.date&&sg.date!==d.date?dayLabel(sg.date)+' ':'')+timeLabelIso(sg.start)+'.':''):'No BTH block covers that time.'),3600);return;}
+  if(req.time){var nx=sg&&sg.start&&d.reason!=='no_block'?' Next free: '+(sg.date&&d.date&&sg.date!==d.date?dayLabel(sg.date)+' ':'')+timeLabelIso(sg.start)+'.':'';
+    toast((t&&t.when&&t.when.start?'Kept at '+whenDayText(t).d+' '+timeLabelIso(t.when.start)+whenDayText(t).n:'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':d.reason==='block_full'?'That block is full from that time on.':'No BTH block covers that time.')+nx,nx?5200:3600);return;}
   if(!(sg&&sg.start)){var day=ckToday(),prefix=typed&&t&&t.date?'Set for '+dayLabelFar(t.date)+'. ':'';toast(placeNoRoomDay===day?(prefix||'On your list. ')+'Still no free block.':prefix+'No free BTH block in the next 14 days. It\'s on your list.',3600);placeNoRoomDay=day;return;}
   var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||'',typed:!!typed};
   if(quiet){var msg=cockpitSheet&&cockpitSheet.id!==c.id?placeSheetKeep(cockpitSheet,true):'';cockpitSheet=c;if(msg)toast(msg);}else ckShowSheet(c);

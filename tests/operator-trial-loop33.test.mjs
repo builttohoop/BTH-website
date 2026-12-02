@@ -1748,3 +1748,30 @@ test('V304 marking days off says so when the gym restart card is still waiting o
   assert.equal(c.setOffDays([F18],true),1);assert.equal(c.lastToast,'1 off day saved');assert.ok(!c.lastToastMs);
   assert.equal(c.gymCutKey(),null);assert.equal(c.gymStreak(),6);
 });
+
+test('V305 a typed time inside a full block says the block is full, not that no block covers it (round 26 nights C2)',()=>{
+  const c=app();c.clock('2026-12-09T20:00:00-05:00');const ms=s=>Date.parse(s),now=ms('2026-12-09T20:00:00-05:00');
+  const cal=[{id:'wed',title:'BTH Deep Work',start:'2026-12-09T21:00:00-05:00',end:'2026-12-10T00:00:00-05:00'},{id:'thu',title:'BTH Deep Work',start:'2026-12-10T21:00:00-05:00',end:'2026-12-11T00:00:00-05:00'}];
+  const wall={id:'w1',title:'Edit the long video',status:'open',date:'2026-12-09',estimateMin:180,when:{start:'2026-12-09T21:00:00-05:00',end:'2026-12-10T00:00:00-05:00'}};
+  // His 9 PM block is full. "call the editor at 9pm": the planner answers block_full with the next free time.
+  const r=plain(c.planPlacement({id:'x',date:'2026-12-09',time:'21:00',estimateMin:30},cal,[wall],now));
+  assert.equal(r.ok,false);assert.equal(r.reason,'block_full');assert.equal(r.suggestion.block.id,'thu');assert.equal(ms(r.suggestion.start),ms('2026-12-10T21:00:00-05:00'));
+  const call={id:'t1',title:'Call the editor',status:'open',date:'2026-12-09',estimateMin:30,when:{start:'2026-12-09T21:00:00-05:00',end:'2026-12-09T21:30:00-05:00'},addedAt:'2026-12-09T20:00:00-05:00',fieldsAt:{}};
+  const d=app(hub([call]));d.clock('2026-12-09T20:00:00-05:00');d.toast=(msg,dur)=>{d.lastToast=msg;d.lastToastMs=dur;};
+  const req={date:'2026-12-09',time:'21:00'},thu={blockId:'thu',blockTitle:'BTH Deep Work',date:'2026-12-10',start:'2026-12-10T21:00:00-05:00'};
+  // What he is told: his time is kept, that block is full, and where the next room is. Never "no block covers that time".
+  d.placeNoRoom('t1',{reason:'block_full',date:'2026-12-09',suggestion:thu},req);
+  assert.equal(d.lastToast,'Kept at Wed, Dec 9 9:00 PM on your list. That block is full from that time on. Next free: Thu, Dec 10 9:00 PM.');
+  assert.equal(d.lastToastMs,5200,'a line that names a next time stays up longer');assert.equal(String(d.placeSheetHtml()),'','no button that would move a time he typed');
+  // room in a later block the same day is named by its time alone
+  d.placeNoRoom('t1',{reason:'block_full',date:'2026-12-09',suggestion:{blockId:'late',blockTitle:'BTH Late',date:'2026-12-09',start:'2026-12-09T23:00:00-05:00'}},req);
+  assert.equal(d.lastToast,'Kept at Wed, Dec 9 9:00 PM on your list. That block is full from that time on. Next free: 11:00 PM.');
+  // nothing free in the next 14 days: the plain line, at the plain length
+  d.placeNoRoom('t1',{reason:'block_full',date:'2026-12-09',suggestion:null},req);
+  assert.equal(d.lastToast,'Kept at Wed, Dec 9 9:00 PM on your list. That block is full from that time on.');assert.equal(d.lastToastMs,3600);
+  // a taken time also stays up longer when it names the next gap; a time outside every block is unchanged
+  d.placeNoRoom('t1',{reason:'slot_taken',date:'2026-12-09',suggestion:{blockId:'wed',blockTitle:'BTH Deep Work',date:'2026-12-09',start:'2026-12-09T21:30:00-05:00'}},req);
+  assert.equal(d.lastToast,'Kept at Wed, Dec 9 9:00 PM on your list. That time is taken in the block. Next free: 9:30 PM.');assert.equal(d.lastToastMs,5200);
+  d.placeNoRoom('t1',{reason:'no_block',date:'2026-12-09',suggestion:thu},req);
+  assert.equal(d.lastToast,'Kept at Wed, Dec 9 9:00 PM on your list. No BTH block covers that time.');assert.equal(d.lastToastMs,3600);
+});
