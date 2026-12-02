@@ -410,25 +410,27 @@ test('V250 breaks C3 C4 a blank gym day counts as a missed session, and the revi
 
 // Round 19 (heavy C1): he opens twice a week and never logs the gym days in between. Gym read 0 all year next to a
 // card saying "your streaks keep going", and nothing said which day ended it or how to get it back.
-test('V251 heavy C1 Today names the gym day that ended the Gym streak and offers to log it',()=>{
+test('V251 heavy C1 Today names the gym day that ended the Gym streak and takes the answer',()=>{
   const c=app({},'2027-05-17T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
   for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-17';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:DAY);}
   go(c,'2027-05-17');
   assert.equal(c.gymStreak(),0,'Mon May 17: Mon May 10 has no session and its six days passed');
   assert.equal(c.gymCutKey(),'2027-05-10','Mon ended it (Wed and Fri are still inside their six days)');
+  assert.equal(Array.from(c.gymCutKeys()).join(','),'2027-05-03,2027-05-05,2027-05-07,2027-05-10','round 24: the card reaches 14 days, so the blank gym days behind Mon are named with it');
+  assert.equal(c.gymCutRun().bounded,false,'no session that counted in the six weeks behind');
   let h=c.gymCutHtml();
-  assert.equal(text(h),'Gym restarted after Mon: a gym day with no session. Trained that day? Log it and the streak comes back. LOG MON\'S GYM');
-  assert.match(h,/id="gym-cut-log"[^>]*onclick="catchUpDay\('2027-05-10'\)"/);
+  assert.equal(text(h),'Gym restarted: 4 gym days with no session (Mon, May 3 to Mon, May 10). Trained on them, or were they days off? I TRAINED ALL 4 4 DAYS OFF','nothing is promised: there is no streak behind these days to bring back');
+  assert.match(h,/id="gym-cut-yes" onclick="gymBackfill\('2027-05-03,2027-05-05,2027-05-07,2027-05-10'\)"/);assert.match(h,/id="gym-cut-off" onclick="bthCutOff\('2027-05-03,2027-05-05,2027-05-07,2027-05-10'\)"/);
   assert.ok(c.originalToday().includes('id="gym-cut"'),'it shows on Today under the streak line');
   const gym=(k)=>{const d=c.ensureOperatorDay(k);c.setLog(d.id,{...DAY,gym:true,gymDay:true});};
   gym('2027-05-10');assert.ok(c.gymStreak()>=1,'Mon logged');
-  assert.equal(c.gymCutKey(),null,'Fri May 7 and Wed May 5 sit within six days of Mon\'s session: held, nothing named (round 21)');
-  assert.equal(c.gymCutHtml(),'');
+  assert.equal(c.gymCutKey(),'2027-05-03','Fri May 7 and Wed May 5 sit within six days of Mon\'s session: held, not named (round 21). Mon May 3 is seven days from it');
+  assert.equal(text(c.gymCutHtml()),'Gym restarted after Mon, May 3: a gym day with no session. Trained that day, or was it a day off? I TRAINED DAY OFF');
   gym('2027-05-07');assert.ok(c.gymStreak()>=2);
   assert.equal(c.gymCutKey(),null,'nothing he can log is named');
   assert.equal(c.gymCutHtml(),'');
   const lg=c.ensureOperatorDay('2027-05-10');c.setLog(lg.id,{...DAY,gym:false,gymDay:true});
-  assert.match(text(c.gymCutHtml()),/^Gym restarted after Mon: a gym day with no session logged\./,'a logged day without a session says so');
+  assert.match(text(c.gymCutHtml()),/^Gym restarted after Mon, May 10: a gym day with no session logged\./,'a logged day without a session says so (seven days back shares today\'s weekday, so it carries its date)');
 });
 
 // Round 19 (nights C1): "pay the editor invoice $300 Fri" and "Sat: pay the editor invoice $300" made two MONEY rows
@@ -1318,4 +1320,63 @@ test('V293 a finished BTH task earns habit credit without habitsV and preserves 
   assert.equal(c.scoreDay({...log,off:true},K),null,'off days remain ungraded');
   const prior=app(hub([{...task,doneAt:'2026-12-16T20:00:00-05:00'}]),K+'T21:00:00-05:00');
   assert.equal(prior.scoreParts(LOG,K).bth,0,'work finished on another day gives no credit');
+});
+
+test('V295 round 24 quick C2 + breaks C2: the Gym restart card takes the answer itself (I TRAINED or DAY OFF) and reaches back 14 days',()=>{
+  const SCHED=[{id:'wake',label:'Wake up',time:'07:00'},{id:'gym',label:'Gym',time:'17:00',days:[2,4,6]}],keys=()=>Array.from(c.gymCutKeys()).join(',');
+  let c;
+  const open=(day,train)=>{go(c,day);if(train)c.toggleHabit('training');c.toggleHabit('bthBlock');};
+  // quick: gym Tue/Thu/Sat. He opens every two or three days and stops ticking Training after Tue Feb 23.
+  const start=until=>{c=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED},'2027-02-16T19:00:00-05:00');
+    for(const d of ['2027-02-16','2027-02-18','2027-02-20','2027-02-23'])open(d,true);
+    for(const d of ['2027-02-26','2027-03-01','2027-03-03','2027-03-05','2027-03-08','2027-03-10','2027-03-12','2027-03-15','2027-03-17'])if(d<=until)open(d,false);};
+  start('2027-03-08');assert.equal(c.gymStreak(),4);assert.equal(c.gymCutHtml(),'','Tue Mar 2 is still inside its six days');assert.equal(c.gymCutKey(),null);
+  start('2027-03-10');
+  assert.equal(c.gymStreak(),0);assert.equal(keys(),'2027-03-02');assert.equal(c.gymCutKey(),'2027-03-02');
+  let h=c.gymCutHtml();
+  assert.equal(text(h),'Gym restarted after Tue, Mar 2: a gym day with no session. Trained that day, or was it a day off? Either answer brings the streak back. I TRAINED DAY OFF','eight days back: named, with its date (the old card stopped at seven days and showed nothing)');
+  assert.match(h,/id="gym-cut-yes" onclick="gymBackfill\('2027-03-02'\)"/);assert.match(h,/id="gym-cut-off" onclick="bthCutOff\('2027-03-02'\)"/);
+  assert.doesNotMatch(h,/catchUpDay|gym-cut-log/,'no late log to fill in');assert.ok(c.originalToday().includes('id="gym-cut"'));
+  const before=plain(c.streaksNow());
+  assert.equal(c.gymBackfill('2027-03-04'),0,'a day the card does not name is refused');assert.equal(c.lastToast,'No gym day to count');assert.equal(c.getLog('2027-03-04').gymBack,undefined);
+  assert.equal(c.gymBackfill('2027-03-02'),1);assert.equal(c.lastToast,'Tue, Mar 2: gym session counted');
+  assert.equal(c.gymStreak(),5,'the four before it and the day itself');assert.equal(c.gymCutHtml(),'');assert.equal(c.gymCutKey(),null);
+  const after=plain(c.streaksNow());assert.equal(after.bth,before.bth,'BTH untouched');assert.equal(after.read,before.read,'Read untouched');
+  let lg=c.getLog('2027-03-02');assert.equal(lg.gymBack,true);assert.equal(lg.gym,undefined);
+  assert.equal(c.hasLogData(lg),false,'the day stays not logged');assert.equal(c.scoreDay(lg,'2027-03-02'),null,'and ungraded');assert.ok(!c.findOperatorDay('2027-03-02'),'no day record is made');
+  c.reviewOffset=-1;assert.match(text(c.renderWeekReview()),/Gym session counted · day not logged/);c.reviewOffset=0;
+  assert.equal(c.bestDayOk('2027-03-02','gym'),true);
+  // the counted session holds the blank gym days around it like a ticked one: Thu Mar 4 and Sat Mar 6 sit within six days
+  for(const d of ['2027-03-12','2027-03-15','2027-03-17'])open(d,false);
+  assert.equal(keys(),'2027-03-09','a week on only Tue Mar 9 is named');assert.equal(c.gymStreak(),0);
+  assert.match(text(c.gymCutHtml()),/^Gym restarted after Tue, Mar 9: a gym day with no session\. /);
+  assert.equal(c.gymBackfill(keys()),1);assert.equal(c.gymStreak(),6);
+
+  // never answered: the whole run is named, oldest first, and followed past the 14 days back to the last session that counted
+  start('2027-03-17');
+  assert.equal(c.gymStreak(),0);assert.equal(keys(),'2027-03-02,2027-03-04,2027-03-06,2027-03-09');assert.equal(c.gymCutKey(),'2027-03-09','the newest, for the notes that name one day');
+  h=c.gymCutHtml();
+  assert.equal(text(h),'Gym restarted: 4 gym days with no session (Tue, Mar 2 to Tue, Mar 9). Trained on them, or were they days off? Either answer brings the streak back. I TRAINED ALL 4 4 DAYS OFF');
+  assert.match(h,/id="gym-cut-yes" onclick="gymBackfill\('2027-03-02,2027-03-04,2027-03-06,2027-03-09'\)"/);assert.match(h,/id="gym-cut-off" onclick="bthCutOff\('2027-03-02,2027-03-04,2027-03-06,2027-03-09'\)"/);
+  assert.equal(c.gymBackfill(keys()),4);assert.equal(c.lastToast,'4 gym sessions counted');assert.equal(c.gymStreak(),8);assert.equal(c.gymCutHtml(),'');
+  start('2027-03-17');
+  assert.equal(c.bthCutOff(keys()),4);assert.equal(c.lastToast,'4 off days saved');
+  assert.equal(c.gymStreak(),4,'days off: the old streak is back, without counting them');assert.equal(c.gymCutHtml(),'');
+
+  // a gym day he opened and logged, with no session (quick's May 25; breaks' sick Tuesday): same card, both answers work
+  const logged=until=>{c=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED},'2027-02-16T19:00:00-05:00');
+    for(const d of ['2027-02-16','2027-02-18','2027-02-20'])open(d,true);
+    for(const d of ['2027-02-23','2027-02-24','2027-02-25','2027-02-26','2027-03-01'])if(d<=until)open(d,false);};
+  logged('2027-02-26');
+  assert.equal(c.gymStreak(),0);assert.equal(keys(),'2027-02-23');
+  assert.equal(text(c.gymCutHtml()),'Gym restarted after Tue: a gym day with no session logged. Trained that day, or was it a day off? Either answer brings the streak back. I TRAINED DAY OFF','three days back: the weekday is enough');
+  assert.equal(c.gymBackfill('2027-02-23'),1);assert.equal(c.lastToast,'Tue: gym session counted');
+  lg=c.getLog('2027-02-23');assert.equal(lg.gym,true,'a logged day gets its real gym tick');assert.equal(lg.gymBack,undefined);assert.equal(c.scoreParts(lg,'2027-02-23').gym,20);
+  assert.equal(c.gymStreak(),4);assert.equal(c.gymCutHtml(),'');
+  logged('2027-02-26');assert.equal(c.bthCutOff('2027-02-23'),1);assert.equal(c.getLog('2027-02-23').off,true);assert.equal(c.gymStreak(),3,'the sick day is off: the three before it are back');assert.equal(c.gymCutHtml(),'');
+  logged('2027-03-01');
+  assert.equal(keys(),'2027-02-23,2027-02-25');
+  assert.equal(text(c.gymCutHtml()),'Gym restarted: 2 gym days with no session (Tue to Thu). Trained on them, or were they days off? Either answer brings the streak back. I TRAINED BOTH BOTH DAYS OFF');
+  assert.equal(c.gymBackfill('2027-02-25,2027-02-21,2027-03-01'),1,'only named days count');assert.equal(c.getLog('2027-02-21').gymBack,undefined);assert.equal(c.getLog('2027-03-01').gym,undefined);
+  assert.equal(keys(),'','Tue sits two days from Thu\'s session: it reads as moved, as it would had he ticked Thu that night');assert.equal(c.gymStreak(),4);
 });
