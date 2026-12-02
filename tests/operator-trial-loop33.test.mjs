@@ -1859,3 +1859,61 @@ test('V307 a look at Today with nothing logged is a not-logged day, not a miss, 
   assert.ok(!Object.keys(plain(v.gapPending())).includes(D),'a daily logger is not asked about the day he looked');
   assert.equal(v.readStreak(),1,'and it ends his streak: only Nov 11 counts');
 });
+
+// Round 26 (heavy C1, blocker): the line said "OLD · 142 more", then REMOVE ALL OLD said "145 removed": it also deleted
+// the three old tasks kept on his first screen ("Film the summer camp promo", 9 days late). The two buttons now act on
+// the tasks behind the OLD line only, and the question, the toast and the line all say the same number.
+test('V308 REMOVE ALL OLD and BRING ALL BACK act on the tasks behind the OLD line and say the number it says',()=>{
+  const NOW='2027-07-07T21:00:00-04:00';
+  const T=(id,date)=>({id,title:id,status:'open',importance:'normal',date,addedAt:'2027-04-01T12:00:00-04:00',fieldsAt:{}});
+  const fresh=[1,2,3,4,5,6,7,8].map(i=>T('fresh'+i,i%2?'2027-07-07':'2027-07-08'));
+  const live=['2027-06-25','2027-06-26','2027-06-27','2027-06-28','2027-06-29'].map((d,i)=>T('live'+i,d));
+  const dead=[1,2,3,4,5,6,7,8,9,10].map(i=>T('dead'+i,'2027-05-'+String(i).padStart(2,'0')));
+  const seed=()=>hub(plain([...fresh,...live,...dead]));
+  const ids=c=>Array.from(c.hubLoad().tasks,t=>t.id).sort().join(',');
+  const behind=[...dead.map(t=>t.id),'live0','live1'].sort().join(',');
+  let said='';const yes=c=>{c.confirm=m=>{said=m;return true;};return c;};
+  const c=yes(app(seed(),NOW)),v=c.rankView();
+  assert.equal(v.old.length,15);assert.equal(v.oldHidden,12);
+  assert.equal(Array.from(v.oldBehind,t=>t.id).sort().join(','),behind);
+  assert.match(c.rankListHtml(),/OLD · 12 more, 10 of them 3\+ weeks late: still on\?/);
+  const first=Array.from(v.shown,t=>t.id);assert.ok(['live2','live3','live4'].every(id=>first.includes(id))&&!first.includes('live1'),'the three least-late old rows are on the first screen: '+first.join(', '));
+  c.cockpitShowOld=true;assert.equal(c.rankView().oldBehind.length,12,'opening OLD does not change what the buttons act on');
+  assert.equal(c.rankRemoveAllOld(),12);
+  assert.equal(said,'Remove 12 old tasks for good? This cannot be undone. The 3 old tasks on your first screen stay.');
+  assert.equal(c.lastToast,'12 removed · 3 old on your first screen kept');
+  assert.equal(ids(c),[...fresh.map(t=>t.id),'live2','live3','live4'].sort().join(','),'nothing on the first screen is deleted');
+  assert.equal(c.cockpitShowOld,false);const after=c.rankListHtml();assert.doesNotMatch(after,/ck-old-toggle/);assert.doesNotMatch(after,/REMOVE ALL OLD/);
+  // BRING ALL BACK: the same twelve, and the three on the first screen keep their day
+  const b=yes(app(seed(),NOW));b.cockpitShowOld=true;
+  assert.equal(b.rankBringAllBack(),12);
+  assert.equal(said,'Bring 12 old tasks back to the list? The old day comes off and each one counts as new. The 3 old tasks on your first screen keep their day.');
+  assert.equal(b.lastToast,'12 back on your list, with no day set · 3 on your first screen kept their day');
+  const bt=b.hubLoad().tasks;assert.equal(bt.filter(t=>t.date==='').map(t=>t.id).sort().join(','),behind);
+  assert.equal(bt.find(t=>t.id==='live4').date,'2027-06-29');assert.equal(bt.find(t=>t.id==='live2').date,'2027-06-27');assert.equal(bt.length,23);
+  // saying no changes nothing
+  const n=app(seed(),NOW);n.confirm=()=>false;n.cockpitShowOld=true;
+  assert.equal(n.rankRemoveAllOld(),0);assert.equal(n.rankBringAllBack(),0);assert.equal(n.hubLoad().tasks.length,23);assert.equal(n.hubLoad().tasks.filter(t=>t.date==='').length,0);
+  // one behind, one kept: the words are singular
+  const one=yes(app(hub(plain([...fresh,live[0],dead[0]])),NOW));
+  assert.equal(one.rankRemoveAllOld(),1);assert.equal(said,'Remove 1 old task for good? This cannot be undone. The 1 old task on your first screen stays.');
+  assert.equal(one.lastToast,'1 removed · 1 old on your first screen kept');assert.equal(ids(one),[...fresh.map(t=>t.id),'live0'].sort().join(','));
+  const oneB=yes(app(hub(plain([...fresh,live[0],dead[0]])),NOW));
+  assert.equal(oneB.rankBringAllBack(),1);assert.equal(said,'Bring 1 old task back to the list? The old day comes off and each one counts as new. The 1 old task on your first screen keeps its day.');
+  assert.equal(oneB.lastToast,'1 back on your list, with no day set · 1 on your first screen kept its day');
+  // no fresh work, five dead tasks behind the line: the two live old rows on screen stay
+  const nf=yes(app(hub(plain([live[0],live[1],...dead.slice(0,5)])),NOW));
+  assert.match(nf.rankListHtml(),/OLD · 5 more, 3\+ weeks late: still on\?[\s\S]*REMOVE ALL OLD/);
+  assert.equal(nf.rankRemoveAllOld(),5);assert.equal(ids(nf),'live0,live1');assert.equal(nf.lastToast,'5 removed · 2 old on your first screen kept');
+  // nothing behind the line now: every old task is on screen, so the buttons act on those and the question says so
+  assert.equal(nf.rankView().oldBehind.length,0);assert.match(nf.rankListHtml(),/REMOVE ALL OLD/);
+  assert.equal(nf.rankRemoveAllOld(),2);assert.equal(said,'Remove all 2 old tasks on your list for good? This cannot be undone.');
+  assert.equal(nf.lastToast,'2 removed');assert.equal(nf.hubLoad().tasks.length,0);
+  const allB=yes(app(hub(plain([live[0],live[1]])),NOW));
+  assert.equal(allB.rankBringAllBack(),2);assert.equal(said,'Bring all 2 old tasks on your list back? The old day comes off and each one counts as new.');
+  assert.equal(allB.lastToast,'2 back on your list, with no day set');assert.equal(allB.hubLoad().tasks.filter(t=>t.date==='').length,2);
+  const solo=yes(app(hub(plain([live[0]])),NOW));
+  assert.equal(solo.rankRemoveAllOld(),1);assert.equal(said,'Remove the 1 old task on your list for good? This cannot be undone.');
+  const soloB=yes(app(hub(plain([live[0]])),NOW));
+  assert.equal(soloB.rankBringAllBack(),1);assert.equal(said,'Bring the 1 old task on your list back? The old day comes off and each one counts as new.');
+});

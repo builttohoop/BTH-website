@@ -1228,20 +1228,28 @@ function hubClearDone(){
 }
 // OLD in one go: bring every old task back as new (its stale day comes off), or remove them all.
 // Money work never turns old, so neither button can touch it.
+// Round 26 (heavy C1, blocker): the line read "OLD · 142 more" and REMOVE ALL OLD said "145 removed". It took the three
+// old tasks kept on his first screen too ("Film the summer camp promo", 9 days late). Both buttons now act on the tasks
+// behind the OLD line only, so the line, the question and the toast say one number and nothing on the first screen
+// goes. With nothing behind the line every old task is on screen, and the buttons act on those and say so.
+function rankOldPick(){
+  var v=rankView(),b=v.oldBehind,all=!b.length,list=all?v.old:b,n=list.length;
+  return{list:list,kept:v.old.length-n,all:all,what:all?(n===1?'the 1 old task':'all '+n+' old tasks')+' on your list':n+' old task'+(n===1?'':'s')};
+}
 function rankBringAllBack(){
-  var old=rankView().old;if(!old.length)return 0;
-  if(!confirm('Bring '+old.length+' old task'+(old.length===1?'':'s')+' back to the list? The old day comes off and each one counts as new.'))return 0;
+  var p=rankOldPick(),old=p.list,k=p.kept;if(!old.length)return 0;
+  if(!confirm('Bring '+p.what+(p.all?' back?':' back to the list?')+' The old day comes off and each one counts as new.'+(k?' The '+k+' old task'+(k===1?'':'s')+' on your first screen keep'+(k===1?'s its':' their')+' day.':'')))return 0;
   var at=new Date().toISOString(),ids=old.map(function(t){return t.id;}),s=hubLoad(),placed=[],plain=[];
   s.tasks.forEach(function(x){if(ids.indexOf(x.id)<0)return;if(x.calEventId||x.when&&x.when.start){placed.push(x.id);return;}x.date='';x.needsPlace=false;x.fieldsAt.place=at;plain.push(x.id);});
   save(HUB_KEY,s);if(plain.length&&hubSyncKey())hubPush(plain);placed.forEach(function(id){ckUnplace(id);});
-  cockpitShowOld=false;renderToday();toast(ids.length+' back on your list, with no day set',3200);return ids.length;
+  cockpitShowOld=false;renderToday();toast(ids.length+' back on your list, with no day set'+(k?' · '+k+' on your first screen kept '+(k===1?'its':'their')+' day':''),k?4800:3200);return ids.length;
 }
 function rankRemoveAllOld(){
-  var old=rankView().old;if(!old.length)return 0;
-  if(!confirm('Remove '+old.length+' old task'+(old.length===1?'':'s')+' for good? This cannot be undone.'))return 0;
+  var p=rankOldPick(),old=p.list,k=p.kept;if(!old.length)return 0;
+  if(!confirm('Remove '+p.what+' for good? This cannot be undone.'+(k?' The '+k+' old task'+(k===1?'':'s')+' on your first screen stay'+(k===1?'s':'')+'.':'')))return 0;
   var ids=old.map(function(t){return t.id;});ids.forEach(function(id){hubSendState(id,'removed');});
   var s=hubLoad();s.tasks=s.tasks.filter(function(t){return ids.indexOf(t.id)<0;});save(HUB_KEY,s);
-  cockpitShowOld=false;renderToday();toast(ids.length+' removed');return ids.length;
+  cockpitShowOld=false;renderToday();toast(ids.length+' removed'+(k?' · '+k+' old on your first screen kept':''),k?4800:2400);return ids.length;
 }
 // Sync: with a sync key saved on this device, tasks live on the BTH server too, so a task Claude
 // schedules shows up here on its own and the browser and the installed app see the same list.
@@ -2034,7 +2042,7 @@ function rankView(now){
   // Round 16 (nights C6): far work keys sit below OLD, so it shows below the OLD rows too.
   // Round 20 (change C2): OLD rows sit in their ranked place, under dated work and over no-day work.
   var far=shown.filter(function(t){return rankFar(t,now);}),inV={};shown.concat(oldRows).forEach(function(t){if(!rankFar(t,now))inV[t.id]=1;});shown=ranked.filter(function(t){return inV[t.id]===1;}).concat(far);
-  return{s:s,ranked:ranked,fresh:fresh,old:old,shown:shown,oldOpen:oldOpen,oldHidden:old.length-oldShown,deadHidden:deadHidden,hidden:fresh.length-fs};
+  return{s:s,ranked:ranked,fresh:fresh,old:old,shown:shown,oldOpen:oldOpen,oldHidden:old.length-oldShown,oldBehind:old.filter(function(t){return oldKeep[t.id]!==1;}),deadHidden:deadHidden,hidden:fresh.length-fs};
 }
 // The list a move counts places in: the rows on screen when the task is one of them, else the whole ranked list.
 function rankListFor(id,v){v=v||rankView();return v.shown.some(function(t){return t.id===id;})?v.shown:v.ranked;}
