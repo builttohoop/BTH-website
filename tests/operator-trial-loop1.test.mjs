@@ -90,7 +90,9 @@ test('O1 off-range setter marks past days off, keeps their data, and keeps the c
   assert.equal(c.getLog('2026-11-11').sleep,'7');assert.equal(c.findOperatorDay('2026-11-17'),null);
   c.confirm=()=>false;assert.equal(c.setOffRange('2026-11-01','2026-11-02'),0);assert.equal(c.findOperatorDay('2026-11-01'),null);
 });
-test('O1 off days bridge a streak',()=>{const c=app();seedDays(c,6,FULL);c.setOffRange(back(c,4),back(c,3));assert.equal(c.bthStreak(),4);});
+test('O1 off days bridge a streak',()=>{const c=app();seedDays(c,6,FULL);c.setOffRange(back(c,4),back(c,3));
+  assert.equal(c.bthStreak(),6,'round 26: BTH work logged on a day later marked off still counts');
+  c.setLog(back(c,4),{off:true});c.setLog(back(c,3),{off:true});assert.equal(c.bthStreak(),4,'two off days with nothing done are bridged, not counted');});
 
 // ── O2 task carry-forward ────────────────────────────────────────────────
 test('O2 duplicates collapse on carry: [A,A,B] submitted 10 times leaves exactly [A]',()=>{

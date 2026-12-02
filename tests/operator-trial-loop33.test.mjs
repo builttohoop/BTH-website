@@ -1697,3 +1697,54 @@ test('V302 a personal bill with an amount shows on top of the list from its day 
   for(const s of ['wrap the last gifts','Wrap presents','wrapping the kids\' presents','wrap all christmas gifts','wrap the last birthday presents'])assert.equal(c.ckPersonal({id:'x',title:s}),true,s);
   for(const s of ['wrap the giveaway gifts','wrap up the launch email','gift guide carousel'])assert.equal(c.ckPersonal({id:'x',title:s}),false,s);
 });
+
+test('V303 a day marked off keeps what he did on it: the gym session, the reading and the BTH work still count (round 26 breaks C1)',()=>{
+  const SCHED=[{id:'wake',label:'Wake up',time:'07:00'},{id:'gym',label:'Gym',time:'17:00',days:[1,3,5]}];
+  const WORKED={habitsV:2,habits:{bthBlock:true},gym:true,posted:true,reading:true},NOBTH={habitsV:2,habits:{},gym:true,reading:true},F18='2026-12-18',T22='2026-12-22';
+  // Tue Dec 1 to Tue Dec 22 logged; gym Mon/Wed/Fri. He opens Wed Dec 23.
+  const build=days=>{const c=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED},'2026-12-01T21:00:00-05:00');
+    for(let d=new c.Date('2026-12-01T12:00:00');c.dateKey(d)<'2026-12-23';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,plain(k in days?days[k]:WORKED));}
+    go(c,'2026-12-23');return c;};
+  const now=c=>[c.bthStreak(),c.gymStreak(),c.readStreak()].join(' ');
+  assert.equal(now(build({})),'22 9 22','every day worked: 22 days, 9 gym days');
+  // breaks C1: Fri Dec 18 he trained and read, and never answered the BTH question
+  let c=build({[F18]:NOBTH});
+  assert.equal(now(c),'21 9 22','the BTH question for Friday is still open');assert.match(text(c.bthOpenHtml(c.updateBests())),/Did you do BTH work Fri, Dec 18\?/);
+  c.lastToast='';assert.equal(c.bthAnswer(F18,'off'),true);assert.equal(c.lastToast,'1 off day saved');assert.equal(c.getLog(F18).off,true);
+  assert.equal(now(c),'21 9 22','DAY OFF answers BTH only: the session and the reading he logged that Friday still count');
+  assert.equal(c.getLog(F18).gym,true);assert.equal(c.getLog(F18).reading,true);
+  c.toggleField('reading');assert.equal(c.readStreak(),23,'today\'s tick adds a day');c.toggleField('gym');assert.equal(c.gymStreak(),10);
+  // an off day with nothing done is bridged: it neither counts nor breaks
+  c=build({[F18]:{off:true}});assert.equal(now(c),'21 8 21');
+  // an off gym day with no session is skipped, not a miss; the reading on it counts
+  c=build({[F18]:{habitsV:2,habits:{},reading:true,off:true}});assert.equal(now(c),'21 8 22');
+  // BTH work on a day later marked off counts too; a session on a day that is not a gym day never did
+  c=build({});assert.equal(c.setOffDays([T22],true),1);assert.equal(now(c),'22 9 22');
+  const done=c.hubDoneDayMap();assert.equal(c.bthWorkDay(c.getLog(T22),T22,done),false,'an off day is still not a BTH work day for the rest rule');assert.equal(c.bthDid(c.getLog(T22),T22,done),true);
+  assert.equal(c.setOffDays(['2026-12-21'],true),1);assert.equal(now(c),'22 9 22','Mon Dec 21, a gym day: off, trained, counted');
+  // the restart card counts the same days the streak does
+  const NO={habitsV:2,habits:{bthBlock:false},gym:true,reading:true};
+  c=build({'2026-12-21':NO});assert.equal(c.bthStreak(),1);let cut=c.bthCutKey();assert.equal(cut.k,'2026-12-21');assert.equal(cut.n,20);
+  assert.equal(c.setOffDays(['2026-12-15'],true),1);assert.equal(c.bthCutKey().n,20,'a worked day marked off is still part of the run');
+  assert.match(text(c.bthCutHtml()),/^BTH restarted after Mon: logged with no BTH work, after a 20-day run\./);
+  assert.equal(c.setOffDays([T22],true),1);assert.equal(c.bthCutKey().n,20,'a worked off day after the cut is not part of the run before it');
+  c.setLog('2026-12-14',{off:true});assert.equal(c.bthCutKey().n,19,'an off day with no work is not counted');
+});
+
+test('V304 marking days off says so when the gym restart card is still waiting on another day (round 26 breaks C2)',()=>{
+  const SCHED=[{id:'wake',label:'Wake up',time:'07:00'},{id:'gym',label:'Gym',time:'17:00',days:[1,3,5]}];
+  const WORKED={habitsV:2,habits:{bthBlock:true},gym:true,posted:true,reading:true},NOGYM={habitsV:2,habits:{bthBlock:true},reading:true},MISS=['2026-12-14','2026-12-16','2026-12-18'],F18=MISS[2];
+  // Tue Dec 1 to Tue Dec 22 logged, a session on each gym day (Mon/Wed/Fri) but the week of Dec 14: sick Mon and Wed,
+  // back Fri with no session. He trains Mon Dec 21 and opens Wed Dec 23. A session within two days of a miss would hold it.
+  const c=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED},'2026-12-01T21:00:00-05:00');
+  for(let d=new c.Date('2026-12-01T12:00:00');c.dateKey(d)<'2026-12-23';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,plain(MISS.indexOf(k)<0&&[1,3,5].includes(d.getDay())?WORKED:NOGYM));}
+  go(c,'2026-12-23');c.toast=(msg,ms)=>{c.lastToast=msg;c.lastToastMs=ms;};
+  assert.equal(c.gymStreak(),1,'Mon Dec 21 only');assert.equal(c.gymCutKeys().join(' '),MISS.join(' '));assert.equal(c.gymCutKey(),F18);
+  // he marks the two sick days off from the form: the Friday he came back on is not among them, so the card is still open
+  assert.equal(c.setOffDays(MISS.slice(0,2),true),2);
+  assert.equal(c.lastToast,'2 off days saved · Gym still asks about '+c.gymCutDay(F18)+': answer it under Streaks');assert.match(c.lastToast,/Gym still asks about Fri: /);
+  assert.equal(c.lastToastMs,6000,'the longer line stays up longer');assert.equal(c.gymStreak(),1);assert.equal(c.gymCutKeys().join(' '),F18);
+  // the Friday itself: the card closes, the streak is back, and the toast is the plain one
+  assert.equal(c.setOffDays([F18],true),1);assert.equal(c.lastToast,'1 off day saved');assert.ok(!c.lastToastMs);
+  assert.equal(c.gymCutKey(),null);assert.equal(c.gymStreak(),6);
+});

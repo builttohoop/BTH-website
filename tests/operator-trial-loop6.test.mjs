@@ -198,7 +198,7 @@ test('S14 the quiet gap keeps a "mark them off" line, and the Off card can mark 
   assert.match(text(h),/1 day before today not logged · mark it off/);assert.match(h,/id="gap-line"[\s\S]*onclick="setOffDays\(gapLineDays\(\)\)"/);
   assert.match(text(h),/2 days in the last 2 weeks have no log MARK THEM OFF/);assert.match(h,/id="unlogged-off" onclick="setOffDays\(unloggedDays\(14\)\)"/);
   let asked='';c.confirm=m=>{asked=m;return false;};
-  assert.equal(c.setOffDays(c.unloggedDays(14)),0,'a no on the confirm marks nothing');assert.equal(asked,'Mark 2 days off? Off days skip grades and streaks.');
+  assert.equal(c.setOffDays(c.unloggedDays(14)),0,'a no on the confirm marks nothing');assert.equal(asked,'Mark 2 days off? No grade for them and no streak lost. What you logged on them still counts.');
   assert.ok(!c.getLog('2026-11-16').off);
   c.confirm=()=>true;assert.equal(c.setOffDays(c.unloggedDays(14)),2);assert.equal(c.lastToast,'2 off days saved');
   assert.equal(c.getLog('2026-11-16').off,true);assert.equal(c.getLog('2026-11-18').off,true);
@@ -240,7 +240,7 @@ test('S17 a day off shows as one: a DAY OFF card today, OFF in This Week, also f
   assert.deepEqual(plain(c.twDayStats(w,3)),{done:0,total:0},'an off day owes nothing');
   assert.deepEqual(plain(c.twRead(-2).off),{1:true},'an off day kept under the old storage key counts too');
   c.setLog('2026-11-25',{off:true});const h=c.originalToday();
-  assert.match(h,/id="day-off"/);assert.match(text(h),/DAY OFF No grade and no streak change today\. Untick Off below to undo\./);
+  assert.match(h,/id="day-off"/);assert.match(text(h),/DAY OFF No grade today and no streak lost\. What you tick still counts\. Untick Off below to undo\./);
   assert.match(c.habitsHtml({habitsV:2,off:true}),/HABITS · 0\/3 · DAY OFF</);
 });
 
