@@ -898,8 +898,18 @@ function doneOnDayHtml(key){var done=hubDoneOn(key),h='<div class="card" id="don
 // days before it (breaks C2) or cut the streak behind a skipped day (change C5); a day the app was used
 // on (a task finished or added) is not a missed day (quick C4); and the card learns what a normal gap is
 // for this user instead of counting "leave as missed" answers (quick C3, nights C4, C6, heavy C7).
-function gapActive(){return keep('active',function(){var t=gapTaskActive(),m={};Object.keys(t).forEach(function(k){m[k]=true;});gapSeenDays().forEach(function(k){m[k]=true;});return m;});}
-// Days he had Today on screen (quick C10): he was here, so the day is not asked about.
+// Round 26 (change C1, major): a day he only had Today on screen (a 1:30 AM look, nothing logged) counted as "he was
+// here", so it was never asked about, read Missed, and ended 102-day streaks while the closed days around it were held
+// and later became days off. A look with nothing logged is "here" only for someone logging most days: logged, or used
+// the list, on 4 of the 7 days before it. Otherwise it is a not-logged day like the ones around it: asked about, held,
+// then a day off.
+var GAP_PEEK_DAYS=4;
+function gapActive(){return keep('active',function(){var t=gapTaskActive(),m={},logged=null;Object.keys(t).forEach(function(k){m[k]=true;});gapSeenDays().forEach(function(k){if(m[k])return;logged=logged||gapLoggedFn();if(!gapPeek(k,t,logged))m[k]=true;});return m;});}
+// Whether a date has something logged: its day record, else the old per-day log. One pass over the records.
+function gapLoggedFn(){var has={},lg={};OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id];if(!d)return;var k=canonicalDate(d.labelDate);has[k]=1;if(hasLogData(d.log))lg[k]=1;});
+  return function(k){if(has[k])return !!lg[k];if(!(k in lg))lg[k]=hasLogData(legacyLoad('bth_d_',k))?1:0;return !!lg[k];};}
+function gapPeek(k,t,logged){var p=k.split('-').map(Number),n=0;for(var o=1;o<=7;o++){var x=dateKey(new Date(p[0],p[1]-1,p[2]-o,12));if(t[x]||logged(x))n++;}return n<GAP_PEEK_DAYS;}
+// Days he had Today on screen (quick C10): he was here, so the day is not asked about (see gapPeek for who that holds for).
 function gapSeenDays(){return load('bth_seen_days')||[];}
 function gapSeen(){if(typeof document!=='undefined'&&document.hidden)return false;var k=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),s=gapSeenDays();if(s.indexOf(k)>=0)return false;if(k>dateKey(opDate()))return false;s.push(k);s.sort();if(s.length>400)s=s.slice(-400);save('bth_seen_days',s);return true;}
 // Days with a task finished or added in the app (opens not counted).
