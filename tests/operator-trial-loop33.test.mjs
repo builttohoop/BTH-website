@@ -1917,3 +1917,81 @@ test('V308 REMOVE ALL OLD and BRING ALL BACK act on the tasks behind the OLD lin
   const soloB=yes(app(hub(plain([live[0]])),NOW));
   assert.equal(soloB.rankBringAllBack(),1);assert.equal(said,'Bring the 1 old task on your list back? The old day comes off and each one counts as new.');
 });
+
+test('V309 moving the gym days changes Today, and a day that only became a gym day that day is not a miss (round 26 heavy C2)',()=>{
+  const SCHED=days=>[{id:'wake',label:'Wake up',time:'12:30'},{id:'gym',label:'Gym',time:'14:00',days},{id:'bth',label:'BTH deep work',time:'14:30'},{id:'read',label:'Reading',time:'02:00'},{id:'out',label:'Lights out',time:'04:30'}];
+  const DAYLOG={habitsV:2,habits:{bthBlock:true},reading:true};
+  const CALMON={pulledAt:'2027-02-01T12:00:00.000Z',events:[{start:'2027-02-01T17:00:00-05:00',end:'2027-02-01T18:00:00-05:00',title:'Kid & family time'}]};
+  const open=(c,k,t)=>{c.clock(k+'T'+(t||'14:00')+':00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapSeen();};
+  // four weeks: he opens Mon, Wed, Fri and Sun and trains on every gym day; then it is Mon Feb 1, 2 PM
+  const start=(days,extra)=>{const c=app(Object.assign({bth_cockpit_migrated_v1:true,bth_schedule:SCHED(days),bth_schedule_mine:true,bth_opday_cutoff:'07:00'},extra||{}),'2027-01-04T14:00:00-05:00');
+    for(let n=4;n<=31;n++){const k='2027-01-'+String(n).padStart(2,'0'),d=new Date(k+'T12:00:00').getDay();if([1,3,5,0].indexOf(d)<0)continue;open(c,k);const lg=plain(DAYLOG);if(days.indexOf(d)>=0)lg.gym=true;c.setLog(c.OPERATOR_STATE.activeDayId,lg);}
+    open(c,'2027-02-01');return c;};
+  const gymAt=c=>c.getSchedule().findIndex(i=>i.id==='gym');
+  const hist=c=>plain(c.load('bth_sched_hist')||[]);
+
+  // A. gym was Wed and Fri. On Monday he moves it to Mon, Thu and Sat and does not train.
+  const c=start([3,5]),mon=c.OPERATOR_STATE.activeDayId;
+  const dk=(x,id)=>x.dateKey(x.operatorDate(id));
+  assert.equal(dk(c,mon),'2027-02-01');assert.equal(c.gymStreak(),8);assert.equal(c.isGymDay(c.operatorDate(mon)),false);
+  assert.match(text(c.habitsHtml(c.getLog(mon))),/HABITS · 0\/2 .*Training \(rest day\)/);
+  assert.equal(c.gymDayAtOpen(c.operatorDate(mon)),false,'no routine change yet: the routine itself answers');
+  for(const d of [1,4,6,3,5])c.schedToggleDay(gymAt(c),d);
+  assert.equal(Array.from(c.getSchedule()[gymAt(c)].days).sort().join(),'1,4,6');
+  assert.equal(c.isGymDay(c.operatorDate(mon)),true,'Monday is a gym day under the new routine');
+  assert.equal(hist(c).length,1);assert.equal(hist(c)[0].until,'2027-01-31');assert.equal(hist(c)[0].sample,undefined,'his own routine is not the sample');
+  assert.equal(c.gymDayAtOpen(c.operatorDate(mon)),false,'it opened as a rest day');
+  // the Habits card follows the change
+  c.el('ck-habits').outerHTML='old';assert.equal(c.habitsRedraw(),true);
+  const card=text(c.el('ck-habits').outerHTML);assert.match(card,/HABITS · 0\/3 /);assert.match(card,/Training/);assert.doesNotMatch(card,/rest day/);
+  // every routine card redraw redraws the Habits card too
+  const real=html.match(/function schedRerender\(\)\{.*?habitsRedraw\(\);\}/)[0];
+  c.document.createElement=()=>({_h:'',set innerHTML(v){this._h=v;},get firstChild(){return{innerHTML:this._h};}});
+  vm.runInContext('schedRerender='+real,c);c.el('ck-habits').outerHTML='old';c.el('sched-card').innerHTML='old';c.schedRerender();
+  assert.match(c.el('sched-card').innerHTML,/Gym/);assert.match(text(c.el('ck-habits').outerHTML),/HABITS · 0\/3 /);
+  // DONE redraws all of Today
+  let full=0;c.renderToday=()=>{full++;};c.schedSetEditing(false);assert.equal(full,1);
+  // with no Habits card on screen, or an old six-box day, there is nothing to redraw
+  const none=c.document.getElementById;c.document.getElementById=id=>id==='ck-habits'?null:none(id);assert.equal(c.habitsRedraw(),false);c.document.getElementById=none;
+  // he logs the day without a session; on Thursday the streak is still there
+  c.setLog(mon,plain(DAYLOG));open(c,'2027-02-04','16:00');
+  assert.equal(c.getLog(mon).gymDay,false,'a rest day when it opened: closing it does not make it a gym day he skipped');
+  assert.equal(c.gymStreak(),8,'the streak carries over under the new days');
+  assert.doesNotMatch(text(c.originalToday()),/Gym restarted/);
+  // the new gym days count from the next one: Thursday closes as a gym day
+  const thu=c.OPERATOR_STATE.activeDayId;assert.equal(dk(c,thu),'2027-02-04');assert.equal(c.isGymDay(c.operatorDate(thu)),true);
+  c.setLog(thu,plain(DAYLOG));open(c,'2027-02-08');assert.equal(c.getLog(thu).gymDay,true);
+
+  // B. the same change, and he does train that Monday: it counts
+  const b=start([3,5]),bm=b.OPERATOR_STATE.activeDayId;
+  // EDIT ROUTINE redraws the routine card only
+  let rr=0,ft=0;b.schedRerender=()=>{rr++;};b.renderToday=()=>{ft++;};b.schedSetEditing(true);assert.equal(rr,1);assert.equal(ft,0);
+  for(const d of [1,4,6,3,5])b.schedToggleDay(gymAt(b),d);
+  b.setLog(bm,Object.assign(plain(DAYLOG),{gym:true}));open(b,'2027-02-04','16:00');
+  assert.equal(b.getLog(bm).gymDay,true);assert.equal(b.gymStreak(),9);
+
+  // C. Monday was already a gym day; he adds Saturday that day and skips the session: still a miss.
+  // The calendar has no gym on Monday, but the routine is his own, so the routine answers.
+  const k=start([1,3,5],{bth_cal_cache_v1:CALMON}),km=k.OPERATOR_STATE.activeDayId;
+  assert.equal(k.gymStreak(),12);k.schedToggleDay(gymAt(k),6);
+  assert.equal(hist(k)[0].sample,undefined);assert.equal(k.gymDayAtOpen(k.operatorDate(km)),true);
+  k.setLog(km,plain(DAYLOG));open(k,'2027-02-04','16:00');
+  assert.equal(k.getLog(km).gymDay,true);assert.equal(k.gymStreak(),0);assert.match(text(k.originalToday()),/Gym restarted after Mon/);
+
+  // D. he takes gym off Monday that day: a rest day, as before
+  const r=start([1,3,5]),rm=r.OPERATOR_STATE.activeDayId;r.schedToggleDay(gymAt(r),1);
+  r.setLog(rm,plain(DAYLOG));open(r,'2027-02-04','16:00');assert.equal(r.getLog(rm).gymDay,false);assert.equal(r.gymStreak(),12);
+
+  // a gym item that ended on Jan 31 makes no gym day after that
+  const u=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED([1,3,5]).map(i=>i.id==='gym'?Object.assign(i,{until:'2027-01-31'}):i),bth_schedule_mine:true,bth_opday_cutoff:'07:00'},'2027-02-01T14:00:00-05:00');open(u,'2027-02-01');
+  assert.equal(u.isGymDay(u.operatorDate(u.OPERATOR_STATE.activeDayId)),false);assert.equal(u.isGymDay(new Date('2027-01-29T12:00:00')),true);
+
+  // E. the routine is still the sample (gym Mon, Wed, Fri) and his calendar has no gym this Monday, so Today said
+  // rest day. He adds Saturday: the routine is now his and says Monday, but the day opened as a rest day.
+  const e=app({bth_cockpit_migrated_v1:true,bth_cal_cache_v1:CALMON},'2027-02-01T14:00:00-05:00');open(e,'2027-02-01');
+  const em=e.OPERATOR_STATE.activeDayId;assert.equal(e.scheduleIsSample(),true);assert.equal(e.isGymDay(e.operatorDate(em)),false);
+  e.schedToggleDay(gymAt(e),6);
+  assert.equal(e.scheduleIsSample(),false);assert.equal(e.isGymDay(e.operatorDate(em)),true);assert.equal(hist(e)[0].sample,true);
+  assert.equal(e.gymDayAtOpen(e.operatorDate(em)),false);
+  e.setLog(em,plain(DAYLOG));open(e,'2027-02-04','16:00');assert.equal(e.getLog(em).gymDay,false);
+});

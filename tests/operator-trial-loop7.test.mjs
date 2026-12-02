@@ -567,7 +567,8 @@ test('V31 four routine times typed one after another with Tab all save; the card
   c.schedTimeFocus(fields[0]);c.schedTimeBlur(fields[0],{relatedTarget:null});assert.equal(redraws,2,'leaving the card draws the held order');
   // DONE draws it too
   c.schedTimeFocus(g);c.updateSchedTime(4,'05:10',g);g.value='05:10';c.schedTimeBlur(g,{relatedTarget:fields[1]});
-  c.schedSetEditing(false);assert.ok(redraws>=3);assert.equal(c.getSchedule()[4].time,'05:10');
+  // round 26 (heavy C2): DONE redraws all of Today, the routine card with it
+  let full=0;c.renderToday=()=>{full++;};c.schedSetEditing(false);assert.ok(full>=1);assert.equal(c.getSchedule()[4].time,'05:10');
 });
 
 test('V32 kid time and food prep stay on their day, out of BTH blocks; work still goes in a block (heavy round 6 C2)',()=>{
