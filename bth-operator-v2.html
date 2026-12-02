@@ -339,7 +339,7 @@ var BTH_ITEMS=[
 ];
 // The cockpit's three daily habits. Training mirrors log.gym and Content mirrors log.posted, so the gym
 // streak, the Ty Week bridge and old history keep reading the same fields. A day scored on habits is
-// marked habitsV:2; every older day keeps the six-box rule, so its grade never changes.
+// marked habitsV:2 or has no old boxes ticked with the cockpit on; older six-box days keep their grade.
 var HABITS=[{key:'bthBlock',label:'BTH work done'},{key:'training',label:'Training',field:'gym'},{key:'content',label:'Content',field:'posted'}];
 var DEFAULT_SCHEDULE=[
   {id:'wake',label:'Wake up',time:'05:30'},
@@ -636,7 +636,7 @@ function scoreParts(d,when){
   var goals=getGoals(),sl=parseFloat(d.sleep)||0,en=parseInt(d.energy)||0,bth=0;
   // Round 9 (quick C6): a habit not due that day (Training on a rest day, Content off a post day) leaves the
   // denominator, so a rest day with the BTH work done grades like a good day instead of a D.
-  if(d.habitsV===2){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=due.filter(function(h){return habitCredit(d,h,when);}).length;bth=Math.min(1,on/(due.length||1))*30;}
+  if(habitsV2(d)){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=due.filter(function(h){return habitCredit(d,h,when);}).length;bth=Math.min(1,on/(due.length||1))*30;}
   else BTH_ITEMS.forEach(function(it){if(d[it.key])bth+=5;});
   return{sleep:fieldTracked(d,'sleep')?Math.min(20,(sl/8)*20):null,energy:fieldTracked(d,'energy')?Math.min(10,(en/7)*10):null,bth:bth,gym:d.gym||!logIsGymDay(d,when)?20:(!d.working?10:0),protein:proteinTracked(d)?Math.min(1,(parseFloat(d.protein)||0)/goals.protein)*15:null,water:fieldTracked(d,'water')?Math.min(1,(parseFloat(d.water)||0)/goals.water)*5:null};
 }
@@ -665,9 +665,9 @@ function streakFirm(fn){STREAK_FIRM=true;try{return fn();}finally{STREAK_FIRM=fa
 function calcStreak(fn){var n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off)return;var ok=hasLogData(lg)&&fn(lg,d);if(ok){n++;return;}var k=dateKey(d);if(inProgress||hold[k]||quiet(k))return;return false;});return n;}
 // A full BTH day: on habits, all three, except Training is not owed on a rest day (year trial: a rest day
 // broke the BTH streak); an older day keeps the six boxes. `when` is a date key or a Date.
-function fullBthDay(l,when){l=l||{};if(l.habitsV===2){var gd=typeof l.gymDay==='boolean'?l.gymDay:(when instanceof Date?isGymDay(when):logIsGymDay(l,when)),pd=typeof l.postDay==='boolean'?l.postDay:(when instanceof Date?isPostDay(when):logIsPostDay(l,when));return HABITS.every(function(h){return(h.field==='gym'&&!gd)||(h.field==='posted'&&!pd)||habitCredit(l,h,when);});}return BTH_ITEMS.every(function(it){return l[it.key];});}
-function bthDoneText(l,when){l=l||{};if(l.habitsV===2)return HABITS.filter(function(h){return habitCredit(l,h,when);}).map(function(h){return h.label;}).join(', ')||'None';return BTH_ITEMS.filter(function(it){return l[it.key];}).map(function(it){return it.label;}).join(', ')||'None';}
-function bthCountText(l,when){l=l||{};if(l.habitsV===2)return HABITS.filter(function(h){return habitCredit(l,h,when);}).length+'/'+HABITS.length;return BTH_ITEMS.filter(function(it){return l[it.key];}).length+'/6';}
+function fullBthDay(l,when){l=l||{};if(habitsV2(l)){var gd=typeof l.gymDay==='boolean'?l.gymDay:(when instanceof Date?isGymDay(when):logIsGymDay(l,when)),pd=typeof l.postDay==='boolean'?l.postDay:(when instanceof Date?isPostDay(when):logIsPostDay(l,when));return HABITS.every(function(h){return(h.field==='gym'&&!gd)||(h.field==='posted'&&!pd)||habitCredit(l,h,when);});}return BTH_ITEMS.every(function(it){return l[it.key];});}
+function bthDoneText(l,when){l=l||{};if(habitsV2(l))return HABITS.filter(function(h){return habitCredit(l,h,when);}).map(function(h){return h.label;}).join(', ')||'None';return BTH_ITEMS.filter(function(it){return l[it.key];}).map(function(it){return it.label;}).join(', ')||'None';}
+function bthCountText(l,when){l=l||{};if(habitsV2(l))return HABITS.filter(function(h){return habitCredit(l,h,when);}).length+'/'+HABITS.length;return BTH_ITEMS.filter(function(it){return l[it.key];}).length+'/6';}
 // Round 7 (breaks C4, quick C5): "BTH" means BTH work. The BTH streak and the review's BTH days count a day
 // with "BTH work done" ticked or a BTH task finished; Training and Content keep their own lines, and the day's
 // grade still weighs all three. A day from before the habits card keeps its six-box rule.

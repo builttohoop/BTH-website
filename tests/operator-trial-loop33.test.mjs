@@ -1223,3 +1223,34 @@ test('V291 heavy C1 the late streak warning carries the one Off switch and keeps
   c.noteMarkup='x';c.refreshLateStreakNote();
   assert.equal(c.noteMarkup,'','Off: no warning');assert.equal(c.el('off-card').style.display,'','the live refresh shows the card again');
 });
+
+// Lane U: logging numbers and finishing BTH work counts even without ever tapping a habit box.
+test('V293 a finished BTH task earns habit credit without habitsV and preserves old six-box days',()=>{
+  const K='2026-12-17',at=K+'T20:00:00-05:00',LOG={sleep:'8',energy:'7',water:'3'};
+  const task={id:'u-done',title:'Cut the drill clip',status:'done',source:'app',doneAt:at,addedAt:at,importance:'normal'};
+  const c=app(hub([task]),K+'T21:00:00-05:00'),empty=app(hub([]),K+'T21:00:00-05:00');
+  c.setLog(c.activeLogKey,{...LOG});const log=c.getLog(K),points=c.scoreParts(log,K).bth;
+  assert.equal(log.habitsV,undefined);assert.equal(log.habits,undefined);
+  assert.ok(points>0,'a finished task earns BTH work credit');
+  assert.equal(points,c.scoreParts({...log,habitsV:2},K).bth,'same credit as an explicitly versioned habits day');
+  assert.ok(c.scoreDay(log,K)>empty.scoreDay(LOG,K),'finished work raises the grade');
+  assert.equal(empty.scoreParts(LOG,K).bth,0,'numbers alone earn no BTH points');
+  assert.equal(empty.scoreParts({...LOG,bthHrs:'2'},K).bth,points,'logged hours credit only the same BTH habit');
+  assert.equal(c.bthCountText(log,K),'1/3','only the BTH work habit counts');
+  assert.equal(c.bthDoneText(log,K),'BTH work done');
+  assert.equal(c.fullBthDay(log,K),c.fullBthDay({...log,habitsV:2},K));
+  assert.equal(c.fullBthDay({...log,gymDay:false,postDay:false},K),true,'only BTH is due on this rest/no-post day');
+  assert.equal(c.scoreParts({...log,gymDay:true,postDay:true},K).bth,10,'a task does not credit Training or Content');
+  let old={...LOG};
+  for(let i=0;i<c.BTH_ITEMS.length;i++){
+    old[c.BTH_ITEMS[i].key]=true;
+    assert.equal(c.scoreParts(old,K).bth,(i+1)*5,'old boxes still earn five points each, even with a task');
+    assert.equal(c.bthCountText(old,K),(i+1)+'/6');
+    assert.equal(c.bthDoneText(old,K),Array.from(c.BTH_ITEMS).slice(0,i+1).map(it=>it.label).join(', '));
+    assert.equal(c.fullBthDay(old,K),i===c.BTH_ITEMS.length-1);
+  }
+  assert.equal(c.scoreDay({},K),null,'a task alone does not turn a blank log into a graded day');
+  assert.equal(c.scoreDay({...log,off:true},K),null,'off days remain ungraded');
+  const prior=app(hub([{...task,doneAt:'2026-12-16T20:00:00-05:00'}]),K+'T21:00:00-05:00');
+  assert.equal(prior.scoreParts(LOG,K).bth,0,'work finished on another day gives no credit');
+});
