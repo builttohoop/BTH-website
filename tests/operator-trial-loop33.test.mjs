@@ -457,7 +457,7 @@ test('V252 nights C1 marking a task done names its open twin and opens it',()=>{
 // Round 19 (change C1): VIEW YESTERDAY took taps and typing and saved nothing, with no word. A 28-day streak went.
 test('V254 change C1 a tap on a viewed past day says it is read only and points to EDIT THIS DAY',()=>{
   const c=app({},'2026-12-15T21:00:00-05:00');
-  for(const k of ['2026-12-15','2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24']){go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,REST);}
+  for(const k of ['2026-12-15','2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24']){go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,plain(REST));}
   const yday=c.findOperatorDay('2026-12-23').id,old=c.findOperatorDay('2026-12-15');
   c.activeLogKey=yday;
   const before=JSON.stringify(c.getLog(yday));c.lastToast='';
@@ -469,7 +469,7 @@ test('V254 change C1 a tap on a viewed past day says it is read only and points 
   c.activeLogKey=old.id;c.lastToast='';
   c.toggleHabit('bthBlock');assert.equal(c.lastToast,'Read only. Only the last 7 days can be changed');
   c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.lastToast='';
-  assert.equal(c.toggleHabit('bthBlock'),true);assert.equal(c.lastToast,'','the open day saves with no toast');
+  assert.equal(c.toggleHabit('training'),true);assert.equal(c.lastToast,'','the open day saves with no toast');
 });
 
 // Round 19 (heavy C2): kid events, batch cooking and his own bills landed on the BTH list. A dollar amount made the
@@ -607,7 +607,7 @@ test('V261 change C1 a logged sick day that ended the BTH streak is named, and m
   assert.equal(c.bthStreak(),1,'Wed Aug 18: its seven days ran out, so the logged sick day ended the run; only Sun counts');
   const cut=plain(c.bthCutKey());assert.equal(cut.k,'2027-08-10');assert.ok(cut.n>25&&cut.n<=n,'the run counted behind it');n=cut.n;
   const h=c.bthCutHtml();
-  assert.match(text(h),new RegExp('^BTH restarted after .+: logged with no BTH work, after a '+n+'-day run\\. Sick or resting that day\\? Mark it off and the streak comes back\\. MARK .+ OFF$'));
+  assert.match(text(h),new RegExp('^BTH restarted after .+: logged with no BTH work, after a '+n+'-day run\\. Did BTH work that day, or was it a day off\\? Either answer brings the streak back\\. I DID BTH WORK DAY OFF$'));
   assert.match(h,/id="bth-cut-off"[^>]*onclick="bthCutOff\('2027-08-10'\)"/);
   assert.ok(c.originalToday().includes('id="bth-cut"'),'it shows on Today under the streak line');
   c.bthCutOff('2027-08-10');
@@ -982,7 +982,8 @@ test('V280 nights C2 a gym-only day holds BTH like a day not opened, and the res
   c.bthCutOff(cut.k);assert.ok(c.bthStreak()>=before,'one button brings the run back: '+c.bthStreak());
   ({c,before}=setup(c=>c.toggleHabit('training')));for(const k of ['2027-05-16','2027-05-17']){go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,FULL);}go(c,'2027-05-18');
   assert.equal(c.bthStreak(),before+2,'Sun and Mon count on top of the held Sat');
-  assert.equal(c.streakFirm(()=>c.bthStreak()),2,'the firm read (what a NO would leave) still counts Sat as no BTH');
+  assert.equal(c.streakFirm(()=>c.bthStreak()),before+2,'round 24: left unanswered, a lone day between two BTH days is kept as a rest day, so the firm read holds too');
+  c.bthAnswer('2027-05-15','no');assert.equal(c.bthStreak(),2,'a NO still counts Sat as no BTH');
   ({c,before}=setup(c=>c.toggleHabit('training')));go(c,'2027-05-31');
   assert.equal(c.bthCutKey(),null,'past the second week the notice is gone');
   ({c,before}=setup(c=>{c.toggleHabit('training');c.toggleHabit('bthBlock');c.toggleHabit('bthBlock');}));
@@ -1379,4 +1380,107 @@ test('V295 round 24 quick C2 + breaks C2: the Gym restart card takes the answer 
   assert.equal(text(c.gymCutHtml()),'Gym restarted: 2 gym days with no session (Tue to Thu). Trained on them, or were they days off? Either answer brings the streak back. I TRAINED BOTH BOTH DAYS OFF');
   assert.equal(c.gymBackfill('2027-02-25,2027-02-21,2027-03-01'),1,'only named days count');assert.equal(c.getLog('2027-02-21').gymBack,undefined);assert.equal(c.getLog('2027-03-01').gym,undefined);
   assert.equal(keys(),'','Tue sits two days from Thu\'s session: it reads as moved, as it would had he ticked Thu that night');assert.equal(c.gymStreak(),4);
+});
+
+// Round 24 (breaks C1, major): he ticked BTH work in the evening, opened the app after midnight (same operator day)
+// and tapped it again to be sure. The tap took the tick off without a word, and a 51-day run went with it. The
+// restart line then offered only MARK SAT OFF, which was not true.
+test('V296 breaks C1 an untick is never silent: a ticked habit takes two taps, names its day, and the restart card takes "I did the work"',()=>{
+  const c=app({bth_cockpit_migrated_v1:true,bth_schedule:[{id:'wake',label:'Wake up',time:'07:00'},{id:'read',label:'Reading',time:'21:00'}]},'2027-02-01T21:00:00-05:00');
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-03-13';d.setDate(d.getDate()+1)){const day=c.ensureOperatorDay(c.dateKey(d));day.submitted=true;c.setLog(day.id,FULL);}
+  go(c,'2027-03-13');const id=c.OPERATOR_STATE.activeDayId,log=()=>c.getLog(id),before=c.bthStreak();
+  assert.equal(before,40,'Sat Mar 13: forty days behind him');
+  c.toggleField('reading');c.toggleField('gym');assert.equal(log().reading,true);assert.equal(log().gym,true);
+  // a tick, and a slip put right inside a minute: one tap each, no toast
+  c.lastToast='';assert.equal(c.toggleHabit('bthBlock'),true);assert.equal(log().habits.bthBlock,true);
+  c.clock('2027-03-13T21:00:20-05:00');assert.equal(c.toggleHabit('bthBlock'),true,'a tick made a moment ago comes off in one tap');assert.equal(log().habits.bthBlock,false);assert.equal(c.lastToast,'');
+  assert.equal(c.toggleHabit('bthBlock'),true);assert.equal(log().habits.bthBlock,true);assert.equal(c.bthStreak(),before+1);
+  // 03:10 the same night: still Saturday's operator day
+  c.clock('2027-03-14T03:10:00-04:00');c.lastToast='';
+  assert.equal(c.toggleHabit('bthBlock'),false,'hours later the first tap only tells him');
+  assert.equal(log().habits.bthBlock,true,'the tick stays');assert.equal(c.lastToast,'BTH work done is ticked for Sat. Tap again to untick.');
+  c.clock('2027-03-14T03:10:07-04:00');c.lastToast='';
+  assert.equal(c.toggleHabit('bthBlock'),false,'a tap seven seconds later starts over');assert.equal(log().habits.bthBlock,true);assert.equal(c.lastToast,'BTH work done is ticked for Sat. Tap again to untick.');
+  // the first tap on one habit does not arm another
+  c.toggleField('reading');assert.equal(log().reading,true,'Reading was ticked all evening: its first tap only tells');assert.equal(c.lastToast,'Reading is ticked for Sat. Tap again to untick.');
+  c.lastToast='';assert.equal(c.toggleHabit('bthBlock'),false,'BTH is not armed by a tap on Reading');assert.equal(log().habits.bthBlock,true);
+  c.toggleField('reading');assert.equal(log().reading,true,'and Reading is not armed any more either');
+  c.clock('2027-03-14T03:10:10-04:00');c.toggleField('reading');assert.equal(log().reading,false,'second tap inside six seconds: off');assert.equal(c.lastToast,'Reading unticked for Sat');
+  c.toggleField('reading');assert.equal(log().reading,true,'ticking is always one tap');
+  // Training on the habits row and the gym row are one tick
+  c.clock('2027-03-14T03:20:00-04:00');c.lastToast='';
+  assert.equal(c.toggleHabit('training'),false);assert.equal(log().gym,true);assert.equal(c.lastToast,'Training is ticked for Sat. Tap again to untick.');
+  c.toggleField('gym');assert.equal(log().gym,false,'the gym row finishes what the habits row started');assert.equal(c.lastToast,'Training unticked for Sat');
+  c.toggleField('gym');assert.equal(log().gym,true);c.clock('2027-03-14T03:20:30-04:00');assert.equal(c.toggleHabit('training'),true,'ticked on one row, taken off on the other inside the minute');assert.equal(log().gym,false);
+  // a plain flag is not a habit: no guard
+  c.toggleField('working');assert.equal(log().working,true);c.clock('2027-03-14T03:30:00-04:00');c.lastToast='';c.toggleField('working');assert.equal(log().working,false);assert.equal(c.lastToast,'');
+  // he does take BTH off, on purpose: two taps
+  c.lastToast='';assert.equal(c.toggleHabit('bthBlock'),false);c.clock('2027-03-14T03:30:03-04:00');
+  assert.equal(c.toggleHabit('bthBlock'),true,'the second tap takes it off');assert.equal(log().habits.bthBlock,false);assert.equal(c.lastToast,'BTH work done unticked for Sat');
+  // the days after: the restart is named, and "I did the work" is an answer
+  for(const k of ['2027-03-14','2027-03-15','2027-03-16']){go(c,k);c.setLog(c.OPERATOR_STATE.activeDayId,FULL);}
+  go(c,'2027-03-17');
+  assert.equal(c.bthStreak(),3,'Wed: Sat reads as no BTH work');
+  const cut=plain(c.bthCutKey());assert.equal(cut.k,'2027-03-13');assert.equal(cut.n,before);
+  const h=c.bthCutHtml();
+  assert.equal(text(h),'BTH restarted after Sat: logged with no BTH work, after a 40-day run. Did BTH work that day, or was it a day off? Either answer brings the streak back. I DID BTH WORK DAY OFF');
+  assert.match(h,/id="bth-cut-yes" onclick="bthAnswer\('2027-03-13','yes'\)">I DID BTH WORK</);assert.match(h,/id="bth-cut-off" onclick="bthCutOff\('2027-03-13'\)">DAY OFF</);
+  c.lastToast='';assert.equal(c.bthAnswer('2027-03-13','yes'),true);
+  assert.equal(c.bthStreak(),before+4,'the run is back, Saturday counted');assert.equal(c.bthCutKey(),null);assert.equal(c.bthCutHtml(),'');assert.match(c.lastToast,/Mar 13: BTH done$/);
+  // a habit ticked in an earlier visit has no fresh tick on record: two taps from the first
+  const c2=app({},'2027-03-13T21:00:00-05:00');go(c2,'2027-03-13');c2.setLog(c2.OPERATOR_STATE.activeDayId,plain(REST));c2.lastToast='';
+  assert.equal(c2.toggleHabit('bthBlock'),false);assert.equal(c2.getLog(c2.OPERATOR_STATE.activeDayId).habits.bthBlock,true);assert.match(c2.lastToast,/^BTH work done is ticked for Sat\./);
+});
+
+// Round 24 (nights C2, major): Sunday is his rest night. Logged with sleep and energy only and the BTH question left
+// alone, it ended the streak every week or two (22 -> 4), while a Sunday he never opened was kept as his usual skip.
+test('V297 nights C2 one logged day a week with no BTH answer, between two days of BTH work, is kept as a rest day',()=>{
+  const NIGHT={sleep:'8',energy:'5'};
+  const build=(until,days)=>{const c=app({},'2027-02-01T21:00:00-05:00');
+    for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<until;d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,k in days?plain(days[k]):FULL);}
+    go(c,until);return c;};
+  const rest=(c,k)=>c.bthRest(k,c.hubDoneDayMap());
+  const n0=build('2027-05-12',{}).bthStreak();assert.equal(n0,100,'Wed May 12: a hundred days, every one worked');
+  // one rest Sunday, its question long lapsed
+  let c=build('2027-05-12',{'2027-05-02':NIGHT});
+  assert.equal(rest(c,'2027-05-02'),true);
+  assert.equal(c.bthStreak(),n0-1,'Sun May 2 holds the streak and does not add to it');
+  assert.equal(c.bthCutKey(),null,'nothing restarted, nothing named');assert.equal(c.bthCutHtml(),'');
+  assert.equal(c.streakFirm(()=>c.bthStreak()),n0-1);
+  // his year: every Sunday a rest night
+  const SUN={};for(let d=new Date('2027-02-07T12:00:00Z');d<new Date('2027-05-12T00:00:00Z');d.setUTCDate(d.getUTCDate()+7))SUN[d.toISOString().slice(0,10)]=NIGHT;
+  assert.equal(Object.keys(SUN).length,14);
+  c=build('2027-05-12',SUN);assert.equal(c.bthStreak(),n0-14,'fourteen rest Sundays, one unbroken run');assert.equal(c.bthCutKey(),null);
+  // inside its seven days the question still shows, and says what leaving it does
+  c=build('2027-05-05',{'2027-05-02':NIGHT});
+  assert.equal(c.bthStreak(),n0-8);assert.equal(c.streakFirm(()=>c.bthStreak()),n0-8,'left alone it holds, so the firm read is the same');
+  let h=c.bthOpenHtml(c.updateBests());
+  assert.equal(text(h),'Did you do BTH work Sun, May 2? It was logged with no BTH answer. Left unanswered, it is kept as a rest day: the streak holds, one such day a week. YES NO DAY OFF');
+  assert.equal(c.bthAnswer('2027-05-02','yes'),true);assert.equal(c.bthStreak(),n0-7,'YES makes it a BTH day');
+  c=build('2027-05-05',{'2027-05-02':NIGHT});c.bthAnswer('2027-05-02','no');assert.equal(c.bthStreak(),2,'NO is a miss: Mon and Tue are all that stand');assert.equal(rest(c,'2027-05-02'),false);
+  // a second one inside the week is not a rest day
+  c=build('2027-05-06',{'2027-05-02':NIGHT,'2027-05-04':NIGHT});
+  assert.equal(rest(c,'2027-05-02'),true);assert.equal(rest(c,'2027-05-04'),false,'Tue has Sun inside its six days');
+  h=c.bthOpenHtml(c.updateBests());assert.match(text(h),/Did you do BTH work Tue, May 4\? It was logged with no BTH answer\. The streak holds until you answer, up to Tue, May 11\. YES NO DAY OFF$/);
+  assert.match(text(h),/^Did you do BTH work Sun, May 2\? It was logged with no BTH answer\. Left unanswered, it is kept as a rest day/);
+  c=build('2027-05-15',{'2027-05-02':NIGHT,'2027-05-05':NIGHT});
+  assert.equal(c.bthStreak(),9,'Sat May 15: Wed May 5 lapsed as a miss; May 6 to 14 stand');
+  let cut=plain(c.bthCutKey());assert.equal(cut.k,'2027-05-05');assert.equal(cut.n,n0-8,'the run behind it (Feb 1 to May 4) runs through the rest Sunday, which adds nothing');
+  c=build('2027-05-21',{'2027-05-02':NIGHT,'2027-05-08':NIGHT});
+  assert.equal(c.bthStreak(),12,'six days apart is still inside the week: Sat May 8 is a miss');
+  c=build('2027-05-21',{'2027-05-02':NIGHT,'2027-05-09':NIGHT});
+  assert.equal(c.bthStreak(),n0+9-2,'seven days apart: both are rest days');
+  // two in a row are not rest days
+  c=build('2027-05-12',{'2027-05-01':NIGHT,'2027-05-02':NIGHT});
+  assert.equal(rest(c,'2027-05-01'),false,'Sat: the day after it was not a BTH day');assert.equal(rest(c,'2027-05-02'),false);
+  assert.equal(c.bthStreak(),9,'May 3 to 11');
+  // the days on each side must be BTH work; a day off between does not count against it
+  c=build('2027-05-12',{'2027-05-02':NIGHT,'2027-05-03':{...FULL,habits:{bthBlock:false}}});assert.equal(rest(c,'2027-05-02'),false,'Mon was a NO');
+  c=build('2027-05-12',{'2027-05-02':NIGHT,'2027-05-01':{...FULL,habits:{bthBlock:false}}});assert.equal(rest(c,'2027-05-02'),false,'Sat was a NO');
+  c=build('2027-05-12',{'2027-05-02':NIGHT,'2027-05-03':{off:true},'2027-05-01':{off:true}});assert.equal(rest(c,'2027-05-02'),true,'days off on both sides are stepped over');
+  assert.equal(c.bthStreak(),n0-3);
+  // not a rest day: off, worked, answered, or never logged
+  c=build('2027-05-12',{'2027-05-02':{}});assert.equal(rest(c,'2027-05-02'),false,'a day never logged is not this rule');
+  assert.equal(rest(c,'2027-05-03'),false,'a BTH day is not a rest day');
+  c=build('2027-05-12',{'2027-05-02':{...NIGHT,bthHrs:'0'}});assert.equal(rest(c,'2027-05-02'),false,'0 BTH hours typed is an answer');assert.equal(c.bthStreak(),9);
 });
