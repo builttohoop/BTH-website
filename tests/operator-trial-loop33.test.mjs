@@ -149,7 +149,7 @@ test('V233 T3 waiting strips, streak line and lapse card say lapsed days are lef
     c.save('bth_gap_lapsed',keys);
     const sentence=n===1?'That day is left out of the week grade. Day off? Mark it off below. If you missed it':'Those days are left out of the week grade. Days off? Mark them off below. If you missed them';
     assert.ok(text(c.lapseHtml()).includes(sentence));
-    const today=c.originalToday();assert.ok(today.indexOf('id="gap-lapsed"')>=0);assert.ok(today.indexOf('Mark days off · log a missed day')>today.indexOf('id="gap-lapsed"'));
+    const today=c.originalToday();assert.ok(today.indexOf('id="gap-lapsed"')>=0);assert.ok(today.indexOf('id="off-from"')>today.indexOf('id="gap-lapsed"'));
   }
 });
 

@@ -67,7 +67,7 @@ try{
   assert.match(await page.locator('#toast').textContent(),/^Read only\. /,'a tap on a viewed day says it is read only');
   assert.equal(await page.evaluate(()=>JSON.stringify(getLog(activeLogKey))),roBefore,'and saves nothing');
   await page.getByText('← Active Day',{exact:true}).click();
-  await page.getByLabel('Off (sick / vacation / rest)').check();
+  await page.getByLabel('Today off (sick / vacation / rest)').check();
   await page.evaluate(()=>{twView='review';renderWeek();});
   assert.match(await page.locator('#tab-week').textContent(),/OFF/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
