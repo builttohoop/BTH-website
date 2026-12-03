@@ -1143,6 +1143,9 @@ function importHubFromHash(hash){
   var data;try{data=JSON.parse(hubDecode(m[1]));}catch(e){toast('That task link is broken');return 0;}
   var list=(Array.isArray(data)?data:[data]).slice(0,10).map(hubClean).filter(Boolean);
   if(!list.length){toast('That task link is broken');return 0;}
+  // Removed is sticky: a link to a task he removed does not bring it back (the server refuses it too).
+  var gone=Object.assign({},hubGone,hubRemovedLoad());list=list.filter(function(t){return !gone[t.id];});
+  if(!list.length){toast('You removed that task. It stays removed.',3600);return 0;}
   var s=hubLoad(),added=0;
   list.forEach(function(t){
     var old=null;for(var i=0;i<s.tasks.length;i++)if(s.tasks[i].id===t.id)old=i;
@@ -1280,8 +1283,8 @@ function hubFetch(method,path,body){
 // Returns the local tasks the server does not have yet or holds older, so they can be sent up.
 var HUB_GROUPS={rank:['rankOverride'],owed:[],place:['date','blockEventId','calEventId','when','needsPlace','estimateMin']};
 function hubNewer(a,b){return !!a&&(!b||Date.parse(a)>Date.parse(b));}
-function hubMerge(data,unsent){
-  hubDoneDayMap();var s=hubLoad(),seen={},removed={},changed=false,newer={},pending=Object.assign({},unsent||{},hubRemovedLoad());
+function hubMerge(data){
+  hubDoneDayMap();var s=hubLoad(),seen={},removed={},changed=false,newer={},pending=Object.assign({},hubGone,hubRemovedLoad());
   (Array.isArray(data&&data.removed)?data.removed:[]).forEach(function(id){removed[id]=1;if(pending[id])hubRemovedDrop(id);});
   var keep=s.tasks.filter(function(t){if(removed[t.id]||pending[t.id]){changed=true;return false;}return true;});
   (Array.isArray(data&&data.tasks)?data.tasks:[]).forEach(function(raw){
@@ -1582,27 +1585,36 @@ function cockpitMigrate(){
 // One sync: queued offline actions first, then the task list both ways, then the calendar and goals.
 // Resolves true only when the task list changed. Never throws.
 function hubSync(){
-  if(!hubSyncKey()||hubSyncing)return Promise.resolve(false);hubSyncing=true;var changed=false,unsent={};
-  return outboxFlush().then(function(){unsent=hubRemovedLoad();return hubRemovedFlush();}).then(function(){return hubFetch('GET');}).then(function(data){
-    if(!data)return false;var m=hubMerge(data,unsent);changed=m.changed;renderToday();
+  if(!hubSyncKey()||hubSyncing)return Promise.resolve(false);hubSyncing=true;var changed=false;
+  return outboxFlush().then(function(){return hubRemovedFlush();}).then(function(){return hubFetch('GET');}).then(function(data){
+    if(!data)return false;var m=hubMerge(data);changed=m.changed;renderToday();
     return (m.up.length?hubFetch('PUT','',{tasks:m.up.slice(0,50)}):Promise.resolve(null)).then(function(){return calPull(false);}).then(function(){return goalsSync();});
   }).catch(function(){}).then(function(){hubSyncing=false;renderToday();return changed;});
 }
-function hubPush(ids){var s=hubLoad(),up=s.tasks.filter(function(t){return ids.indexOf(t.id)>=0;});if(up.length)hubFetch('PUT','',{tasks:up});}
+function hubPush(ids){var s=hubLoad(),up=s.tasks.filter(function(t){return ids.indexOf(t.id)>=0;});if(up.length)hubFetch('PUT','',{tasks:up}).then(hubStayRemoved);}
+// The server never revives a task he removed and names those ids in its answer (keptRemoved). The copy
+// just put back here (an old link pasted again) goes at once with the reason, not silently at the next sync.
+function hubStayRemoved(d){
+  var ids=d&&Array.isArray(d.keptRemoved)?d.keptRemoved:[];if(!ids.length)return;
+  var s=hubLoad(),n=s.tasks.length;ids.forEach(function(id){hubGone[id]=1;});s.tasks=s.tasks.filter(function(t){return ids.indexOf(t.id)<0;});
+  if(s.tasks.length<n){save(HUB_KEY,s);renderToday();toast('You removed that task before. It stays removed.',3600);}
+}
 function hubSendState(id,status){
-  if(!hubSyncKey())return;if(status==='removed'){hubRemovedAdd(id);return hubRemovedSend(id).then(function(ok){if(!ok)renderToday();return ok;});}var t=null;hubLoad().tasks.forEach(function(x){if(x.id===id)t=x;});
+  if(!hubSyncKey())return;if(status==='removed'){hubRemovedAdd(id);return hubRemovedSend(id).then(function(ok){if(!ok)hubSyncLineDraw();return ok;});}var t=null;hubLoad().tasks.forEach(function(x){if(x.id===id)t=x;});
   var body={id:id};if(status)body.status=status;else if(t){body.status=t.status==='done'?'done':'open';body.steps=t.steps.map(function(st){return !!st.done;});}else return;
   hubFetch('POST','/state',body);
 }
+// Rewrites the sync line where it stands. A whole-tab redraw would reset a box he is typing in (review AB3).
+function hubSyncLineDraw(){try{var els=document.querySelectorAll('.ck-syncline');for(var i=0;i<els.length;i++)els[i].outerHTML=hubSyncLine();}catch(e){}}
 function hubSaveSync(){
   var k=String(hubDraft.key||'').trim();if(!/^[A-Za-z0-9_-]{16,200}$/.test(k)){toast('That is not a sync key');return false;}
   save(HUB_SYNC_KEY,{key:k});hubForm=null;hubDraft={};hubSyncState='';renderToday();
   hubSync().then(function(){toast(hubSyncState==='ok'?'Sync on':hubSyncState==='bad-key'?'Sync key not accepted':'Saved. Sync will retry when you are online');});return true;
 }
-function hubForgetSync(){try{localStorage.removeItem(HUB_SYNC_KEY);save(HUB_REMOVED_KEY,{});}catch(e){}hubSyncState='';hubForm=null;hubDraft={};renderToday();toast('Sync off on this device');}
+function hubForgetSync(){try{localStorage.removeItem(HUB_SYNC_KEY);save(HUB_REMOVED_KEY,{});hubGone={};}catch(e){}hubSyncState='';hubForm=null;hubDraft={};renderToday();toast('Sync off on this device');}
 function hubSyncLine(){
   var waiting=outboxLoad().items.length+Object.keys(hubRemovedLoad()).length,on=!!hubSyncKey(),label=!on?'Sync off':hubSyncState==='bad-key'?'Sync key not accepted':hubSyncState==='full'?'Task hub is full: 500 open tasks. Finish or remove some to make room':hubSyncState==='error'?'Sync failed, will retry':hubSyncState==='ok'?(waiting?waiting+' waiting to sync':'Synced'):'Syncing';
-  return '<div class="input-sub" style="margin-top:8px;">'+label+' ·<button class="ck-inline" onclick="hubOpenForm(\'sync\')">'+(on?'sync settings':'turn on sync')+'</button></div>';
+  return '<div class="input-sub ck-syncline" style="margin-top:8px;">'+label+' ·<button class="ck-inline" onclick="hubOpenForm(\'sync\')">'+(on?'sync settings':'turn on sync')+'</button></div>';
 }
 // ---- Cockpit UI. Today opens on Ty's BTH day: the timeline (Day / Week), one add box (typed or spoken),
 // the ranked running list, the three habits and the goals. Everything on the server goes through
@@ -1670,11 +1682,13 @@ function goalsSync(){
 // bring the task back from the server's list. It is sent again before each sync reads that list, 40 at a
 // time, and it leaves when the server confirms it or no longer has the task. At most 600 ids are kept,
 // oldest dropped first. A remove made with sync off is not recorded: there is no server copy to return.
-var HUB_REMOVED_KEY='bth_hub_unsent_removed_v1';
+// hubGone holds the ids the server has confirmed, for this visit only (review AB1): an answer that was
+// already on its way when the remove went through (an older list read, a place) cannot bring one back.
+var HUB_REMOVED_KEY='bth_hub_unsent_removed_v1',hubGone={};
 function hubRemovedLoad(){var o=load(HUB_REMOVED_KEY);return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}
 function hubRemovedAdd(id){var o=hubRemovedLoad();o[id]=Date.now();var ids=Object.keys(o).sort(function(a,b){return o[a]-o[b];});while(ids.length>600)delete o[ids.shift()];save(HUB_REMOVED_KEY,o);}
 function hubRemovedDrop(id){var o=hubRemovedLoad();delete o[id];save(HUB_REMOVED_KEY,o);}
-function hubRemovedSend(id){return hubApi('POST','/tasks/state',{id:id,status:'removed'}).then(function(r){if(r&&(r.status<300||r.status===404)){hubRemovedDrop(id);return true;}return false;});}
+function hubRemovedSend(id){return hubApi('POST','/tasks/state',{id:id,status:'removed'}).then(function(r){if(r&&(r.status<300||r.status===404)){hubGone[id]=1;hubRemovedDrop(id);return true;}return false;});}
 function hubRemovedFlush(){
   var ids=Object.keys(hubRemovedLoad()).slice(0,40),i=0;
   function next(){if(i>=ids.length||!hubSyncKey())return Promise.resolve();return hubRemovedSend(ids[i++]).then(function(ok){if(ok)return next();});}

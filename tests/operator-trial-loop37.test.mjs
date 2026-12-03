@@ -102,10 +102,12 @@ test('V315 a removal that did not reach the server stays removed and is sent aga
     c.localStorage.removeItem=k=>c.localStorage.setItem(k,'null');c.hubForgetSync();assert.equal(count(c),0);assert.equal(c.hubSyncKey(),'');
   }
   {
-    // A remove that did not go out redraws Today once, so the line says "1 waiting to sync" without another tap.
+    // A remove that did not go out rewrites the sync line where it stands, so it says "1 waiting to sync"
+    // without another tap. Today itself is not redrawn (review AB3; the bulk case is V318).
     const c=app(hub([task]),NOW);enable(c);c.hubSyncState='ok';let drawn=0;c.renderToday=()=>{drawn++;};
+    const line={outerHTML:''};c.document.querySelectorAll=sel=>sel==='.ck-syncline'?[line]:[];
     c.fetch=async()=>{throw Error('offline');};c.hubRemove(task.id);const before=drawn;await settle();
-    assert.equal(drawn,before+1);assert.match(c.hubSyncLine(),/1 waiting to sync/);
+    assert.equal(drawn,before);assert.match(line.outerHTML,/ck-syncline[^>]*>1 waiting to sync/);assert.match(c.hubSyncLine(),/1 waiting to sync/);
     // One that went out draws nothing more.
     const ok=app(hub([task]),NOW);enable(ok);ok.hubSyncState='ok';let again=0;ok.renderToday=()=>{again++;};
     ok.fetch=async()=>response(200,{ok:true});ok.hubRemove(task.id);const sent=again;await settle();
