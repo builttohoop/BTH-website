@@ -1463,7 +1463,7 @@ var QA_MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov'
 // Named days are part of the title, never the due day: "Black Friday email" is not due Friday (year trials, TR-20261124).
 var QA_NAMED_DAYS=/\b(?:black|cyber|good|giving|travel|fat|ash|holy|easter|super\s+bowl|small\s+business|motivation|transformation|wellness|throwback|flashback|self[- ]care|taco|fun)\s+(?:sun|mon|tues|wednes|thurs|fri|satur)day\b|\b(?:sun|mon|tues|wednes|thurs|fri|satur)day\s+(?:motivation|vibes|funday|night\s+lights)\b/gi;
 function parseQuickAdd(text,now){
-  var s=' '+String(text||'').replace(/[“”]/g,'"').replace(/’/g,"'").replace(/\s+/g,' ').trim()+' ',out={title:'',date:null,badDate:null,time:null,blockHint:null,importance:'normal',estimateMin:null,dayRel:null,dayWk:false};
+  var s=' '+String(text||'').replace(/[“”]/g,'"').replace(/’/g,"'").replace(/\s+/g,' ').trim()+' ',out={title:'',date:null,badDate:null,time:null,blockHint:null,importance:'normal',urgent:false,estimateMin:null,dayRel:null,dayWk:false};
   var held=[];s=s.replace(QA_NAMED_DAYS,function(m){held.push(m);return String.fromCharCode(0xE000+held.length-1);});
   var od=opDate(new Date(now===undefined?Date.now():now)),today=new Date(od.getFullYear(),od.getMonth(),od.getDate(),12);
   // A weekday after about / regarding / re: still dates the task, but belongs to its title.
@@ -1479,8 +1479,11 @@ function parseQuickAdd(text,now){
   function past(mo){return mo<today.getMonth();}
   // Importance markers (removed) and money words (kept in the title).
   take(/(^|\s)(?:money\s*[:\-]|\${1,2}(?=\s)|\$\$?\s*:)/i,function(){out.importance='money';});
-  take(/\s*!!+/,function(){out.importance='money';});
-  take(/(^|\s)(?:urgent|asap|high priority|top priority)\b[:,]?/i,function(){out.importance='money';});
+  // Round 27 (breaks C1, major): "urgent: fix the checkout link" was tagged MONEY and asked STILL OWED? a month later.
+  // Urgent means do it first, not that money is owed: these marks set "urgent" (on top for RANK_PIN_DAYS days, see
+  // quickAdd) and leave the importance alone. A money word or an amount on the same line still makes it money.
+  take(/\s*!!+/,function(){out.urgent=true;});
+  take(/(^|\s)(?:urgent|asap|high priority|top priority)\b[:,]?/i,function(){out.urgent=true;});
   take(/(^|\s)(?:someday|whenever|low priority|low)\s*:\s*|(^|\s)(?:someday|whenever|low priority)\b[:,]?/i,function(){out.importance='low';});
   // Round 4 (TR-20261125-06): "$150" is money ("pay the editor $150" sat at row 17 all year); so is "pay".
   // "paid ads / paid traffic" is a channel, not a payment (it held row 3 for twelve months).
@@ -1818,10 +1821,18 @@ function qaDate(p){
 }
 function qaDupWord(p){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();},x=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title);})[0];return x&&ckPersonal(x)?'Already saved as personal':'Already on your list';}
 function qaDuplicate(p,date){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();},nw=p.time?qaWhen(date,p.time,30):null;return (hubLoad().tasks||[]).some(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(p.date?(x.date||'')===date:!x.date||x.date>=date)&&!(nw&&x.date===date&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start)));});}
+// Round 27 (breaks C1): the key that puts a task on top of the running list now, just above the first other open BTH task.
+function rankTopKey(id,now){var first=rankTasks((hubLoad().tasks||[]).filter(function(t){return t&&t.id!==id&&!ckPersonal(t);}),now)[0];return hubRank(first?Math.min(rankKey(first,now)-1,-1):-1);}
+// "urgent" typed on a task that is already on the list: that open BTH task, or null.
+function qaUrgentDup(p){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};return p.urgent?(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&!ckPersonal(x);})[0]||null:null;}
+// Pins a task that is already on the list. rankMove does it when there is another task to move past; the only
+// open BTH task gets the pin directly, so a task added later does not go above it for those days.
+function qaPinTop(id){if(rankMove(id,0))return true;var k=rankTopKey(id,Date.now()),at=new Date().toISOString();if(!hubEdit(id,function(s,i){s.tasks[i].rankOverride=k;s.tasks[i].fieldsAt=s.tasks[i].fieldsAt||{};s.tasks[i].fieldsAt.rank=at;}))return false;rankSend(id,{id:id,rankOverride:k});return true;}
 function qaSummary(p){
-  if(!p.title)return '';var date=qaDate(p);if(qaDuplicate(p,date))return qaDupWord(p);var w=p.time?qaWhen(date,p.time,30):null,bits=[dayLabel(w?whenDay({when:w,date:date}):date)];
+  if(!p.title)return '';var date=qaDate(p);if(qaDuplicate(p,date))return qaDupWord(p)+(qaUrgentDup(p)?' · goes on top for '+RANK_PIN_DAYS+' days':'');var w=p.time?qaWhen(date,p.time,30):null,bits=[dayLabel(w?whenDay({when:w,date:date}):date)];
   if(w){var wq=whenDayText({when:w,date:date});if(wq.n)bits[0]=dayLabel(String(w.start).slice(0,10));bits.push(timeLabelIso(w.start)+(wq.n?' ('+wq.n.slice(3)+')':''));}else if(p.blockHint)bits.push(p.blockHint==='morning'||p.blockHint==='afternoon'||p.blockHint==='evening'?p.blockHint+' block':'BTH '+p.blockHint+' block');else bits.push(p.date?'first free BTH block':'next free BTH block');
   bits.push((p.estimateMin||30)+' min');if(p.importance==='money')bits.push('money');else if(p.importance==='low')bits.push('low');
+  if(p.urgent&&!ckPersonal({title:p.title,importance:p.importance}))bits.push('on top '+RANK_PIN_DAYS+' days');
   return p.title+' → '+bits.join(' · ');
 }
 function qaPreview(v){qaText=String(v||'');var card=document.getElementById('ck-qa');if(card&&card.classList)card.classList.toggle('has-text',!!qaText.trim());var el=document.getElementById('qa-preview');if(el)el.textContent=qaPreviewText();}
@@ -1862,11 +1873,13 @@ function quickAdd(){
   var tk=ckToday(),nextWk=p.dayWk&&!p.time&&date===ckAddDays(tk,7),tasks=hubLoad().tasks||[],onToday=nextWk?tasks.filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&x.date===tk;})[0]:null;
   if(onToday){qaText='';qaVoice=false;if(el)el.value='';toast('Already on today\'s list. For next week, type next '+dayLabelFar(date).split(',')[0]+': ...',4600);return onToday;}
   var twin=tasks.filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&(!!p.date||x.date<date)||x.date===date&&newTime(x)));})[0]||null;
-  if(twin){var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});hubPush([twin.id]);var tw=hubFind(twin.id);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);return tw;}
-  if(qaDuplicate(p,date)){toast(qaDupWord(p));return null;}
+  if(twin){var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});var tp=!!p.urgent&&!ckPersonal(twin)&&qaPinTop(twin.id);hubPush([twin.id]);var tw=hubFind(twin.id);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(tp?' · on top for '+RANK_PIN_DAYS+' days':'')+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);return tw;}
+  if(qaDuplicate(p,date)){var ud=qaUrgentDup(p);if(ud&&qaPinTop(ud.id)){qaText='';qaVoice=false;if(el)el.value='';toast('Already on your list · now on top for '+RANK_PIN_DAYS+' days',3200);return hubFind(ud.id);}toast(qaDupWord(p));return null;}
   var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,when:p.time?qaWhen(date,p.time,p.estimateMin||30):undefined,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
+  // Round 27 (breaks C1): an urgent BTH task starts pinned on top, set here so the first upload carries it. Personal items are not ranked.
+  if(p.urgent&&!ckPersonal(t)){t.rankOverride=rankTopKey(t.id,Date.now());t.fieldsAt.rank=t.fieldsAt.place;}
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
   if(ckPersonal(t)){hubPush([t.id]);var pw=p.time?whenDayText(t):null;toast(nextWk?'On next '+dayLabelFar(date)+' · Personal. Meant today? Type today: ...':'On '+(pw?pw.d+' '+timeLabelIso(t.when.start)+pw.n:dayLabelFar(date))+(t.importance==='money'&&!CK_PERSONAL_SPEND.test(t.title||'')?'. Personal bill: it stays out of your BTH blocks and shows on top of your list on its day':'. Personal, so it stays out of your BTH blocks'),nextWk?4600:t.importance==='money'?4600:3200);return t;}
   var placing=placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date});

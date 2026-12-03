@@ -140,10 +140,10 @@ test('S9 the add line: a month date beats its weekday, a short weekday at the en
     for(const k of Object.keys(want))assert.deepEqual(got[k],want[k],`"${line}" -> ${k}: got ${JSON.stringify(got[k])}`);}
 });
 
-test('S10 money work is a $ or money: mark, "urgent", or a payment word; leads, members and checkout are not',()=>{
+test('S10 money work is a $ or money: mark or a payment word; "urgent", leads, members and checkout are not',()=>{
   const c=app(),imp=t=>c.parseQuickAdd(t).importance;
-  for(const t of ['email the leads','check the checkout page','welcome new members','follow up with leads Thursday morning'])assert.equal(imp(t),'normal',t);
-  for(const t of ['send the invoice','refund Dre','chase payment from Sam','review sales numbers Wed','renewals check thu','urgent: fix the join page','$ film the drill','money: film the drill'])assert.equal(imp(t),'money',t);
+  for(const t of ['email the leads','urgent: fix the join page','!! fix the join page','asap fix the join page','check the checkout page','welcome new members','follow up with leads Thursday morning'])assert.equal(imp(t),'normal',t);
+  for(const t of ['send the invoice','refund Dre','chase payment from Sam','review sales numbers Wed','renewals check thu','$ film the drill','money: film the drill'])assert.equal(imp(t),'money',t);
 });
 
 test('S11 a typed time is kept on the task, on the right calendar day either side of the 6 AM split',()=>{

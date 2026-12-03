@@ -158,7 +158,7 @@ const phrases=[
   ['Dec 3 review ad numbers',{title:'Review ad numbers',date:'2026-12-03'}],
   ["plan next week's content in my BTH content block on Wednesday",{title:"Plan next week's content",date:'2026-11-25',blockHint:'content'}],
   ['someday: redo the logo',{title:'Redo the logo',date:null,importance:'low'}],
-  ['urgent fix the checkout link',{title:'Fix the checkout link',importance:'money'}],
+  ['urgent fix the checkout link',{title:'Fix the checkout link',importance:'normal',urgent:true}],
   ['Saturday at 10am shoot the drill video for 90 minutes',{title:'Shoot the drill video',date:'2026-11-21',time:'10:00',estimateMin:90}],
   ['the 28th send the monthly recap',{title:'Send the monthly recap',date:'2026-11-28'}],
   ['add review the funnel',{title:'Review the funnel',date:null,time:null,blockHint:null,importance:'normal',estimateMin:null}],
@@ -173,7 +173,7 @@ const phrases=[
   ['Nov 30 at 9:30 send the renewal check',{title:'Send the renewal check',date:'2026-11-30',time:'09:30'}],
   ['check email at 3',{title:'Check email',time:'15:00'}],
   ['Hey Claude, can you add a reminder to batch film this weekend',{title:'Batch film',date:'2026-11-21'}],
-  ['!! send the coaching follow-up',{title:'Send the coaching follow-up',importance:'money'}],
+  ['!! send the coaching follow-up',{title:'Send the coaching follow-up',importance:'normal',urgent:true}],
   ['next Friday at 14:00 record the podcast intro',{title:'Record the podcast intro',date:'2026-11-27',time:'14:00'}],
   // Year trials TR-20261124: named days stay in the title, explicit dates win, "5pm:" is a time.
   ['write 3 hooks for Friday carousel',{title:'Write 3 hooks for Friday carousel',date:null}],
