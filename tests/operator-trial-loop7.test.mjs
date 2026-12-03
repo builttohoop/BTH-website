@@ -173,9 +173,10 @@ test('V7 no room and nothing to choose is one line, not a sheet; a typed time ke
 });
 
 
-test('V8 the four amounts the breaks persona typed are all money',()=>{
+test('V8 amounts owed stay money while the launch ad budget is a limit',()=>{
   const c=app();
-  for(const s of ['$500 launch ad budget check','Order the banner $120','Pay the editor $200','Mon Nov 1: renew the app store fee $99'])assert.equal(c.parseQuickAdd(s).importance,'money',s);
+  assert.equal(c.parseQuickAdd('$500 launch ad budget check').importance,'normal');
+  for(const s of ['Order the banner $120','Pay the editor $200','Mon Nov 1: renew the app store fee $99'])assert.equal(c.parseQuickAdd(s).importance,'money',s);
 });
 
 // Four full days (Mon 9 to Thu 12), then nothing until he opens the app again on `open`.

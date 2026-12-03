@@ -522,7 +522,8 @@ test('V257 breaks C1 a price named in a writing task is not money; amounts owed 
   const c=app(),imp=s=>c.parseQuickAdd(s).importance;
   for(const s of ['rewrite the sales page copy $27 offer','film the $27/mo plan walkthrough','post about the $97 Rise program','email copy for the $27 a month membership','edit the $27 membership page'])
     assert.equal(imp(s),'normal',s);
-  for(const s of ['pay the editor $150','order launch shirts $640','$200 launch ads budget','refund check for the clinic','send the $300 invoice','$27 from the clinic','buy the $40 mic'])
+  assert.equal(imp('$200 launch ads budget'),'normal','round 54: a budget is a limit');
+  for(const s of ['pay the editor $150','order launch shirts $640','refund check for the clinic','send the $300 invoice','$27 from the clinic','buy the $40 mic'])
     assert.equal(imp(s),'money',s);
 });
 
