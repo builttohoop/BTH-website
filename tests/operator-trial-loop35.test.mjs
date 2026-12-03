@@ -38,7 +38,8 @@ test('V311 the week review names the late pile its grade leaves out (round 26 he
   const c=graded(tasks),h=c.renderWeekReview(),empty=graded([]).renderWeekReview();
   assert.equal(c.rankView().old.length,12);
   assert.equal(c.rankView().oldBehind.length,8);
-  assert.equal(line(h),'This grade is your habits, not your list. 12 tasks are more than a week late, 5 of them 3+ weeks. 8 wait under OLD on Today.');
+  // round 27 (breaks C2): the money task 30 days late is counted too; it is not under OLD, so the tail still says 8
+  assert.equal(line(h),'This grade is your habits, not your list. 13 tasks are more than a week late, 6 of them 3+ weeks. 8 wait under OLD on Today.');
   assert.equal(grade(h).letter,grade(empty).letter);assert.equal(grade(h).avg,grade(empty).avg);
   assert.match(h,/id="review-list-late" style="margin-top:6px;line-height:1.5;"/);
   assert.ok(h.indexOf('review-list-late')>h.indexOf('class="grade-score"'));assert.ok(h.indexOf('review-list-late')<h.indexOf('class="grade-breakdown"'));
@@ -58,7 +59,7 @@ test('V311 the week review names the late pile its grade leaves out (round 26 he
   assert.equal(line(few.renderWeekReview()),'This grade is your habits, not your list. 2 tasks are more than a week late. They are on your list on Today.');
   assert.doesNotMatch(empty,/review-list-late/);assert.doesNotMatch(graded([task('six',6),task('new',0)]).renderWeekReview(),/review-list-late/);
   const noGrade=app(hub(tasks),at);const ng=noGrade.renderWeekReview();assert.match(ng,/No grade yet/);
-  assert.equal(line(ng),'Your list: 12 tasks are more than a week late, 5 of them 3+ weeks. 8 wait under OLD on Today.');
+  assert.equal(line(ng),'Your list: 13 tasks are more than a week late, 6 of them 3+ weeks. 8 wait under OLD on Today.');
   const day=noGrade.ensureOperatorDay('2026-11-18');day.submitted=true;noGrade.setLog(day.id,{sleep:'8'});
   assert.equal(line(noGrade.renderWeekReview()),line(ng));
   c.reviewOffset=-1;assert.doesNotMatch(c.renderWeekReview(),/review-list-late/);
@@ -89,10 +90,12 @@ test('V314 a late task moved to the top still counts as late in the week review 
   const under=big.rankView().oldBehind.length;
   assert.equal(big.rankView().old.length,12);assert.ok(under>0&&under<13);
   assert.equal(line(big.renderWeekReview()),'Your list: 13 tasks are 3+ weeks late. '+under+' wait under OLD on Today.');
-  // controls: a pinned task that is not late adds nothing; money and personal stay out, pinned or not
+  // controls: a pinned task that is not late adds nothing; personal stays out; a late money task counts (round 27 breaks C2)
   const ctl=app(hub([mk('fresh','2027-11-05'),{...mk('bill','2027-10-01'),importance:'money'},{...mk('own','2027-10-01'),title:'Dentist appointment'}]),at);
   ctl.rankMove('fresh',0);ctl.rankMove('bill',0);
-  assert.doesNotMatch(ctl.renderWeekReview(),/review-list-late/);
+  assert.equal(line(ctl.renderWeekReview()),'Your list: 1 task is 3+ weeks late. It is on your list on Today.');
+  const none=app(hub([mk('fresh','2027-11-05'),{...mk('own','2027-10-01'),title:'Dentist appointment'}]),at);none.rankMove('fresh',0);
+  assert.doesNotMatch(none.renderWeekReview(),/review-list-late/);
   // exactly 7 days late and pinned is not late; 8 is
   const edge=app(hub([mk('seven','2027-11-01'),mk('eight','2027-10-31')]),at);
   edge.rankMove('seven',0);edge.rankMove('eight',0);

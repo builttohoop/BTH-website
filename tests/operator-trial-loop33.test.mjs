@@ -1499,14 +1499,15 @@ test('V298 breaks C1 the open gym day line carries a dated deadline and the poin
   assert.equal(grade(h).avg,Math.round((4*one+(one-20))/5),'Mon counts as a missed session, Wed and Fri not yet');
   assert.ok(w.includes("Wed and Fri's gym sessions are still open: train by Tue, May 18, or LOG IT if you did. If they stay blank, this week drops to "+c.scoreToGrade(later)+' · '+later+'/100.'),w.slice(0,400));
   assert.doesNotMatch(w,/stays without a gym session|Train by \w+ or/,'the old undated line is gone');
-  assert.match(w,/Gym —\/20 \(Wed and Fri still open\)/,'the points line names the open days');
+  assert.match(w,/· 1 gym day with no session/);
+  assert.match(w,/Gym 0\/20 on gym days \(0 of 1 trained, Wed and Fri still open\)/,'the points line names the open days, and counts the gym day that has shut (round 27 heavy C6)');
   assert.doesNotMatch(w,/no gym days/);
   assert.match(w,/Wed Gym day, no session yet · counts as a missed session unless you train by Tue, May 18/,'the day row carries the date too');
   assert.match(w,/Fri Gym day, no session yet · counts as a missed session unless you train by Thu, May 20/);
   // Wed May 19: Wed has shut, Fri is the one open day and its deadline is Thu May 20
   go(c,'2027-05-19');c.reviewOffset=-1;h=c.renderWeekReview();w=text(h);
   assert.match(w,/Fri's gym session is still open: train by Thu, May 20, or LOG IT if you did\. If it stays blank, this week drops to /);
-  assert.match(w,/Gym —\/20 \(Fri still open\)/);
+  assert.match(w,/Gym 0\/20 on gym days \(0 of 2 trained, Fri still open\)/);
   assert.match(w,/· 2 gym days with no session/);
   // he trains that day: Fri is covered, so nothing is open and nothing is promised
   c.setLog(c.OPERATOR_STATE.activeDayId,{...plain(DAY),gym:true});h=c.renderWeekReview();w=text(h);
