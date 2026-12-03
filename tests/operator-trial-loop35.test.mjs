@@ -64,3 +64,37 @@ test('V311 the week review names the late pile its grade leaves out (round 26 he
   c.reviewOffset=-1;assert.doesNotMatch(c.renderWeekReview(),/review-list-late/);
   noGrade.reviewOffset=-1;assert.doesNotMatch(noGrade.renderWeekReview(),/review-list-late/);
 });
+
+test('V314 a late task moved to the top still counts as late in the week review (review Z2)',()=>{
+  const at='2027-11-08T21:00:00-05:00';
+  const line=h=>h.match(/<div class="input-sub" id="review-list-late"[^>]*>(.*?)<\/div>/)?.[1];
+  const mk=(id,date)=>({id,title:'BTH email '+id,date,status:'open',source:'app',importance:'normal',fieldsAt:{}});
+  // two tasks 38 days late; one is moved to the top, so it is pinned on the first screen and is not OLD
+  const c=app(hub([mk('pinned','2027-10-01'),mk('ordinary','2027-10-01')]),at);
+  c.rankMove('pinned',0);
+  assert.equal(c.rankDays(c.ckToday(),c.hubFind('pinned').date),38);
+  assert.equal(c.rankPinned(c.hubFind('pinned'),c.Date.now()),true);
+  assert.equal(c.rankView().old.length,1,'the pinned task is not under OLD');
+  assert.equal(c.rankView().oldBehind.length,1);
+  assert.equal(line(c.renderWeekReview()),'Your list: 2 tasks are 3+ weeks late. 1 waits under OLD on Today.');
+  // every late task pinned: the line still shows
+  const all=app(hub([mk('p1','2027-10-01'),mk('p2','2027-10-28')]),at);
+  all.rankMove('p1',0);all.rankMove('p2',0);
+  assert.equal(all.rankView().old.length,0);
+  assert.equal(line(all.renderWeekReview()),'Your list: 2 tasks are more than a week late, 1 of them 3+ weeks. They are on your list on Today.');
+  // pinned late tasks on top of a pile under OLD: the total counts both, the tail counts only what is under OLD
+  const pile=Array.from({length:12},(_,i)=>mk('old'+i,'2027-10-0'+(1+i%9)));
+  const big=app(hub([mk('top','2027-10-01'),...pile]),at);
+  big.rankMove('top',0);
+  const under=big.rankView().oldBehind.length;
+  assert.equal(big.rankView().old.length,12);assert.ok(under>0&&under<13);
+  assert.equal(line(big.renderWeekReview()),'Your list: 13 tasks are 3+ weeks late. '+under+' wait under OLD on Today.');
+  // controls: a pinned task that is not late adds nothing; money and personal stay out, pinned or not
+  const ctl=app(hub([mk('fresh','2027-11-05'),{...mk('bill','2027-10-01'),importance:'money'},{...mk('own','2027-10-01'),title:'Dentist appointment'}]),at);
+  ctl.rankMove('fresh',0);ctl.rankMove('bill',0);
+  assert.doesNotMatch(ctl.renderWeekReview(),/review-list-late/);
+  // exactly 7 days late and pinned is not late; 8 is
+  const edge=app(hub([mk('seven','2027-11-01'),mk('eight','2027-10-31')]),at);
+  edge.rankMove('seven',0);edge.rankMove('eight',0);
+  assert.equal(line(edge.renderWeekReview()),'Your list: 1 task is more than a week late. It is on your list on Today.');
+});
