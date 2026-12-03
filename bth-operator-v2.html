@@ -1768,7 +1768,7 @@ function outboxFlush(){
       if(r.status>=500&&!(r.status===503&&it.op==='place'))return sent;
       if(r.status===404&&it.op==='place'&&!it.body.task){var t=hubFind(id);if(t){var b=Object.assign({},it.body);delete b.id;b.task=t;outboxSwap(it.qid,b);return next();}}
       else if(r.status===404){if(hubFind(id))hubPush([id]);}
-      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='unplace'&&it.body.keepDay){ckClearPlace(id,it.body.keepDay);hubPush([id]);}if(it.op==='place'&&d.ok===false&&d.reason){if(it.body.autoDay)placeUndate(id);placeNoRoom(id,d,it.body,true,it.body.typedDay,it.body.nextWk);}}
+      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='unplace'&&it.body.keepDay){ckClearPlace(id,it.body.keepDay);hubPush([id]);}if(it.op==='place'&&d.ok===false&&d.reason){if(it.body.autoDay)placeUndate(id);placeNoRoom(id,d,it.body,true,it.body.typedDay,it.body.nextWk&&it.body.date===ckAddDays(ckToday(),7));}}
       else if(it.op==='place'&&it.body.autoDay)placeUndate(id);
       outboxDrop(it.qid);sent++;return next();
     });

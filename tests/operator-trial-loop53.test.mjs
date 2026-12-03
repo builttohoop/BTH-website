@@ -109,3 +109,23 @@ test('V380 the back-to-today link never wraps',()=>{
   assert.match(html,/\.yesterday-back\{[^}]*white-space:nowrap;flex:none;/);
   assert.match(html,/class="yesterday-back" role="button" tabindex="0" onclick="returnToToday\(\)">← Back to today</);
 });
+
+// Codex review AO1: "Mon: cut the reel" typed offline on a Monday is saved for next Monday and queued. Sent a week
+// later, the no-block sheet used to say "next Mon, Dec 14" and "Meant today?" on Dec 14 itself.
+const queued381=async(sendOn)=>{
+  const c=app(hub([]),'2026-12-07T14:00:00-05:00');c.hubSyncKey=()=>'test-key';c.hubApi=async()=>null;
+  c.el('qa-input').value='Mon: cut the reel';const t=c.quickAdd();await new Promise(r=>setImmediate(r));
+  assert.equal(t.date,'2026-12-14');assert.equal(c.outboxLoad().items[0].body.nextWk,true);
+  if(sendOn!=='2026-12-07')go(c,sendOn);
+  c.hubApi=async()=>({status:200,data:{ok:false,reason:'no_block',date:'2026-12-14',suggestion:{date:'2026-12-15',start:'2026-12-15T15:00:00-05:00',blockTitle:'BTH deep work',blockId:'later'}}});
+  await c.outboxFlush();assert.equal(c.outboxLoad().items.length,0);assert.equal(c.cockpitSheet.id,t.id);
+  return text(c.placeSheetHtml());
+};
+test('V381 a queued next-week task sent on a later day is not called next week',async()=>{
+  const same=await queued381('2026-12-07');
+  assert.match(same,/Cut the reel · next Mon, Dec 14/);assert.match(same,/Meant today\? Type today:/);
+  for(const day of ['2026-12-10','2026-12-14']){
+    const late=await queued381(day);
+    assert.match(late,/Cut the reel · /);assert.doesNotMatch(late,/next Mon/);assert.doesNotMatch(late,/Meant today\?/);
+  }
+});
