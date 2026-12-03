@@ -1317,7 +1317,7 @@ test('V293 a finished BTH task earns habit credit without habitsV and preserves 
     assert.equal(c.bthDoneText(old,K),Array.from(c.BTH_ITEMS).slice(0,i+1).map(it=>it.label).join(', '));
     assert.equal(c.fullBthDay(old,K),i===c.BTH_ITEMS.length-1);
   }
-  assert.equal(c.scoreDay({},K),null,'a task alone does not turn a blank log into a graded day');
+  assert.equal(c.scoreDay({},K),70,'a task alone grades like the BTH work habit on this rest/post day');
   assert.equal(c.scoreDay({...log,off:true},K),null,'off days remain ungraded');
   const prior=app(hub([{...task,doneAt:'2026-12-16T20:00:00-05:00'}]),K+'T21:00:00-05:00');
   assert.equal(prior.scoreParts(LOG,K).bth,0,'work finished on another day gives no credit');

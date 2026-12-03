@@ -663,12 +663,14 @@ function scoreParts(d,when){
   var goals=getGoals(),sl=parseFloat(d.sleep)||0,en=parseInt(d.energy)||0,bth=0;
   // Round 9 (quick C6): a habit not due that day (Training on a rest day, Content off a post day) leaves the
   // denominator, so a rest day with the BTH work done grades like a good day instead of a D.
-  if(habitsV2(d)){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=due.filter(function(h){return habitCredit(d,h,when);}).length;bth=Math.min(1,on/(due.length||1))*30;}
+  if(habitsV2(d)||!hasLogData(d)&&gradeHasData(d,when)){var due=HABITS.filter(function(h){return h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true;}),on=due.filter(function(h){return habitCredit(d,h,when);}).length;bth=Math.min(1,on/(due.length||1))*30;}
   else BTH_ITEMS.forEach(function(it){if(d[it.key])bth+=5;});
   return{sleep:fieldTracked(d,'sleep')?Math.min(20,(sl/8)*20):null,energy:fieldTracked(d,'energy')?Math.min(10,(en/7)*10):null,bth:bth,gym:d.gym||!logIsGymDay(d,when)?20:(!d.working?10:0),protein:proteinTracked(d)?Math.min(1,(parseFloat(d.protein)||0)/goals.protein)*15:null,water:fieldTracked(d,'water')?Math.min(1,(parseFloat(d.water)||0)/goals.water)*5:null};
 }
+// A finished BTH task makes an otherwise empty day gradeable, using the three-habit rule.
+function gradeHasData(d,when){return !!d&&!d.off&&(hasLogData(d)||bthCredit(d,when)==='task');}
 function scoreDay(d,when){
-  if(!d||d.off||!hasLogData(d))return null;
+  if(!gradeHasData(d,when))return null;
   var p=scoreParts(d,when),max=50+(p.sleep===null?0:20)+(p.energy===null?0:10)+(p.protein===null?0:15)+(p.water===null?0:5),pts=(p.sleep||0)+(p.energy||0)+p.bth+p.gym+(p.protein||0)+(p.water||0);
   return Math.round(Math.min(100,pts/max*100));
 }
@@ -2723,8 +2725,8 @@ function reviewDate(key){var d=operatorDate(key);return ['Jan','Feb','Mar','Apr'
 // One week's grade, or null when it has fewer than 2 logged days. The review shows it; the empty current week
 // quotes last week's, because on a Monday that is the grade he opened the page for (round 13, breaks C6).
 function weekGrade(keys,pend,quietRv,bthDone,asIfShut){
-  var logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||hasLogData(d.log));});
-  if(logs.filter(function(d){return hasLogData(d.log);}).length<2)return null;
+  var logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||gradeHasData(d.log,d.key));});
+  if(logs.filter(function(d){return gradeHasData(d.log,d.key);}).length<2)return null;
   // Round 21 (breaks C9): a day left unanswered is a day off for the grade too, not a 0.
   // Round 18 (breaks C3): a blank gym day in his usual rhythm graded as a whole day at 0 and turned an all-good week into
   // an F. It now counts as a missed session: his average logged day without the gym part (20 of 100). asIfShut grades
@@ -2737,8 +2739,8 @@ function weekGrade(keys,pend,quietRv,bthDone,asIfShut){
 function gapGymOpen(k){var lg=gapLogAt(k);return k<todayKey()&&!lg.off&&!gymDone(lg)&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&!gapGymWeekShut(k)&&!gapGymWeek(k);}
 function gapGymDueLabel(k){var p=k.split('-').map(Number),due=dateKey(new Date(p[0],p[1]-1,p[2]+6,12));return due===todayKey()?'today':'by '+dayLabel(due);}
 function renderWeekReview(){
-  var pend=gapPending(),quietRv=gapQuietGraded(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||hasLogData(d.log));});
-  var loggedDays=logs.filter(function(d){return hasLogData(d.log);}).length,offWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&!lg.offAuto;}).length,lapsedWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&lg.offAuto;}).length;
+  var pend=gapPending(),quietRv=gapQuietGraded(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||gradeHasData(d.log,d.key));});
+  var loggedDays=logs.filter(function(d){return gradeHasData(d.log,d.key);}).length,offWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&!lg.offAuto;}).length,lapsedWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&lg.offAuto;}).length;
   var listLate='';if(reviewOffset===0){var llv=rankView(),llToday=ckToday(),llOld=llv.ranked.filter(function(t){return rankOldBy(t,llToday)>0;}),llN=llOld.length,llB=llv.oldBehind.length,llDead=llOld.filter(function(t){var d=rankDue(t);return !!d&&rankDays(llToday,d)>=RANK_DEAD_DAYS;}).length;if(llN)listLate='<div class="input-sub" id="review-list-late" style="margin-top:6px;line-height:1.5;">'+(loggedDays<2?'Your list: ':'This grade is your habits, not your list. ')+llN+(llN===1?' task is':' tasks are')+(llDead===llN?' 3+ weeks late':' more than a week late'+(llDead?', '+llDead+' of them 3+ weeks':''))+'. '+(llB===llN?(llN===1?'It is':'They are')+' under OLD on Today.':llB?llB+(llB===1?' waits':' wait')+' under OLD on Today.':(llN===1?'It is':'They are')+' on your list on Today.')+'</div>';}
   var html='<div class="tw-weeknav review-weeknav"><button class="btn-secondary" onclick="reviewShift(-1)"'+(reviewAtFirst()?' disabled':'')+'>◀ LAST WEEK</button><span class="review-range" aria-label="'+esc(keys[0]+' to '+keys[6])+'"><span>'+esc(reviewDate(keys[0]))+'</span> – <span>'+esc(reviewDate(keys[6]))+'</span></span><button class="btn-secondary" onclick="reviewShift(1)"'+(reviewOffset===0?' disabled':'')+'>NEXT WEEK ▶</button></div><div class="card grade-card">';
   if(loggedDays<2){var lastWk=reviewOffset===0&&!reviewAtFirst()?weekGrade(weekKeys(-1),pend,quietRv,bthDone):null;html+='<div class="no-data"><div style="color:var(--ink);font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;margin-bottom:4px;">'+(offWk>=5?'No grade this week':reviewOffset<0?'No grade for this week':'No grade yet')+'</div>'+(offWk>=5?offWk+' days off. A grade needs 2 logged days.':reviewOffset<0?(loggedDays?'Only 1 day logged. A grade needs 2.':'No days logged.'):'Log at least 2 days to see your weekly grade.')+(lastWk?'<div id="review-last" style="color:var(--ink);margin-top:10px;">Last week: '+lastWk.grade+' · '+lastWk.avg+'/100'+(lastWk.pendWk?' · '+lastWk.pendWk+' not answered yet':'')+'</div>':'')+'</div>'+listLate;}
