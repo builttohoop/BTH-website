@@ -40,13 +40,13 @@ test('V204 N1 MISSED confirms once, cancellation preserves days and streaks, sav
 });
 test('V205 N2 gold link prioritizes unanswered days and hold controls remain three large targets',()=>{
  const c=waiting();c.setLog(c.OPERATOR_STATE.activeDayId,{...FULL});assert.equal(c.welcomeBackHtml(),'');c.setLog('2026-11-01',{off:true,offAuto:true});c.save('bth_gap_lapsed',['2026-11-01']);
- const n=c.unansweredCounts().total;assert.ok(n);assert.equal(text(c.gapBannerHtml()),`${n} days still to answer · 1 now counts as days off ↓`);
+ const n=c.unansweredCounts().total;assert.ok(n);assert.equal(text(c.gapBannerHtml()),`${n} days not answered ↓`);
  let target='';const hold={scrollIntoView(){target='hold';}},lapsed={scrollIntoView(){target='lapsed';}};c.document.getElementById=id=>id==='today-hold'?hold:id==='gap-lapsed'?lapsed:null;c.gapJump();assert.equal(target,'hold');
  const h=c.todayHoldHtml(),buttons=[...h.matchAll(/<button[^>]*>/g)];assert.equal(buttons.length,3);for(const [i,handler] of ['catchUpDay(', 'holdOff()', 'holdMissed()'].entries()){assert.ok(buttons[i][0].includes(handler));assert.match(buttons[i][0],/min-height:40px/);}assert.match(h,/margin-top:6px/);assert.equal(c.todayHoldHtml(true),'');
- c.save('bth_gap_lapsed',[]);assert.equal(text(c.gapBannerHtml()),`${n} days not answered in total ↓`);
- c.save('bth_gap_lapsed',['2026-11-01']);c.dismissGap(Object.keys(c.gapPending()).sort().at(-1));assert.equal(text(c.gapBannerHtml()),'1 day now counts as days off ↓');c.document.getElementById=id=>id==='gap-lapsed'?lapsed:null;c.gapJump();assert.equal(target,'lapsed');
+ c.save('bth_gap_lapsed',[]);assert.equal(text(c.gapBannerHtml()),`${n} days not answered ↓`);
+ c.save('bth_gap_lapsed',['2026-11-01']);c.dismissGap(Object.keys(c.gapPending()).sort().at(-1));assert.equal(text(c.gapBannerHtml()),'');c.document.getElementById=id=>id==='gap-lapsed'?lapsed:null;c.gapJump();assert.equal(target,'lapsed');
  // While the NOT LOGGED card is on screen it asks for the days itself, so the link points at the card.
- const w=waiting();w.setLog('2026-11-01',{off:true,offAuto:true});w.save('bth_gap_lapsed',['2026-11-01']);assert.ok(w.welcomeBackHtml());assert.equal(text(w.gapBannerHtml()),'2 days not logged · were they days off? ↓');
+ const w=waiting();w.setLog('2026-11-01',{off:true,offAuto:true});w.save('bth_gap_lapsed',['2026-11-01']);assert.ok(w.welcomeBackHtml());assert.equal(text(w.gapBannerHtml()),'2 days not answered ↓');
 });
 test('V206 N3 missed day and BACK TO TODAY start at top; refused date leaves scroll alone',()=>{
  const c=app(),tab=c.el('tab-today');tab.scrollTop=1677;assert.equal(c.catchUpDay('2026-11-15'),true);assert.equal(tab.scrollTop,0);tab.scrollTop=1677;c.returnToToday();assert.equal(tab.scrollTop,0);tab.scrollTop=1677;assert.equal(c.catchUpDay('2026-10-01'),false);assert.equal(tab.scrollTop,1677);

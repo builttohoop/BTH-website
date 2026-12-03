@@ -81,7 +81,7 @@ test('V144 usual skips still are not graded as zero',()=>{
 
 test('V145 the lapse card explains zero scores and the lapse keeps streaks',()=>{
   const c=owner();c.setOffRange('2026-11-23','2026-12-07');const before=plain(c.updateBests().cur);lapse(c);
-  assert.match(text(c.lapseHtml()),/Your streaks keep going\. Those days are left out of the week grade\./);
+  assert.match(text(c.lapseHtml()),/They end no streak and are left out of the week grade\./);
   assert.ok(c.gapLapsed().length>=3);const after=plain(c.updateBests().cur);
   for(const key of ['bth','gym','read'])assert.equal(after[key],before[key],key+' kept');
 });

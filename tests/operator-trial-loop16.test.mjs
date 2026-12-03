@@ -55,7 +55,7 @@ test('V131 change C1: the open after his first asked days turn into days off kee
   const c=partTimer('2027-01-28'),i=firstLapse(c);
   assert.ok(i>0,'the notice showed on some open');
   const [k,cur,,lapse]=c.seen[i],prev=c.seen[i-1];
-  assert.match(lapse,/Your streaks keep going/);
+  assert.match(lapse,/It ends no streak and is left out of the week grade/);
   assert.equal(cur.bth,prev[1].bth+1,prev[0]+' '+JSON.stringify(prev[1])+' -> '+k+' '+JSON.stringify(cur));
   const first=lapse.match(/[A-Z][a-z]{2} \d+\b/)[0];
   assert.match(c.seen[i+2][3],new RegExp(first),'days that lapse later join the notice it already shows');

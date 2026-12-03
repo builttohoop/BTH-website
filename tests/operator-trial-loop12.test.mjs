@@ -51,7 +51,7 @@ test('V91 breaks C1 / nights C2: past the deadline an unanswered day counts as a
   const h=text(c.lapseHtml());
   assert.match(h,/COUNTED AS DAYS OFF/);assert.match(h,/Friday, Nov 13 – Sunday, Nov 15 were never answered, so they now count as days off/);
   assert.match(h,/THEY WERE MISSED/);assert.doesNotMatch(h,/COUNTED AS MISSED/);
-  assert.match(text(c.gapBannerHtml()),/^4 days still to answer · 3 now count as days off ↓$/);
+  assert.equal(c.gapBannerHtml(),'');
 });
 
 test('V92 THEY WERE MISSED on the notice counts them as missed, for good',()=>{
@@ -74,7 +74,7 @@ test('V93 change C6: no "holding streaks" clause when no streak depends on the u
 test('V94 change C6: the banner count and the streak-line count are the same number',()=>{
   const c=partTimer('2026-11-28');const u=c.unansweredCounts();
   assert.equal(u.total,u.held,'every unanswered day holds until its deadline');
-  const n=u.total;assert.match(text(c.gapBannerHtml()),new RegExp('^'+n+' days? not answered'));
+  const n=u.total;assert.match(text(c.gapBannerHtml()),/^2 days not answered ↓$/);
   assert.match(c.todayStreakText(c.updateBests()),new RegExp(' '+n+' unanswered days? still holding streaks'));
 });
 

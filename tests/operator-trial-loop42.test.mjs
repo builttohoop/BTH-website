@@ -74,7 +74,7 @@ test('V332 inferred placement is deterministic and distinguishes occupied time f
     const ag=c.dayAgenda(DAY,c.calCache().events,c.hubLoad().tasks);
     assert.equal(ids(ag.blocks[0].tasks),'a');assert.equal(ids(ag.loose),'z,late');assert.equal(ag.clash.z,'taken');assert.equal(ag.clash.late,'full');
     const h=text(c.ckDayHtml(DAY,c.hubLoad().tasks).split('Outside a block')[1]);
-    assert.match(h,/4:00 PM · TIME TAKEN BTH z/);assert.match(h,/5:45 PM · BLOCK FULL BTH late/);
+    assert.match(h,/4:00 PM · TIME TAKEN BTH z/);assert.match(h,/5:45 PM · PAST BLOCK END BTH late/);
   }
   {
     const c=app(seed([task('later','16:15',null),task('earlier','16:00','16:00'),task('edge','17:30','18:00')]),NOW);
@@ -103,7 +103,7 @@ test('V334 a finished task is never pushed out of its block, and the task saved 
     const c=app(seed([task('a-open','16:00',null),task('z-done','16:00',null,{status:'done',title:'Sent the invoice'})]),NOW);
     const ag=c.dayAgenda(DAY,c.calCache().events,c.hubLoad().tasks);
     assert.equal(ids(ag.blocks[0].tasks),'a-open,z-done');assert.equal(ag.loose.length,0);assert.equal(Object.keys(ag.clash).length,0);
-    const h=c.ckDayHtml(DAY,c.hubLoad().tasks);assert.doesNotMatch(h,/TIME TAKEN|BLOCK FULL|Outside a block/);
+    const h=c.ckDayHtml(DAY,c.hubLoad().tasks);assert.doesNotMatch(h,/TIME TAKEN|PAST BLOCK END|Outside a block/);
     assert.match(text(h),/1 task · 30 of 180 min/);
   }
   {
@@ -140,6 +140,6 @@ test('V335 edges of a typed time: back to back fits, a long placed task holds it
     const c=app(seed([task('after','18:00',null,{title:'Call the editor'})]),NOW),ag=c.dayAgenda(DAY,c.calCache().events,c.hubLoad().tasks);
     assert.equal(ag.blocks[0].tasks.length,0);assert.equal(ids(ag.loose),'after');assert.equal(Object.keys(ag.clash).length,0);
     const h=text(c.ckDayHtml(DAY,c.hubLoad().tasks).split('Outside a block')[1]);
-    assert.match(h,/^\s*6:00 PM Call the editor/);assert.doesNotMatch(h,/TIME TAKEN|BLOCK FULL/);
+    assert.match(h,/^\s*6:00 PM Call the editor/);assert.doesNotMatch(h,/TIME TAKEN|PAST BLOCK END/);
   }
 });

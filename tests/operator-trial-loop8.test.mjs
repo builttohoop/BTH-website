@@ -65,8 +65,8 @@ test('V39 the hold runs to a date 14 days after the ask, never moves to the top,
   assert.equal(c.todayHoldHtml(true)+c.todayHoldHtml(),'','spent: no more hold line');
   const L=text(c.lapseHtml());
   assert.ok(c.gymCutKey(),'round 20: the daily fixture has an unlogged gym day, so Gym restarted and the card says so');
-  assert.match(L,/^COUNTED AS DAYS OFF .*were never answered, so they now count as days off\. Those days end no streak; Gym restarted for another reason, shown under your streaks\. Those days are left out of the week grade\. Days off\? Mark them off below\. If you missed them, say so\. OK THEY WERE MISSED$/);
-  assert.match(c.gapBannerHtml(),/2 days now count as days off/);
+  assert.match(L,/^COUNTED AS DAYS OFF .*were never answered, so they now count as days off\. They end no streak and are left out of the week grade\. Days off\? Mark them off below\. If you missed them, say so\. OK THEY WERE MISSED$/);
+  assert.equal(c.gapBannerHtml(),'');
   assert.equal(c.dayState('2026-11-10'),'off');assert.equal(c.getLog('2026-11-10').offAuto,true);
   assert.ok(c.readStreak()>held,'the streak was not broken: '+held+' -> '+c.readStreak());
   // OK clears the notice; the days stay off.
@@ -136,7 +136,7 @@ test('V45 the gap banner sits above the running list and names what is waiting',
   daily(c,'2026-10-20','2026-11-13');openOn(c,'2026-11-13');logToday(c);
   assert.equal(c.gapBannerHtml(),'','nothing waiting: no banner');
   openOn(c,'2026-11-21');
-  assert.match(c.gapBannerHtml(),/id="gap-jump"[^>]*onclick="gapJump\(\)">7 days not logged · were they days off\? ↓</);
+  assert.match(c.gapBannerHtml(),/id="gap-jump"[^>]*onclick="gapJump\(\)">7 days not answered ↓</);
   const src=c.renderCockpitHtml?String(c.renderCockpitHtml):'';
   assert.match(src,/gapBannerHtml\(\)\+ckNowHtml\(\)\+rankListHtml\(\)\+lapseHtml\(\)\+welcomeBackHtml\(\)\+todayHoldHtml\(true\)/);
 });

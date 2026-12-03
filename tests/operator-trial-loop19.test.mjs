@@ -125,5 +125,5 @@ test('V165 breaks C2: a tick on a day the routine does not ask for pins nothing'
   const today=c.OPERATOR_STATE.activeDayId;
   c.toggleField('gym');
   assert.equal(c.getLog(today).gym,true);assert.equal(c.getLog(today).gymDay,undefined,'Tuesday is not a gym day: nothing is pinned');
-  assert.equal(c.gymStreak(),0,'extra gym on a rest day does not start a streak (unchanged)');
+  assert.equal(c.gymStreak(),1,'round 28 (quick C10): a session on a rest day counts one');
 });

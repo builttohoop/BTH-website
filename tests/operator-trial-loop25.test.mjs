@@ -35,7 +35,7 @@ test('V196 L1 six scattered unanswered days use one date and keep all four butto
   }
   const h=c.welcomeBackHtml(),copy=text(h.match(/<div class="input-sub"[^>]*>([\s\S]*?)<\/div>/)[1]);
   assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),gaps);
-  assert.equal(copy,'6 days not logged since Friday, Nov 13. Were they days off? Days off skip grades and streaks. Only the last 7 days can still be logged.');
+  assert.equal(copy,'6 of the last 13 days not logged. Were they days off? Days off skip grades and streaks. Only the last 7 days can still be logged.');
   for(const day of gaps.slice(1))assert.ok(!copy.includes(c.formatDate(c.operatorDate(day))),day);
   assert.doesNotMatch(h,/before this time away/);
   assert.deepEqual([...h.matchAll(/<button[^>]*onclick="([^"]*)"[^>]*>(.*?)<\/button>/g)].map(m=>[m[1],text(m[2])]),[

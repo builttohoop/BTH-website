@@ -167,7 +167,7 @@
     #tab-today.ck-ro [disabled]{pointer-events:none;}
     .ck-view-pin,body.operator-amber .tab > .ck-view-pin{position:sticky;top:0;z-index:20;background:linear-gradient(var(--gold-bg),var(--gold-bg)) var(--white);}
     .yesterday-text{font-size:12px;color:var(--gold-text);font-weight:700;}
-    .yesterday-back{font-size:11px;color:var(--muted);cursor:pointer;}
+    .yesterday-back{font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;flex:none;margin-left:10px;display:flex;align-items:center;}
     #today-micro{font-family:'DM Sans',sans-serif;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4;font-weight:500;}
     .divider{height:1px;background:var(--gray);margin:14px 0;}
     .no-data{text-align:center;padding:32px 16px;color:var(--muted);font-size:13px;}
@@ -731,7 +731,14 @@ function bthOpenHtml(sb){if(!sb||!sb.cur||!sb.cur.bth)return '';var o=bthOpenDay
   if(o.length>3)html+='<div class="input-sub" style="margin-top:6px;">'+(o.length-3)+' more '+(o.length-3===1?'day':'days')+' to answer after these.</div>';return html;}
 function bthAnswer(k,a){if(!/^\d{4}-\d{2}-\d{2}$/.test(k||''))return false;if(a==='off')return setOffDays([k],true)>0;var l=getLog(k)||{};l.habits=l.habits&&typeof l.habits==='object'?l.habits:{};l.habits.bthBlock=a==='yes';l.habitsV=2;setLog(k,l);persistOperator();renderToday();toast(dayLabelFar(k)+(a==='yes'?': BTH done':': no BTH work'));return true;}
 function bthOpenText(){var o=bthOpenDays();if(!o.length)return '';return ' · BTH holds: '+o.map(formatDayLabel).join(', ')+(o.length===1?' has':' have')+' no BTH answer yet';}
-function bthStreak(){var done=hubDoneDayMap(),n=0,hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(lg.off){if(bthDid(lg,k,done))n++;return;}if(bthWorkDay(lg,k,done)){n++;return;}if(inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done)||bthRest(k,done))return;return false;});return n;}
+function bthRun(){var done=hubDoneDayMap(),n=0,first='',hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(lg.off){if(bthDid(lg,k,done)){n++;first=k;}return;}if(bthWorkDay(lg,k,done)){n++;first=k;return;}if(inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done)||bthRest(k,done))return;return false;});return{n:n,first:first};}
+function bthStreak(){return bthRun().n;}
+// Round 28 (nights C2 "52 straight? I barely touched this all summer. If the number can't go down, it's not telling me
+// anything"; change C3 "a streak means days in a row"): days off, days still held and days that quietly became days off
+// never end a streak, so two nights a month for a year read BTH 52. The number stays: it is days of BTH work with no
+// missed day between them. When the days between outnumber the days worked, one line says how far apart they are.
+function streakSpanHtml(id){var r=bthRun();if(r.n<7)return '';var a=operatorDate(r.first),b=operatorDate(OPERATOR_STATE.activeDayId);a.setHours(12);b.setHours(12);var span=Math.round((b-a)/864e5)+1;if(span-r.n<=r.n)return '';
+  return '<div class="input-sub" id="'+id+'" style="margin-top:6px;line-height:1.5;">BTH '+r.n+' is '+r.n+' days of BTH work in the last '+span+' days. Days off and days never answered do not end a streak, and they add nothing to it.</div>';}
 // Round 23 (quick C3, major): a finished BTH task counted for the streak and the week but the day graded F with no
 // BTH points and the habit read unticked. The app's own line is "BTH counts a day with BTH work done, BTH hours logged
 // or a BTH task finished", so the grade, the full day, the habits card and the report read it the same way.
@@ -741,8 +748,11 @@ function habitOn(log,h){return h.field?!!log[h.field]:!!(log.habits&&log.habits[
 // Whether Today talks in habits (x/3) or the old six boxes: a day already scored on habits, or, once the
 // cockpit is on, a day with none of the six boxes ticked.
 function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&&!BTH_ITEMS.some(function(it){return log[it.key];});}
-// Gym counts only on scheduled gym days. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
-function gymWalk(visit){var live=getSchedule(),hist=load('bth_sched_hist')||[],act=OPERATOR_STATE&&OPERATOR_STATE.activeDayId?dateKey(operatorDate(OPERATOR_STATE.activeDayId)):'',listAt=function(k){if(act&&k<=act)for(var i=0;i<hist.length;i++)if(hist[i]&&hist[i].until>=k&&Array.isArray(hist[i].sched))return hist[i].sched;return live;},hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off&&!gymDone(lg))return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:listAt(dateKey(d)).some(function(i){return isGymItem(i)&&schedOnHabitDay(i,d.getDay());});if(!scheduled)return;var k=dateKey(d);if(gymDone(lg))return visit(k,true);if(inProgress||hold[k]||(hasLogData(lg)||gapTaskActive()[k])&&(!gapGymWindowShut(k)||gapGymMoved(k))||quiet(k)&&!gapGymBlank(k))return;return visit(k,false);});}
+// Only a scheduled gym day can end the Gym streak. A closed day keeps the gym-day answer it had then (log.gymDay, ISS-0434).
+// Round 28 (quick C10, breaks C2): he moved his sessions to days the routine calls rest days. Training showed a tick,
+// the review said the session covered the missed gym day, and Gym stayed 0 for six months. A session on a rest day now
+// counts one, like any session: the streak is sessions in a row with no gym day left uncovered.
+function gymWalk(visit){var live=getSchedule(),hist=load('bth_sched_hist')||[],act=OPERATOR_STATE&&OPERATOR_STATE.activeDayId?dateKey(operatorDate(OPERATOR_STATE.activeDayId)):'',listAt=function(k){if(act&&k<=act)for(var i=0;i<hist.length;i++)if(hist[i]&&hist[i].until>=k&&Array.isArray(hist[i].sched))return hist[i].sched;return live;},hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off&&!gymDone(lg))return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:listAt(dateKey(d)).some(function(i){return isGymItem(i)&&schedOnHabitDay(i,d.getDay());});var k=dateKey(d);if(gymDone(lg))return visit(k,true);if(!scheduled)return;if(inProgress||hold[k]||(hasLogData(lg)||gapTaskActive()[k])&&(!gapGymWindowShut(k)||gapGymMoved(k))||quiet(k)&&!gapGymBlank(k))return;return visit(k,false);});}
 // Round 20 (quick C1): a gym day opened only to finish a task gets the same two days as a logged or blank one.
 // Before, task activity with nothing logged made the day neither quiet nor logged, and Gym ended the next morning.
 function gymStreak(){var n=0;gymWalk(function(k,ok){if(ok){n++;return;}return false;});return n;}
@@ -754,7 +764,10 @@ function gymStreak(){var n=0;gymWalk(function(k,ok){if(ok){n++;return;}return fa
 // bounded = it reached one, so answering every named day brings the old streak back. With none in reach only the
 // days inside the 14 are named and the card makes no promise.
 function gymCutBack(n){var d=operatorDate(OPERATOR_STATE.activeDayId);d.setHours(12);d.setDate(d.getDate()-n);return dateKey(d);}
-function gymCutMin(){return gymCutBack(14);}
+// Round 28 (breaks C1, quick C7, majors): he missed gym days, then went away for two weeks. Back on the phone Gym read 0
+// and the card was silent, because the days away had used up its 14 days. A day the app itself does not count (marked
+// off, or still held for an answer) no longer uses up the reach: the card looks back 14 counted days, six weeks at most.
+function gymCutMin(){var hold=STREAK_FIRM?{}:streakHold(),n=14,i=1,k;for(;i<=n&&n<42;i++){k=gymCutBack(i);if(gapLogAt(k).off||hold[k])n++;}return gymCutBack(n);}
 function gymCutRun(){var out=[],bounded=false,min=gymCutMin(),floor=gymCutBack(42),open=dayLabelOf(OPERATOR_STATE.activeDayId);gymWalk(function(k,ok){if(k<(out.length?floor:min))return false;if(ok){if(!out.length)return;bounded=true;return false;}if(k>=open)return false;out.push(k);});if(!bounded)out=out.filter(function(k){return k>=min;});return{keys:out.sort(),bounded:bounded};}
 function gymCutKeys(){return gymCutRun().keys;}
 function gymCutKey(){var ks=gymCutKeys();return ks.length?ks[ks.length-1]:null;}
@@ -763,10 +776,13 @@ function gymCutKey(){var ks=gymCutKeys();return ks.length?ks[ks.length-1]:null;}
 // Round 22 (quick C12): behind the cut, Thu and Fri were never answered and their hold had run out, so marking the
 // cut day off alone could not bring a 73-day run back and nothing was named. Up to 7 such blank days behind it
 // are named with it, and one button marks them all off.
-function bthCutKey(){var done=hubDoneDayMap(),hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn(),min=catchUpMin(),cut=null,prior=0,blank=[];walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(lg.off){if(cut&&bthDid(lg,k,done))prior++;return;}var ok=bthWorkDay(lg,k,done);if(cut){if(ok){prior++;return;}if(hold[k]||quiet(k)||bthOpen(lg,k,done)||bthRest(k,done))return;if(!prior&&!hasLogData(lg)&&blank.length<7){blank.push(k);return;}return false;}if(ok||inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done)||bthRest(k,done))return;if(k<min&&!bthLateOk(k,done)||!hasLogData(lg))return false;cut=k;});return cut&&prior>=3&&(catchUpOk(cut)||bthLateOk(cut,done))?{k:cut,n:prior,blank:blank}:null;}
+// Round 28 (nights C1): a seen, empty day in the catch-up week also gets the restart question, unless called missed.
+// An empty day that gets this far was opened (one he never opened is held or quiet, and left the walk above); the
+// seven-day limit is the catchUpOk test at the end, since a seen cut may not use the 14-day late path.
+function bthCutKey(){var done=hubDoneDayMap(),hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn(),min=catchUpMin(),cut=null,prior=0,blank=[],seen=false;walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(lg.off){if(cut&&bthDid(lg,k,done))prior++;return;}var ok=bthWorkDay(lg,k,done);if(cut){if(ok){prior++;return;}if(hold[k]||quiet(k)||bthOpen(lg,k,done)||bthRest(k,done))return;if(!prior&&!hasLogData(lg)&&blank.length<7){blank.push(k);return;}return false;}if(ok||inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done)||bthRest(k,done))return;if(!hasLogData(lg)){if(k<=(gapFloor()||''))return false;seen=true;}else if(k<min&&!bthLateOk(k,done))return false;cut=k;});return cut&&prior>=3&&(catchUpOk(cut)||!seen&&bthLateOk(cut,done))?{k:cut,n:prior,blank:blank,seen:seen}:null;}
 function bthLateOk(k,done){var d=operatorDate(OPERATOR_STATE.activeDayId);d.setHours(12);d.setDate(d.getDate()-14);return k>=dateKey(d)&&k<dayLabelOf(OPERATOR_STATE.activeDayId)&&!bthAnswered(getLog(k),k,done);}
-function bthCutHtml(){var c=bthCutKey();if(!c)return '';var day=formatDayLabel(c.k),b=(c.blank||[]).slice().sort(),keys=[c.k].concat(b);if(!b.length)return '<div class="input-sub" id="bth-cut" style="margin-top:6px;">BTH restarted after '+esc(day)+': logged with no BTH work, after a '+c.n+'-day run. Did BTH work that day, or was it a day off? Either answer brings the streak back.<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-secondary" id="bth-cut-yes" onclick="bthAnswer(\''+c.k+'\',\'yes\')">I DID BTH WORK</button><button class="btn-secondary" id="bth-cut-off" onclick="bthCutOff(\''+c.k+'\')">DAY OFF</button></div></div>';
-  var names=b.length<=2?b.map(function(k){return dayLabelFar(k);}).join(' and '):b.length+' days';return '<div class="input-sub" id="bth-cut" style="margin-top:6px;">BTH restarted after '+esc(day)+': logged with no BTH work, after a '+c.n+'-day run, and '+esc(names)+' before it '+(b.length===1?'was':'were')+' never answered. Sick, resting or away? Mark '+(keys.length===2?'both':'all '+keys.length)+' off and the streak comes back.<button class="btn-secondary" id="bth-cut-off" style="margin-top:8px;" onclick="bthCutOff(\''+keys.join(',')+'\')">MARK THE '+keys.length+' DAYS OFF</button></div>';}
+function bthCutHtml(){var c=bthCutKey();if(!c)return '';var day=c.k<=catchUpMin()?dayLabelFar(c.k):formatDayLabel(c.k),b=(c.blank||[]).slice().sort(),keys=[c.k].concat(b),wording=c.seen?'opened with nothing logged':'logged with no BTH work',article=/^(8\d*|11|18)$/.test(String(c.n))?'an':'a';if(!b.length)return '<div class="input-sub" id="bth-cut" style="margin-top:6px;">BTH restarted after '+esc(day)+': '+wording+', after '+article+' '+c.n+'-day run. Did BTH work that day, or was it a day off? Either answer brings the streak back.<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-secondary" id="bth-cut-yes" onclick="bthAnswer(\''+c.k+'\',\'yes\')">I DID BTH WORK</button><button class="btn-secondary" id="bth-cut-off" onclick="bthCutOff(\''+c.k+'\')">DAY OFF</button></div></div>';
+  var names=b.length<=2?b.map(function(k){return dayLabelFar(k);}).join(' and '):b.length+' days';return '<div class="input-sub" id="bth-cut" style="margin-top:6px;">BTH restarted after '+esc(day)+': '+wording+', after '+article+' '+c.n+'-day run, and '+esc(names)+' before it '+(b.length===1?'was':'were')+' never answered. Sick, resting or away? Mark '+(keys.length===2?'both':'all '+keys.length)+' off and the streak comes back.<button class="btn-secondary" id="bth-cut-off" style="margin-top:8px;" onclick="bthCutOff(\''+keys.join(',')+'\')">MARK THE '+keys.length+' DAYS OFF</button></div>';}
 function bthCutOff(k){return setOffDays(String(k).split(','),true);}
 // The card takes the answer itself: I TRAINED counts the session, DAY OFF marks the day off. The old LOG <DAY>'S GYM
 // button opened a late log for one day, reached back 7 days only, and gave a sick day no answer.
@@ -857,7 +873,7 @@ function renderToday(){
   if(operatorAmber)html='<div class="page-head today-head"><div class="amber-wordmark">BTH <span>OPERATOR</span></div><div class="page-sub">'+formatDate(dateD)+'</div></div>'+endsLine+'<div id="today-micro"></div>'+(notActive?amberTodayHero()+amberMetrics(log,goals):'');
   if(late){var nx=catchUp?catchUpNext(dayLabelOf(activeLogKey)):'';html+='<div class="yesterday-banner" id="late-banner" style="flex-wrap:wrap;gap:8px;"><div class="yesterday-text"><b>Logging to '+esc(formatDate(dateD))+'</b>, not today. What you enter here saves to that day.</div><div style="display:flex;flex-wrap:wrap;gap:8px;">'+(nx?'<button class="btn-secondary" id="late-next" style="width:auto;margin:0;" onclick="catchUpDay(\''+nx+'\')">NEXT · '+esc(formatDayLabel(nx)).toUpperCase()+' '+esc(nx.slice(5).replace('-','/'))+'</button>':'')+'<button class="btn-secondary" id="late-back" style="width:auto;margin:0;" onclick="returnToToday()">BACK TO TODAY</button></div></div>';}
   var lateNote=late?lateStreakNote():'';html+=lateNote;
-  if(isYest){html+='<div class="yesterday-banner ck-view-pin"><div class="yesterday-text">Viewing another operator day · read only</div><div class="yesterday-back" role="button" tabindex="0" onclick="returnToToday()">← Active Day</div></div>';if(catchUpOk(activeLogKey))html+='<button class="btn-secondary" id="catch-up-here" data-keep style="margin:0 0 10px;" onclick="catchUpDay(\''+dayLabelOf(activeLogKey)+'\')">'+(hasLogData(log)?'EDIT THIS DAY':'LOG THIS DAY')+'</button>';}
+  if(isYest){html+='<div class="yesterday-banner ck-view-pin"><div class="yesterday-text">Viewing another operator day · read only</div><div class="yesterday-back" role="button" tabindex="0" onclick="returnToToday()">← Back to today</div></div>';if(catchUpOk(activeLogKey))html+='<button class="btn-secondary" id="catch-up-here" data-keep style="margin:0 0 10px;" onclick="catchUpDay(\''+dayLabelOf(activeLogKey)+'\')">'+(hasLogData(log)?'EDIT THIS DAY':'LOG THIS DAY')+'</button>';}
   // The open day leads with the BTH cockpit; health, the log and Ty Week sit below it (BTH first, rest behind).
   if(!notActive)html+=(log.off?dayOffHtml():'')+renderCockpitHtml(log)+'<div class="section-label ck-section" id="health-log">HEALTH + LOG</div>'+(operatorAmber?amberTodayHero()+amberMetrics(log,goals):'');
   html+=twTodayCardHtml();
@@ -871,7 +887,7 @@ function renderToday(){
     +'<div class="bar-wrap"><div class="bar-fill '+(waterPct>=100?'bar-green':'bar-blue')+'" id="water-bar" style="width:'+waterPct+'%"></div></div></div>';
   html+='<div class="card amber-logged"><div class="card-title">LOGGED '+(notActive?formatDate(dateD).split(',')[0].toUpperCase():'TODAY')+'</div>';
   // The streak number where Ty logs (ISS-0556). Current streaks, so only on the open day.
-  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+bthOpenHtml(sb)+gymCutHtml()+bthCutHtml()+todayHoldHtml();
+  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+bthOpenHtml(sb)+gymCutHtml()+bthCutHtml()+streakSpanHtml('streak-span')+todayHoldHtml();
   // Each row follows any schedule item that plays its part, matched by id or by name: a deleted
   // starter Gym plus a new "Lift" still gets the gym row (ISS-0548, ISS-0462). Deleting every
   // matching item still hides the row; its old logs stay saved (OD14).
@@ -955,15 +971,19 @@ function gapGymWindowShut(k){var p=k.split('-').map(Number);return dateKey(new D
 // day he never opened ended Gym while BTH and Read held over the same day. An unopened gym day now holds Gym, and is not
 // graded, when he logged a session within six days either side. With no session that week it still ends Gym and counts
 // as a gym day with no session (round 16 change C12: an owner who never trains does not keep a Gym streak).
-function gapGymWeek(k){var p=k.split('-').map(Number);for(var o=-6;o<=6;o++){if(o&&gymDone(gapLogAt(dateKey(new Date(p[0],p[1]-1,p[2]+o,12)))))return true;}return false;}
-// Round 22 (change C1 major, breaks C3): the six days after it are part of that week too, but a blank gym day was
+// Round 28 (change C1 major): the days after it stopped at six, so a weekend-only routine was told "train by Fri" (a
+// rest day) and the next Saturday's session came a day late: Gym 49 went to 1. A session now has seven days after the
+// gym day, the same weekday one week on, which is always a gym day for a weekly routine. Six days before it is unchanged.
+var GYM_WEEK_DAYS=7;
+function gapGymWeek(k){var p=k.split('-').map(Number);for(var o=-6;o<=GYM_WEEK_DAYS;o++){if(o&&gymDone(gapLogAt(dateKey(new Date(p[0],p[1]-1,p[2]+o,12)))))return true;}return false;}
+// Round 22 (change C1 major, breaks C3): the days after it are part of that week too, but a blank gym day was
 // judged two days after it, so Gym read 0 and came back once the weekend session was logged (54, 0, 55). It now
-// holds until those six days have passed, and Today names the day a session must land by.
-function gapGymWeekShut(k){var p=k.split('-').map(Number);return dateKey(new Date(p[0],p[1]-1,p[2]+6,12))<todayKey();}
+// holds until that week has passed, and Today names the day a session must land by.
+function gapGymWeekShut(k){var p=k.split('-').map(Number);return dateKey(new Date(p[0],p[1]-1,p[2]+GYM_WEEK_DAYS,12))<todayKey();}
 function gapGymBlank(k){var lg=gapLogAt(k);return !lg.off&&!gymDone(lg)&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&gapGymWindowShut(k)&&gapGymWeekShut(k)&&!gapGymWeek(k);}
 // Round 18 (nights C1): a planned gym day he logged without training read Gym 0 the next evening. It keeps its
 // two days like a blank one, and Today names the deadline.
-function gymDueText(){var t=todayKey(),p=t.split('-').map(Number),due='';[6,5,4,3,2,1].forEach(function(o){var k=dateKey(new Date(p[0],p[1]-1,p[2]-o,12)),lg=gapLogAt(k),dd='';if(lg.off||gymDone(lg)||!gapGymPlanned(k)||gapGymMoved(k))return;if(!hasLogData(lg)&&!gapTaskActive()[k]){if(!gapGymWeek(k))dd=dateKey(new Date(p[0],p[1]-1,p[2]-o+6,12));}else if(o<=2)dd=dateKey(new Date(p[0],p[1]-1,p[2]-o+2,12));if(dd&&(!due||dd<due))due=dd;});return due?' · Gym holds if you train '+(due===t?'today':'by '+formatDayLabel(due)):'';}
+function gymDueText(){var t=todayKey(),p=t.split('-').map(Number),due='';[7,6,5,4,3,2,1].forEach(function(o){var k=dateKey(new Date(p[0],p[1]-1,p[2]-o,12)),lg=gapLogAt(k),dd='';if(lg.off||gymDone(lg)||!gapGymPlanned(k)||gapGymMoved(k))return;if(!hasLogData(lg)&&!gapTaskActive()[k]){if(!gapGymWeek(k))dd=dateKey(new Date(p[0],p[1]-1,p[2]-o+GYM_WEEK_DAYS,12));}else if(o<=2)dd=dateKey(new Date(p[0],p[1]-1,p[2]-o+2,12));if(dd&&(!due||dd<due))due=dd;});return due?' · Gym holds if you train '+(due===t?'today':'by '+formatDayLabel(due)):'';}
 function gapQuietGraded(){var q=gapQuietFn();return function(k){return q(k)&&!gapGymBlank(k);};}
 function gapQuietFn(){return keep('quiet',gapQuietMake);}
 // Round 20 (change C1): an off day ends a run here. Skipped over, marking a sick day off joined the two short
@@ -1023,7 +1043,7 @@ function gapLapsed(){var L=load('bth_gap_lapsed')||[];return L.filter(function(k
 function lapseShown(){var L=gapLapsed();if(!L.length)return [];if(welcomeBackHtml())return [];
   var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),s=load('bth_gap_lapsed_seen')||[];if(s.indexOf(open)<0){s.push(open);save('bth_gap_lapsed_seen',s);}
   if(s.length>3){save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);return [];}return L;}
-function lapseHtml(){var L=lapseShown(),n=L.length;if(!n)return '';return '<div class="card" id="gap-lapsed" style="border-left-color:var(--gold);"><div class="card-title">COUNTED AS DAYS OFF</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+esc(n>7?n+' days between '+reviewDate(L.slice().sort()[0])+' and '+reviewDate(L.slice().sort()[n-1]):gapWhenText(L))+(n===1?' was':' were')+' never answered, so '+(n===1?'it now counts as a day off':'they now count as days off')+'. '+(gymCutKey()?(n===1?'That day ends':'Those days end')+' no streak; Gym restarted for another reason, shown under your streaks. ':'Your streaks keep going. ')+(n===1?'That day is':'Those days are')+' left out of the week grade. '+(n===1?'Day off? Mark it off below.':'Days off? Mark them off below.')+' If you missed '+(n===1?'it':'them')+', say so.</div><button class="btn-primary" onclick="lapseOk()">OK</button><button class="tw-link" onclick="lapseMissed()">'+(n===1?'IT WAS MISSED':'THEY WERE MISSED')+'</button></div>';}
+function lapseHtml(){var L=lapseShown(),n=L.length;if(!n)return '';return '<div class="card" id="gap-lapsed" style="border-left-color:var(--gold);"><div class="card-title">COUNTED AS DAYS OFF</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+esc(n>7?n+' days between '+reviewDate(L.slice().sort()[0])+' and '+reviewDate(L.slice().sort()[n-1]):gapWhenText(L))+(n===1?' was':' were')+' never answered, so '+(n===1?'it now counts as a day off':'they now count as days off')+'. '+(n===1?'It ends no streak and is':'They end no streak and are')+' left out of the week grade. '+(n===1?'Day off? Mark it off below.':'Days off? Mark them off below.')+' If you missed '+(n===1?'it':'them')+', say so.</div><button class="btn-primary" onclick="lapseOk()">OK</button><button class="tw-link" onclick="lapseMissed()">'+(n===1?'IT WAS MISSED':'THEY WERE MISSED')+'</button></div>';}
 // They are already off; this only clears the notice.
 function lapseOff(){var n=gapLapsed().length;lapseOk();return n;}
 function lapseOk(){save('bth_gap_lapsed',[]);save('bth_gap_lapsed_seen',[]);renderToday();return true;}
@@ -1042,8 +1062,8 @@ function lapseMissed(){
 function gapLeftText(k){var a=load('bth_gap_asked')||{},open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),due=gapDueOf(k),soon=k.filter(function(x){return gapDue(a[x]||open)===due;}),n=k.length,who=soon.length<n?gapWhenText(soon)+(soon.length===1?' counts':' count'):n===1?'it counts':'they count';
   return 'Left unanswered, '+who+' as '+(soon.length===1?'a day':'days')+' off after '+formatDate(operatorDate(due))+(soon.length<n?' and the rest later':'')+': your streaks keep going and the week grade leaves '+(soon.length===1?'it':'them')+' out.';}
 // The gap line under Off leaves out the days in his normal gap.
-function unansweredCounts(){return{total:Object.keys(gapPending()).length,held:Object.keys(streakHold()).length};}
-function gapBannerHtml(){var L=lapseShown().length,t='';if(L){var n=unansweredCounts().total;t=n?n+' day'+(n===1?'':'s')+' still to answer · '+L+' now count'+(L===1?'s':'')+' as days off':L+' day'+(L===1?'':'s')+' now count'+(L===1?'s':'')+' as days off';}else if(welcomeBackHtml()){var wk=awayGap().slice();Object.keys(gapPending()).forEach(function(x){if(wk.indexOf(x)<0)wk.push(x);});var w=wk.length;t=w+' day'+(w===1?'':'s')+' not logged · '+(w===1?'was it a day off?':'were they days off?');}else{var n=unansweredCounts().total;if(n)t=n+' day'+(n===1?'':'s')+' not answered in total';}
+function unansweredCounts(){var keys=Object.keys(gapPending()),lo=catchUpMin();return{total:keys.length,held:Object.keys(streakHold()).length,recent:keys.filter(function(k){return k>=lo;}).length};}
+function gapBannerHtml(){var n=unansweredCounts().recent,t='';if(welcomeBackHtml()){var keys=awayGap().slice();Object.keys(gapPending()).forEach(function(k){if(keys.indexOf(k)<0)keys.push(k);});n=keys.length;}if(n)t=n+' day'+(n===1?'':'s')+' not answered';
   return t?'<button class="ck-inline" id="gap-jump" style="display:block;margin:6px 0 4px;color:var(--gold);text-align:left;" onclick="gapJump()">'+esc(t)+' ↓</button>':'';}
 function gapJump(){var e=document.getElementById('welcome-back')||document.getElementById('today-hold')||document.getElementById('gap-lapsed');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'center'});return !!e;}
 function gapLineDays(){var q=gapQuietFn();return awayGap().filter(function(k){return !q(k);});}
@@ -1063,7 +1083,7 @@ function welcomeBackHtml(){
   var n0=n;Object.keys(gapPending()).forEach(function(k){if(keys.indexOf(k)<0)keys.push(k);});keys.sort();n=keys.length;var b=keys[n-1];gapAsk(keys);
   var away=awayGap(act),older=keys.filter(function(k){return away.indexOf(k)<0;});
   var lo=catchUpMin(),recent=keys.filter(function(k){return k>=lo;}),when=esc(n>n0?gapWhenText(keys):formatDate(operatorDate(a))+(n>1?' – '+formatDate(operatorDate(b)):''));
-  return '<div class="card" id="welcome-back" style="border-left-color:var(--gold);"><div class="card-title">NOT LOGGED</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+(n>3?n+' days not logged since '+esc(formatDate(operatorDate(keys[0])))+'.':when+' ('+n+' day'+(n===1?'':'s')+').')+' '+(n===1?'Was it a day off?':'Were they days off?')+' Days off skip grades and streaks.'+(n<=3&&older.length?' '+esc(gapWhenText(older))+(older.length===1?' was':' were')+' before this time away.':'')+(recent.length&&recent.length<n?' Only the last 7 days can still be logged.':'')+'</div>'
+  return '<div class="card" id="welcome-back" style="border-left-color:var(--gold);"><div class="card-title">NOT LOGGED</div><div class="input-sub" style="line-height:1.6;margin-bottom:10px;">'+(n>3?(function(){var m=(new Date(keys[n-1])-new Date(keys[0]))/86400000+1;return n===m?n+' days not logged since '+esc(formatDate(operatorDate(keys[0])))+'.':n+' of the last '+m+' days not logged.';})():when+' ('+n+' day'+(n===1?'':'s')+').')+' '+(n===1?'Was it a day off?':'Were they days off?')+' Days off skip grades and streaks.'+(n<=3&&older.length?' '+esc(gapWhenText(older))+(older.length===1?' was':' were')+' before this time away.':'')+(recent.length&&recent.length<n?' Only the last 7 days can still be logged.':'')+'</div>'
     +'<button class="btn-primary" onclick="gapOff()">'+(older.length?'YES, ALL '+n+' DAYS OFF':'YES, DAY'+(n===1?'':'S')+' OFF')+'</button>'
     +(older.length?'<button class="btn-secondary" onclick="gapOff(1)">ONLY THE '+(away.length===1?'DAY':away.length+' DAYS')+' AWAY</button>':'')
     +(recent.length?'<button class="btn-secondary" onclick="catchUpDay(\''+recent[0]+'\')">LOG '+(recent.length===1?'IT':'THEM · '+esc(formatDayLabel(recent[0])).toUpperCase()+' FIRST')+'</button>':'')
@@ -1748,7 +1768,7 @@ function outboxFlush(){
       if(r.status>=500&&!(r.status===503&&it.op==='place'))return sent;
       if(r.status===404&&it.op==='place'&&!it.body.task){var t=hubFind(id);if(t){var b=Object.assign({},it.body);delete b.id;b.task=t;outboxSwap(it.qid,b);return next();}}
       else if(r.status===404){if(hubFind(id))hubPush([id]);}
-      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='unplace'&&it.body.keepDay){ckClearPlace(id,it.body.keepDay);hubPush([id]);}if(it.op==='place'&&d.ok===false&&d.reason){if(it.body.autoDay)placeUndate(id);placeNoRoom(id,d,it.body,true,it.body.typedDay);}}
+      else if(r.status<300){if(d.task)hubAdopt(d.task);if(it.op==='unplace'&&it.body.keepDay){ckClearPlace(id,it.body.keepDay);hubPush([id]);}if(it.op==='place'&&d.ok===false&&d.reason){if(it.body.autoDay)placeUndate(id);placeNoRoom(id,d,it.body,true,it.body.typedDay,it.body.nextWk);}}
       else if(it.op==='place'&&it.body.autoDay)placeUndate(id);
       outboxDrop(it.qid);sent++;return next();
     });
@@ -1774,12 +1794,12 @@ function placeUndate(id){
 // covers that time" while looking at the block. A block with no room from his time on (block_full) now says so and
 // names the next free time, like a taken time does. A line that names a next time stays up longer.
 var placeNoRoomDay='';
-function placeNoRoom(id,d,req,quiet,typed){
+function placeNoRoom(id,d,req,quiet,typed,nextWk){
   var sg=d.suggestion||null,t=hubFind(id);req=req||{};
-  if(req.time){var nx=sg&&sg.start&&d.reason!=='no_block'?' Next free: '+(sg.date&&d.date&&sg.date!==d.date?dayLabel(sg.date)+' ':'')+timeLabelIso(sg.start)+'.':'';
-    toast((t&&t.when&&t.when.start?'Kept at '+whenDayText(t).d+' '+timeLabelIso(t.when.start)+whenDayText(t).n:'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':d.reason==='block_full'?'That block is full from that time on.':'No BTH block covers that time.')+nx,nx?5200:3600);return;}
-  if(!(sg&&sg.start)){var day=ckToday(),prefix=typed&&t&&t.date?'Set for '+dayLabelFar(t.date)+'. ':'';toast(placeNoRoomDay===day?(prefix||'On your list. ')+'Still no free block.':prefix+'No free BTH block in the next 14 days. It\'s on your list.',3600);placeNoRoomDay=day;return;}
-  var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||'',typed:!!typed};
+  if(req.time){var nx=sg&&sg.start&&d.reason!=='no_block'?((!sg.date||sg.date===d.date)&&Date.parse(sg.start)<Date.parse(d.at)?' Free earlier: ':' Next free: ')+(sg.date&&d.date&&sg.date!==d.date?dayLabel(sg.date)+' ':'')+timeLabelIso(sg.start)+'.':'';
+    toast((t&&t.when&&t.when.start?'Kept at '+whenDayText(t).d+' '+timeLabelIso(t.when.start)+whenDayText(t).n:'Its time is kept')+' on your list. '+(d.reason==='slot_taken'?'That time is taken in the block.':d.reason==='block_full'?(t&&t.when&&t.when.start&&dayAgenda(whenDay(t),calCache().events,hubLoad().tasks).clash[t.id]==='full'?'That time runs past the end of the block.':'That block is full from that time on.'):'No BTH block covers that time.')+nx,nx?5200:3600);return;}
+  if(!(sg&&sg.start)){var day=ckToday(),prefix=typed&&t&&t.date?'Set for '+(nextWk?'next ':'')+dayLabelFar(t.date)+'. ':'';toast((placeNoRoomDay===day?(prefix||'On your list. ')+'Still no free block.':prefix+'No free BTH block in the next 14 days. It\'s on your list.')+(nextWk?' Meant today? Type today: ...':''),nextWk?4600:3600);placeNoRoomDay=day;return;}
+  var c={id:id,reason:d.reason,suggestion:sg,date:d.date||req.date||'',typed:!!typed,nextWk:!!nextWk};
   if(quiet){var msg=cockpitSheet&&cockpitSheet.id!==c.id?placeSheetKeep(cockpitSheet,true):'';cockpitSheet=c;if(msg)toast(msg);}else ckShowSheet(c);
 }
 function placeTask(id,req,opts){
@@ -1787,12 +1807,12 @@ function placeTask(id,req,opts){
   if(!hubSyncKey()){if(opts.autoDay)placeUndate(id);toast('Saved on this phone. Turn on sync to put it on your calendar',3200);return Promise.resolve(false);}
   var body=Object.assign({},req);if(opts.upsert)body.task=t;else body.id=id;
   return hubApi('POST','/place',body).then(function(r){
-    if(!r){if(hubSyncState==='bad-key'){if(opts.autoDay)placeUndate(id);toast('Sync key not accepted. The task is on your list.',3200);return false;}outboxAdd('place',Object.assign({id:id},req,opts.upsert?{upsert:true}:{},opts.autoDay?{autoDay:true}:{},opts.typedDay?{typedDay:true}:{}));renderToday();toast('Saved. It goes in your block when you\'re back online',3200);return false;}
+    if(!r){if(hubSyncState==='bad-key'){if(opts.autoDay)placeUndate(id);toast('Sync key not accepted. The task is on your list.',3200);return false;}outboxAdd('place',Object.assign({id:id},req,opts.upsert?{upsert:true}:{},opts.autoDay?{autoDay:true}:{},opts.typedDay?{typedDay:true}:{},opts.nextWk?{nextWk:true}:{}));renderToday();toast('Saved. It goes in your block when you\'re back online',3200);return false;}
     var d=r.data||{};
     if(r.status===404&&!opts.upsert)return placeTask(id,req,Object.assign({},opts,{upsert:true}));
     if(r.status===200&&d.ok){hubAdopt(d.task);renderToday();var st=d.task&&d.task.when&&d.task.when.start;toast('In '+(d.block&&d.block.title||'your BTH block')+(st?' · '+dayLabel(whenDay(d.task))+' '+timeLabelIso(st):''),3200);return true;}
     if(opts.autoDay)placeUndate(id);
-    if(r.status===200&&d.ok===false&&d.reason){placeNoRoom(id,d,req,false,opts.typedDay);return false;}
+    if(r.status===200&&d.ok===false&&d.reason){placeNoRoom(id,d,req,false,opts.typedDay,opts.nextWk);return false;}
     if(r.status===503){toast('Calendar link is not set up yet. The task is on your list.',3200);return false;}
     if(r.status===502){toast('Calendar is not answering. The task is on your list.',3200);return false;}
     if(r.status===409&&d.error==='hub_full'){hubSyncState='full';renderToday();toast('Task hub is full ('+(d.max||500)+' open tasks). Finish or remove some to make room. This task is saved on this phone only.',5200);return false;}
@@ -1838,17 +1858,25 @@ function qaDate(p){
   while(opOf(at)<base)at=on(add(dateKey(new Date(at)),1));
   return opOf(at);
 }
-function qaDupWord(p){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();},x=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title);})[0];return x&&ckPersonal(x)?'Already saved as personal':'Already on your list';}
-function qaDuplicate(p,date){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();},nw=p.time?qaWhen(date,p.time,30):null;return (hubLoad().tasks||[]).some(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(p.date?(x.date||'')===date:!x.date||x.date>=date)&&!(nw&&x.date===date&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start)));});}
+function qaDupWord(p,t){var x=t||qaResolve(p,qaDate(p)).task;return x&&ckPersonal(x)?'Already saved as personal':'Already on your list';}
+function qaDuplicate(p,date,task){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();},nw=p.time?qaWhen(date,p.time,30):null,x=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(p.date?(x.date||'')===date:!x.date||x.date>=date)&&!(nw&&x.date===date&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start)));})[0];return task?x||null:!!x;}
+// One retype, one task: the typed day wins, then the existing other-day move, then the duplicate filter.
+// A bare weekday that names today means next week, but it never moves today's task (act 'today'): the preview
+// and ADD both read that here, so they cannot disagree (Codex review AL1).
+function qaResolve(p,date){
+  var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();},m=(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title);}),here=m.filter(function(x){return x.date===date;}),nw=p.time?qaWhen(date,p.time,30):null,tk=ckToday(),x;
+  if(p.dayWk&&!p.time&&date===ckAddDays(tk,7)){x=m.filter(function(x){return x.date===tk;})[0];if(x)return {task:x,act:'today'};}
+  if(here.length){if(nw){x=here.filter(function(x){return x.when&&x.when.start&&+new Date(x.when.start)===+new Date(nw.start);})[0];return {task:x||here[0],act:x?'repeat':'move'};}x=here[0];here.forEach(function(t){if((t.when&&t.when.start?+new Date(t.when.start):0)<(x.when&&x.when.start?+new Date(x.when.start):0))x=t;});return {task:x,act:'repeat'};}
+  x=m.filter(function(x){return !x.date?!!p.date:x.date!==date&&(!!p.date||x.date<date);})[0];if(x)return {task:x,act:'move'};
+  x=qaDuplicate(p,date,true);return {task:x,act:x?'repeat':null};
+}
 // Round 27 (breaks C1): the key that puts a task on top of the running list now, just above the first other open BTH task.
 function rankTopKey(id,now){var first=rankTasks((hubLoad().tasks||[]).filter(function(t){return t&&t.id!==id&&!ckPersonal(t);}),now)[0];return hubRank(first?Math.min(rankKey(first,now)-1,-1):-1);}
-// "urgent" typed on a task that is already on the list: that open BTH task, or null.
-function qaUrgentDup(p,date){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();},m=p.urgent?(hubLoad().tasks||[]).filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&!ckPersonal(x);}):[];return m.filter(function(x){return x.date===date;})[0]||m[0]||null;}
 // Pins a task that is already on the list. rankMove does it when there is another task to move past; the only
 // open BTH task gets the pin directly, so a task added later does not go above it for those days.
 function qaPinTop(id){if(rankMove(id,0))return true;var k=rankTopKey(id,Date.now()),at=new Date().toISOString();if(!hubEdit(id,function(s,i){s.tasks[i].rankOverride=k;s.tasks[i].fieldsAt=s.tasks[i].fieldsAt||{};s.tasks[i].fieldsAt.rank=at;}))return false;rankSend(id,{id:id,rankOverride:k});return true;}
 function qaSummary(p){
-  if(!p.title)return '';var date=qaDate(p);if(qaDuplicate(p,date))return qaDupWord(p)+(qaUrgentDup(p,date)?' · goes on top for '+RANK_PIN_DAYS+' days':'');var w=p.time?qaWhen(date,p.time,30):null,bits=[dayLabel(w?whenDay({when:w,date:date}):date)];
+  if(!p.title)return '';var date=qaDate(p),r=qaResolve(p,date),w=p.time?qaWhen(date,p.time,r.task&&r.task.estimateMin||30):null;if(r.task){var mt=w?{date:date,when:w}:null,pin=p.urgent&&!ckPersonal(r.task)?' · goes on top for '+RANK_PIN_DAYS+' days':'';if(r.act==='today')return 'Already on today\'s list'+pin+' · for next week, type next '+dayLabelFar(date).split(',')[0]+':';return qaDupWord(p,r.task)+(r.act==='move'?' · moves to '+(mt?whenDayText(mt).d+' '+timeLabelIso(w.start)+whenDayText(mt).n:(p.dayWk&&!p.time&&date===ckAddDays(ckToday(),7)?'next ':'')+dayLabelFar(date)):'')+(p.urgent&&!ckPersonal(r.task)?' · goes on top for '+RANK_PIN_DAYS+' days':'');}var bits=[dayLabel(w?whenDay({when:w,date:date}):date)];
   if(w){var wq=whenDayText({when:w,date:date});if(wq.n)bits[0]=dayLabel(String(w.start).slice(0,10));bits.push(timeLabelIso(w.start)+(wq.n?' ('+wq.n.slice(3)+')':''));}else if(p.blockHint)bits.push(p.blockHint==='morning'||p.blockHint==='afternoon'||p.blockHint==='evening'?p.blockHint+' block':'BTH '+p.blockHint+' block');else bits.push(p.date?'first free BTH block':'next free BTH block');
   bits.push((p.estimateMin||30)+' min');if(p.importance==='money')bits.push('money');else if(p.importance==='low')bits.push('low');
   if(p.urgent&&!ckPersonal({title:p.title,importance:p.importance}))bits.push('on top '+RANK_PIN_DAYS+' days');
@@ -1889,15 +1917,11 @@ function quickAdd(){
   // Round 23 (breaks C4): a retype with NO day only moves a LATE task to today. A task dated ahead is left alone
   // ("launch day checklist" retyped the night before moved off launch day and read LATE on launch day).
   var nw=p.time?qaWhen(date,p.time,30):null,newTime=function(x){return !!nw&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start));};
-  var tk=ckToday(),nextWk=p.dayWk&&!p.time&&date===ckAddDays(tk,7),tasks=hubLoad().tasks||[],onToday=nextWk?tasks.filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&x.date===tk;})[0]:null;
-  if(onToday){qaText='';qaVoice=false;if(el)el.value='';toast('Already on today\'s list. For next week, type next '+dayLabelFar(date).split(',')[0]+': ...',4600);return onToday;}
-  // Codex review (round 28): two open tasks with one title, Tue and Thu. "urgent thu: <title>" moved Tuesday's to
-  // Thursday and pinned it: two Thursday twins, Tuesday's gone. A task already on the day he typed is the one he
-  // means: it takes the new time if he typed one, else it is the "already on your list" case below. No other moves.
-  var here=tasks.filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&x.date===date;});
-  var twin=here.length?(here.every(newTime)?here[0]:null):tasks.filter(function(x){return x&&x.status!=='done'&&nt(x.title)===nt(p.title)&&(!x.date?!!p.date:(x.date!==date&&(!!p.date||x.date<date)));})[0]||null;
+  var tk=ckToday(),nextWk=p.dayWk&&!p.time&&date===ckAddDays(tk,7),resolved=qaResolve(p,date),onToday=resolved.act==='today'?resolved.task:null;
+  if(onToday){qaText='';qaVoice=false;if(el)el.value='';var op=!!p.urgent&&!ckPersonal(onToday)&&qaPinTop(onToday.id);toast('Already on today\'s list'+(op?' · now on top for '+RANK_PIN_DAYS+' days':'')+'. For next week, type next '+dayLabelFar(date).split(',')[0]+': ...',4600);return op?hubFind(onToday.id):onToday;}
+  var twin=resolved.act==='move'?resolved.task:null;
   if(twin){var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});var tp=!!p.urgent&&!ckPersonal(twin)&&qaPinTop(twin.id);hubPush([twin.id]);var tw=hubFind(twin.id);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(tp?' · on top for '+RANK_PIN_DAYS+' days':'')+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);return tw;}
-  if(qaDuplicate(p,date)){var ud=qaUrgentDup(p,date);if(ud&&qaPinTop(ud.id)){qaText='';qaVoice=false;if(el)el.value='';toast('Already on your list · now on top for '+RANK_PIN_DAYS+' days',3200);return hubFind(ud.id);}toast(qaDupWord(p));return null;}
+  if(resolved.act==='repeat'){var ud=p.urgent&&!ckPersonal(resolved.task)?resolved.task:null;if(ud&&qaPinTop(ud.id)){qaText='';qaVoice=false;if(el)el.value='';toast('Already on your list · now on top for '+RANK_PIN_DAYS+' days',3200);return hubFind(ud.id);}toast(qaDupWord(p,resolved.task));return null;}
   var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,when:p.time?qaWhen(date,p.time,p.estimateMin||30):undefined,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
@@ -1905,7 +1929,7 @@ function quickAdd(){
   if(p.urgent&&!ckPersonal(t)){t.rankOverride=rankTopKey(t.id,Date.now());t.fieldsAt.rank=t.fieldsAt.place;}
   var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
   if(ckPersonal(t)){hubPush([t.id]);var pw=p.time?whenDayText(t):null;toast(nextWk?'On next '+dayLabelFar(date)+' · Personal. Meant today? Type today: ...':'On '+(pw?pw.d+' '+timeLabelIso(t.when.start)+pw.n:dayLabelFar(date))+(t.importance==='money'&&!CK_PERSONAL_SPEND.test(t.title||'')?'. Personal bill: it stays out of your BTH blocks and shows on top of your list on its day':'. Personal, so it stays out of your BTH blocks'),nextWk?4600:t.importance==='money'?4600:3200);return t;}
-  var placing=placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date});
+  var placing=placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date,nextWk:nextWk});
   // Round 24 (heavy C1, major): "Tue: email leads" typed on a Tuesday is next Tuesday (round 9 ruling), but it never said so and it
   // took today's task with it. A task already on today stays; anything that lands a week out says "next" and how to get today.
   if(nextWk&&placing&&typeof placing.then==='function')placing.then(function(){if(hubFind(t.id)&&!cockpitSheet)toast('Set for next '+dayLabelFar(date)+'. Meant today? Type today: ...',4600);});
@@ -1956,13 +1980,19 @@ function ckChipHtml(t,where,lead){
   return '<button class="ck-chip'+(done?' done':'')+'" aria-expanded="'+isOpen+'" onclick="ckTask(\''+where+'\',\''+t.id+'\')"><span class="ck-time">'+esc(lead===undefined?(st?timeLabelIso(st):'Any time'):lead)+'</span><span class="ck-chip-title">'+(done?'✓ ':'')+esc(t.title)+'</span>'+(t.importance==='money'&&!done?'<span class="ck-tag">MONEY</span>':'')+'</button>'+(isOpen?taskDetailHtml(t,where):'');
 }
 // A live block is a separate shortcut card; the running list keeps its ranked places.
+function ckEmptyLead(ag,now){
+  var eligible=function(t){return t.status!=='done'&&!ckPersonal(t)&&!ag.clash[t.id];},on=ag.loose.filter(function(t){var start=Date.parse(t.when&&t.when.start),end=Date.parse(t.when&&t.when.end);if(!(end>start))end=start+(t.estimateMin||30)*60000;return eligible(t)&&start<=now&&now<end;}).sort(function(a,b){return Date.parse(a.when.start)-Date.parse(b.when.start);})[0];
+  if(on)return 'On now: '+esc(on.title)+'.';
+  var ranked=rankView().shown.filter(eligible),first=ranked.filter(function(t){return t.date===ckToday()&&(t.needsPlace||t.date&&!(t.when&&t.when.start));})[0]||ranked[0];
+  return first?'Start with: '+esc(first.title)+'.':'';
+}
 function ckNowHtml(){
   var now=Date.now(),tasks=hubVisible(hubLoad()).filter(function(t){return t.status!=='done'&&!ckPersonal(t);}),h='';
-  dayAgenda(ckToday(),calCache().events,tasks).blocks.forEach(function(x){
+  var ag=dayAgenda(ckToday(),calCache().events,tasks);ag.blocks.forEach(function(x){
     var b=x.block,bs=Date.parse(b.start),be=Date.parse(b.end);if(h||now<bs||now>=be)return;
     var placed=x.tasks.filter(function(t){var start=Date.parse(t.when&&t.when.start);return start>=bs&&start<be;});
     h+='<div class="card" id="ck-now"><div class="card-title">NOW · '+esc(b.title)+'</div>';
-    if(!placed.length){var first=rankView().shown[0];h+='<div class="input-sub">'+(first?'Nothing placed. Start with: '+esc(first.title)+'.':'Nothing placed in this block yet.')+'</div>';}
+    if(!placed.length){var lead=ckEmptyLead(ag,now);h+='<div class="input-sub">'+(lead?'Nothing placed. '+lead:'Nothing placed in this block yet.')+'</div>';}
     else placed.forEach(function(t){h+=ckChipHtml(t,'now');});h+='</div>';
   });
   return h;
@@ -1990,13 +2020,13 @@ function ckDayHtml(date,tasks){
     x.tasks.forEach(function(t){if(t.status!=='done'){n++;used+=t.estimateMin||30;}});
     h+='<button class="ck-block'+(live?' live':'')+'" aria-expanded="'+isOpen+'" onclick="ckBlock(\''+id+'\')"><span class="ck-time">'+esc(timeRange(b.start,b.end))+'</span><span class="ck-block-title">'+esc(b.title)+(live?'<span class="ck-now">NOW</span>':'')+'</span><span class="input-sub">'+n+(n===1?' task':' tasks')+' · '+used+' of '+total+' min</span></button>';
     if(!isOpen)return;
-    var first=live&&!x.tasks.length?rankView().shown[0]:null;
-    h+='<div class="ck-block-body">'+(x.tasks.length?'':'<div class="input-sub ck-pad">'+(first?'Nothing placed here. Start with: '+esc(first.title)+'.':'Nothing in this block yet. Add a task below and name the day.')+'</div>');
+    var lead=live&&!x.tasks.length?ckEmptyLead(ag,now):'';
+    h+='<div class="ck-block-body">'+(x.tasks.length?'':'<div class="input-sub ck-pad">'+(lead?'Nothing placed here. '+lead:'Nothing in this block yet. Add a task below and name the day.')+'</div>');
     x.tasks.forEach(function(t){h+=ckChipHtml(t,'d');});
     h+='</div>';
   });
   var personal=ag.loose.filter(function(t){return ckPersonal(t)&&t.when&&t.when.start;}),timed=ag.loose.filter(function(t){return !ckPersonal(t)&&t.when&&t.when.start;}),planned=ag.loose.filter(function(t){return !(t.when&&t.when.start)&&t.status!=='done';});
-  if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d',ag.clash[t.id]?timeLabelIso(t.when.start)+' · '+(ag.clash[t.id]==='taken'?'TIME TAKEN':'BLOCK FULL'):undefined);});}
+  if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d',ag.clash[t.id]?timeLabelIso(t.when.start)+' · '+(ag.clash[t.id]==='taken'?'TIME TAKEN':'PAST BLOCK END'):undefined);});}
   if(planned.length){h+='<div class="ck-sub">Planned, not placed</div>';planned.forEach(function(t){h+=ckChipHtml(t,'d');});}
   if(ag.other.length||personal.length){h+='<div class="ck-sub">Also on your calendar</div>';var rows=ag.other.map(function(e){return{start:e.start,event:e};}).concat(personal.map(function(t){return{start:t.when.start,task:t};}));rows.sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);}).forEach(function(row){if(row.task)h+=ckChipHtml(row.task,'d');else{var e=row.event;h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';}});}
   if(date===ckToday()){var pold=ckPersonalOldPick(tasks),lateRow=function(t){var lw=t.when&&t.when.start?whenDayText(t):null;return ckChipHtml(t,'d','LATE · '+(lw?lw.d+lw.n:dayLabel(t.date)));};if(pold.newer.length||pold.old.length){h+='<div class="ck-sub">Personal, still open</div>';pold.newer.forEach(function(t){h+=lateRow(t);});if(pold.old.length){h+='<button class="tw-link ck-old-toggle ck-pold-toggle" aria-expanded="'+cockpitShowPersonalOld+'" onclick="cockpitShowPersonalOld=!cockpitShowPersonalOld;renderToday()">OLD · '+pold.old.length+' personal, 3+ weeks late: still on?</button>';if(cockpitShowPersonalOld){pold.old.forEach(function(t){h+=lateRow(t);});h+='<div class="ck-row ck-list-tools ck-old-tools ck-pold-tools"><button class="btn-secondary" onclick="ckRemoveAllOldPersonal()">REMOVE ALL OLD PERSONAL</button></div>';}}}}
@@ -2071,7 +2101,7 @@ function ckUnplace(id,keepDay){
 function placeSheetHtml(){
   var c=cockpitSheet;if(!c)return '';var t=hubFind(c.id);if(!t||t.status==='done'){cockpitSheet=null;return '';}
   var head=c.reason==='slot_taken'?'That time was just taken':c.reason==='no_block'?(c.date===ckToday()?'No BTH block left today':'No BTH block that day'):'Not enough room in that block',sg=c.suggestion;
-  var h='<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+head+'</div><div class="input-sub">'+esc(t.title)+(c.date?' · '+esc(dayLabel(c.date)):'')+'</div>';
+  var h='<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+head+'</div><div class="input-sub">'+esc(t.title)+(c.date?' · '+(c.nextWk?'next ':'')+esc(dayLabel(c.date)):'')+'</div>'+(c.nextWk?'<div class="input-sub">Meant today? Type today: ...</div>':'');
   var keepFor=t.date&&(t.date>ckToday()||c.typed&&t.date===ckToday())&&!(t.when&&t.when.start),keepFirst=!!(c.typed&&keepFor&&sg&&sg.start&&sg.date>t.date);
   var keepBtn='<button class="'+(keepFirst?'btn-primary':'btn-secondary')+'" onclick="placeSheetClose()">'+(keepFor?'KEEP FOR '+(t.date===ckToday()?'TODAY':esc(dayLabel(t.date).toUpperCase())):'KEEP ON THE LIST')+'</button>';
   if(keepFirst)h+=keepBtn;
@@ -2487,12 +2517,20 @@ function schedEarlyHint(sched){
   return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">Your day ends at '+cutoffTime()+', after '+esc(w.label)+' ('+esc(w.time)+'). Anything before '+cutoffTime()+' counts toward the night before.<button class="btn-secondary" style="margin-top:8px;" onclick="setOpCutoff(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
 }
 function schedDaysText(item){var only=item.until?' · this week only':'';if(!Array.isArray(item.days)||!item.days.length||item.days.length===7)return only?'This week only':'Every day';var d=schedClockDays(item);if(d.join()==='1,2,3,4,5')return 'Weekdays'+only;if(d.join()==='0,6')return 'Weekends'+only;return d.map(function(i){return SCHED_DAY_NAMES[i].slice(0,3);}).join(' · ')+only;}
+// Round 28 (quick C1, major): the sample card read "Gym Mon · Wed · Fri" while his calendar's gym events set the gym
+// days, so a Saturday was graded for gym and he could not see why. While the sample is on and the calendar changes
+// this week's gym days, the card names the days the habits and the grade use.
+function schedSampleGymText(){
+  if(!scheduleIsSample())return '';var names=[],diff=false;
+  weekKeys(0).forEach(function(k){var p=k.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),g=isGymDay(d);if(g!==gymOnList(schedFor(k),d))diff=true;if(g)names.push(SCHED_DAY_NAMES[d.getDay()].slice(0,3));});
+  return diff?'Gym days this week come from your calendar, not this sample: '+(names.join(' · ')||'none')+'.':'';
+}
 function renderScheduleHtml(){
   var snapE=schedSnapAt(activeLogKey),snap=snapE&&snapE.sched,sched=snap||getSchedule(),dow=operatorDate(activeLogKey).getDay(),cut=snapE&&typeof snapE.cut==='number'?snapE.cut:undefined;
   var html='<div class="card" id="sched-card"><div class="collapsible-header open" role="button" tabindex="0" aria-expanded="true" onclick="toggleCollapsible(this)"><div class="card-title" style="margin:0;">DAILY ROUTINE</div><div class="collapsible-arrow">▼</div></div><div class="collapsible-body open"><div style="padding-top:10px;">';
   html+='<label class="input-row">My day ends at <input type="time" class="sched-time" value="'+cutoffTime()+'" onblur="cutoffBlur(this,event)" onkeydown="if(event.keyCode===13)this.blur()"></label><div class="input-sub" id="cutoff-sub" style="padding:0 0 6px;">When your next day starts, from 00:00 to 12:00.</div>';
   if(!schedEditing||snap||activeLogKey!==OPERATOR_STATE.activeDayId){
-    var dayK=dateKey(operatorDate(activeLogKey));if(scheduleIsSample())html+='<div class="input-sub" id="sched-sample" style="padding:6px 0;color:var(--gold-text);font-weight:600;">SAMPLE ROUTINE — edit to match your day. Reminders stay off until you do.</div>';
+    var dayK=dateKey(operatorDate(activeLogKey));if(scheduleIsSample())html+='<div class="input-sub" id="sched-sample" style="padding:6px 0;color:var(--gold-text);font-weight:600;">SAMPLE ROUTINE — edit to match your day. Reminders stay off until you do.</div>'+(schedSampleGymText()?'<div class="input-sub" id="sched-sample-gym" style="padding:0 0 6px;">'+esc(schedSampleGymText())+'</div>':'');
     var today=sched.filter(function(item){return schedOnDay(item,dow)&&schedLive(item,dayK);}).sort(function(a,b){return nightMinutes(a.time,cut)-nightMinutes(b.time,cut);});
     if(!today.length)html+='<div class="input-sub" style="padding:10px 0;">Nothing scheduled for '+SCHED_DAY_NAMES[dow]+'.</div>';
     today.forEach(function(item){var idx=sched.indexOf(item);html+='<div class="sched-item"><input type="time" class="sched-time" aria-label="Time for '+esc(item.label)+'" value="'+esc(item.time)+'"'+(snap?' disabled':' data-sidx="'+idx+'" onfocus="schedTimeFocus(this)" onblur="schedTimeBlur(this,event)" onchange="updateSchedTime('+idx+',this.value,this)"')+'><div class="sched-label">'+esc(item.label)+(schedShift(item,cut)?'<span class="input-sub sched-next"> · '+SCHED_DAY_NAMES[(dow+1)%7].slice(0,3)+' morning</span>':'')+'</div><div class="input-sub" style="margin-left:auto;">'+esc(schedDaysText(item))+'</div></div>';});
@@ -2778,7 +2816,7 @@ function weekGrade(keys,pend,quietRv,bthDone,asIfShut){
   return{avg:avg,grade:scoreToGrade(avg),skipWk:skipWk,missedWk:missedWk,gymWk:gymWk,pendWk:pendWk,open:open};
 }
 function gapGymOpen(k){var lg=gapLogAt(k);return k<todayKey()&&!lg.off&&!gymDone(lg)&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&!gapGymWeekShut(k)&&!gapGymWeek(k);}
-function gapGymDueLabel(k){var p=k.split('-').map(Number),due=dateKey(new Date(p[0],p[1]-1,p[2]+6,12));return due===todayKey()?'today':'by '+dayLabel(due);}
+function gapGymDueLabel(k){var p=k.split('-').map(Number),due=dateKey(new Date(p[0],p[1]-1,p[2]+GYM_WEEK_DAYS,12));return due===todayKey()?'today':'by '+dayLabel(due);}
 function renderWeekReview(){
   var pend=gapPending(),quietRv=gapQuietGraded(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||gradeHasData(d.log,d.key));});
   var loggedDays=logs.filter(function(d){return gradeHasData(d.log,d.key);}).length,offWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&!lg.offAuto;}).length,lapsedWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&lg.offAuto;}).length;
@@ -2795,7 +2833,7 @@ function renderWeekReview(){
   html+='<div class="card"><div class="card-title">STREAKS'+(reviewOffset?' · AS OF TODAY':'')+'</div><div style="display:flex;">';
   [{label:'BTH',val:bth,best:bthB},{label:'Gym',val:gym,best:gymB},{label:'Read',val:read,best:readB}].forEach(function(s){html+='<div class="streak-stat"><div class="streak-num">'+s.val+'</div><div class="streak-label">'+s.label+'</div><div style="font-family:\'DM Sans\',sans-serif;font-variant-numeric:tabular-nums;font-size:9px;color:var(--muted);">best '+s.best+(s.val>s.best?' · not banked yet':'')+'</div></div>';});
   html+='</div>';var sm=streakIfMissedText(sb);if(sm)html+='<div class="input-sub" id="review-held" style="margin-top:8px;line-height:1.5;">Held while days are not answered: '+esc(sm)+'.</div>';
-  html+='</div>';
+  html+=streakSpanHtml('review-span')+'</div>';
   html+='<div class="card"><div class="card-title">DAY BREAKDOWN</div>';
   keys.forEach(function(k){var lg=getLog(k),isToday=k===todayKey(),score=scoreDay(lg,k);html+='<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--gray);"><div style="font-family:\'DM Sans\',sans-serif;font-size:12px;font-weight:600;'+(isToday?'color:var(--gold-text)':'color:var(--muted)')+';width:32px;">'+formatDayLabel(k)+'</div><div style="flex:1;">';if(lg.off){html+='<span>'+(lg.offAuto?'Not answered · day off, streak kept':'OFF')+'</span>';}else if(dayInProgress(k)&&score===null){html+='<span>IN PROGRESS</span> <small>0/100 so far</small>';}else if(score!==null){var g=dayInProgress(k)?'IN PROGRESS':scoreToGrade(score),gc=score>=70?'var(--gold-text)':'var(--ink)';html+='<div style="display:flex;align-items:center;gap:8px;"><span style="font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;color:'+gc+';">'+g+'</span><span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+score+'/100'+(dayInProgress(k)?' so far':'')+'</span>'+(lg.gym?'<span style="font-size:11px;font-weight:700;color:var(--ink);">GYM</span>':'')+(bthWorkDay(lg,k,bthDone)?'<span style="font-size:11px;font-weight:700;color:var(--gold-text);">BTH</span>':'')+'</div>';}else{html+='<span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+({missed:lg.gymBack?'Gym session counted · day not logged':quietRv(k)?(gapGymOpen(k)?'Gym day, no session yet · counts as a missed session unless you train '+gapGymDueLabel(k):'Your usual skip · streak kept, not graded'):gapQuietFn()(k)?'Gym day, no session that week · counts as a missed session':'Missed',pending:'Not answered yet'}[dayState(k,lg,pend)]||'No data')+'</span>';}html+='</div></div>';});
   html+='</div>';

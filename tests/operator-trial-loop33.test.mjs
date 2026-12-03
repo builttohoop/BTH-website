@@ -147,7 +147,7 @@ test('V233 T3 waiting strips, streak line and lapse card say lapsed days are lef
     assert.ok(c.todayHoldText(c.updateBests()).endsWith('count as days off after '+due));
     for(const k of keys){const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,{off:true,offAuto:true});}
     c.save('bth_gap_lapsed',keys);
-    const sentence=n===1?'That day is left out of the week grade. Day off? Mark it off below. If you missed it':'Those days are left out of the week grade. Days off? Mark them off below. If you missed them';
+    const sentence=n===1?'It ends no streak and is left out of the week grade. Day off? Mark it off below. If you missed it':'They end no streak and are left out of the week grade. Days off? Mark them off below. If you missed them';
     assert.ok(text(c.lapseHtml()).includes(sentence));
     const today=c.originalToday();assert.ok(today.indexOf('id="gap-lapsed"')>=0);assert.ok(today.indexOf('id="off-from"')>today.indexOf('id="gap-lapsed"'));
   }
@@ -187,7 +187,7 @@ const grade=h=>({avg:Number(h.match(/class="grade-score">(\d+)\/100/)[1]),letter
 const REST={habitsV:2,habits:{bthBlock:true},posted:true,reading:true};
 function offPlan(c,log,to='2027-05-12'){for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<to;d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,k==='2027-04-26'?FULL:[1,3,5].includes(d.getDay())?{}:log);}go(c,to);c.reviewOffset=-1;return c.renderWeekReview();}
 test('V236 C12 blank gym days are missed in the grade and end the Gym streak, but are still not asked about',()=>{
-  const c=app({},'2027-05-14T21:00:00-04:00'),h=offPlan(c,REST,'2027-05-14'),w=text(h);
+  const c=app({},'2027-05-15T21:00:00-04:00'),h=offPlan(c,REST,'2027-05-15'),w=text(h);
   assert.match(w,/· 3 gym days with no session/);assert.doesNotMatch(w,/usual skips?, not graded|Your usual skip|\d missed/);
   assert.notEqual(grade(h).letter,'A+');
   const scores=c.weekKeys(-1).map(k=>c.scoreDay(c.getLog(k),k)).filter(s=>s!==null),sum=scores.reduce((a,b)=>a+b,0);
@@ -200,7 +200,7 @@ test('V236 C12 blank gym days are missed in the grade and end the Gym streak, bu
 test('V237 C12 a gym session moved a day either side still forgives the planned gym day',()=>{
   const c=app({},'2027-05-12T21:00:00-04:00'),h=offPlan(c,FULL),w=text(h);
   assert.match(w,/usual skips?, not graded/);assert.doesNotMatch(w,/\d missed/);
-  assert.equal(c.gymStreak(),1,'the Apr 26 session still counts: never broken');
+  assert.equal(c.gymStreak(),52,'never broken, and (round 28) the sessions he moved to the days either side count one each');assert.equal(c.gymStreak(),c.readStreak());
 });
 // Round 21 (nights C1 + breaks C1): an unopened gym day with a session within six days either side is held, not missed.
 test('V238 C12 a planned gym day with a session within six days is held; with none that close it is missed',()=>{
@@ -214,7 +214,7 @@ test('V238 C12 a planned gym day with a session within six days is held; with no
   const wed=keys.find(k=>dow(k)===3);assert.equal(c.gapGymBlank(wed),false,'Sat is three days from Wed: held');
   assert.equal(c.gapGymBlank('2027-04-30'),true,'Fri Apr 30 is eight days from Sat: missed');assert.equal(c.gapGymBlank('2027-04-26'),true,'Mon Apr 26 is twelve days from Sat: missed');
   assert.equal(c.gapGymBlank('2027-05-02'),false,'Sun is not a gym day');
-  c.setLog(c.findOperatorDay(sat).id,REST);assert.equal(c.gapGymBlank(mon),true,'no session that week: Mon is missed');assert.equal(c.gapGymBlank(wed),true,'and Wed');
+  c.setLog(c.findOperatorDay(sat).id,REST);assert.equal(c.gapGymBlank(mon),true,'no session that week: Mon is missed');assert.equal(c.gapGymBlank(wed),false,'Wed May 5 has seven days: on Wed May 12 it is still open (round 28)');go(c,'2027-05-13');assert.equal(c.gapGymBlank(wed),true,'and Wed, the day after its seven days');
   c.setLog(c.findOperatorDay('2027-05-09').id,FULL);assert.equal(c.gapGymBlank(mon),false,'Sun May 9 is six days from Mon: held');assert.equal(c.gapGymBlank('2027-04-30'),true,'nine days: missed');
 });
 
@@ -267,9 +267,11 @@ test('V242 C12 a blank gym day holds the Gym streak while a session can still mo
   c=setup();for(const k of ['2027-05-04','2027-05-05','2027-05-06','2027-05-07','2027-05-08','2027-05-09'])log(c,k,REST);
   log(c,'2027-05-11',REST);go(c,'2027-05-12');assert.equal(c.gapGymBlank('2027-05-10'),false,'Wed: no session that week, but one can still move onto Mon');
   log(c,'2027-05-12',REST);go(c,'2027-05-13');
-  assert.equal(c.gapGymBlank('2027-05-10'),false,'Thu: a session by Sun can still hold Mon (round 22)');
+  assert.equal(c.gapGymBlank('2027-05-10'),false,'Thu: a session by next Mon can still hold Mon (round 22; seven days since round 28)');
   for(const k of ['2027-05-13','2027-05-14','2027-05-15','2027-05-16'])log(c,k,REST);go(c,'2027-05-17');
-  assert.equal(c.gapGymBlank('2027-05-10'),true,'Mon May 17, no session within six days and they have passed: Mon is missed');
+  assert.equal(c.gapGymBlank('2027-05-10'),false,'Mon May 17 is the seventh day, the same weekday: a session today still holds Mon (round 28)');
+  log(c,'2027-05-17',REST);go(c,'2027-05-18');
+  assert.equal(c.gapGymBlank('2027-05-10'),true,'Tue May 18, no session that week and its seven days have passed: Mon is missed');
 });
 
 // Round 17 (quick C1): "dentist Fri at 5pm" typed Friday 3:10 PM went to next Friday, a week late.
@@ -347,12 +349,12 @@ test('V247 change C2 a blank planned gym day is not graded while a session can s
   assert.doesNotMatch(h,/counts as a missed session/,'Fri May 7 is three days before Mon: held, not graded (round 21)');
   for(const k of ['2027-05-04','2027-05-05','2027-05-06','2027-05-07','2027-05-08','2027-05-09']){const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,REST);}
   c.reviewOffset=0;h=text(c.renderWeekReview());
-  assert.match(h,/Gym day, no session yet · counts as a missed session unless you train by Sun/,'Tue: Mon is not graded yet, and the row says by when (round 18 breaks C4; six days since round 22)');
+  assert.match(h,/Gym day, no session yet · counts as a missed session unless you train by Mon, May 17/,'Tue: Mon is not graded yet, and the row says by when (round 18 breaks C4; seven days since round 28)');
   assert.doesNotMatch(h,/no session that week/);
   const log=(k,l)=>{const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,l);};
-  for(const k of ['2027-05-11','2027-05-12','2027-05-13','2027-05-14','2027-05-15','2027-05-16'])log(k,REST);go(c,'2027-05-17');
+  for(const k of ['2027-05-11','2027-05-12','2027-05-13','2027-05-14','2027-05-15','2027-05-16','2027-05-17'])log(k,REST);go(c,'2027-05-18');
   c.reviewOffset=-1;h=text(c.renderWeekReview());
-  assert.match(h,/Gym day, no session that week · counts as a missed session/,'Mon May 17: the six days passed, and the row says why it counts');
+  assert.match(h,/Gym day, no session that week · counts as a missed session/,'Tue May 18: the seven days passed, and the row says why it counts');
 });
 
 // Round 18 (change C1): he rebuilt the routine for nights and renamed "Lights out" to "Sleep"; no hint, a month of logs on the wrong day.
@@ -391,9 +393,9 @@ test('V249 nights C1 a logged planned gym day without a session keeps its two da
 // Round 18 (breaks C3 + C4): he opens 3-4 days a week and never on the Mon/Wed/Fri gym days. Each blank gym day graded
 // as a whole day at 0 (an F for a week of good days), and Fri, still inside its two days on Sunday, read A- then C+.
 test('V250 breaks C3 C4 a blank gym day counts as a missed session, and the review says the grade first',()=>{
-  const c=app({},'2027-05-20T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
-  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-20';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:DAY);}
-  go(c,'2027-05-20');c.setLog(c.OPERATOR_STATE.activeDayId,DAY);
+  const c=app({},'2027-05-21T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-21';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:DAY);}
+  go(c,'2027-05-21');c.setLog(c.OPERATOR_STATE.activeDayId,DAY);
   const keys=c.weekKeys(-1),one=c.scoreDay(c.getLog(keys[1]),keys[1]);assert.ok(one>=80&&one<100,'a good logged day: '+one);
   c.reviewOffset=-1;let h=c.renderWeekReview(),w=text(h);
   const sun=grade(h);assert.equal(sun.avg,Math.round((4*one+2*(one-20))/6),'Sun: Mon and Wed count as missed sessions, Fri not yet');
@@ -403,7 +405,7 @@ test('V250 breaks C3 C4 a blank gym day counts as a missed session, and the revi
   assert.ok(w.includes("Fri's gym session is still open: train today, or LOG IT if you did. If it stays blank, this week drops to "+c.scoreToGrade(later)+' · '+later+'/100.'));
   assert.doesNotMatch(w,/usual skip/,'Fri is not called a usual skip while it can still count');
   assert.notEqual(c.scoreToGrade(sun.avg),'F');
-  go(c,'2027-05-21');c.reviewOffset=-2;h=c.renderWeekReview();assert.equal(grade(h).avg,later,'Fri: the grade it said it would be');
+  go(c,'2027-05-22');c.reviewOffset=-1;h=c.renderWeekReview();assert.equal(grade(h).avg,later,'Sat, after Fri\'s seven days: the grade it said it would be');
   assert.doesNotMatch(text(h),/still open|no session yet/);
   assert.match(text(h),/· 3 gym days with no session/);assert.ok(later>=60,'not an F for a week of good days: '+later);
 });
@@ -414,21 +416,22 @@ test('V251 heavy C1 Today names the gym day that ended the Gym streak and takes 
   const c=app({},'2027-05-17T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
   for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-17';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:DAY);}
   go(c,'2027-05-17');
-  assert.equal(c.gymStreak(),0,'Mon May 17: Mon May 10 has no session and its six days passed');
-  assert.equal(c.gymCutKey(),'2027-05-10','Mon ended it (Wed and Fri are still inside their six days)');
-  assert.equal(Array.from(c.gymCutKeys()).join(','),'2027-05-03,2027-05-05,2027-05-07,2027-05-10','round 24: the card reaches 14 days, so the blank gym days behind Mon are named with it');
+  assert.equal(c.gymStreak(),0,'Mon May 17: Fri May 7 has no session and its seven days passed');
+  assert.equal(c.gymCutKey(),'2027-05-07','Fri May 7 ended it (Mon May 10 is on its seventh day, still open: round 28)');
+  assert.equal(Array.from(c.gymCutKeys()).join(','),'2027-05-03,2027-05-05,2027-05-07','round 24: the card reaches 14 days, so the blank gym days behind Fri are named with it');
   assert.equal(c.gymCutRun().bounded,false,'no session that counted in the six weeks behind');
   let h=c.gymCutHtml();
-  assert.equal(text(h),'Gym restarted: 4 gym days with no session (Mon, May 3 to Mon, May 10). Trained on them, or were they days off? I TRAINED ALL 4 4 DAYS OFF','nothing is promised: there is no streak behind these days to bring back');
-  assert.match(h,/id="gym-cut-yes" onclick="gymBackfill\('2027-05-03,2027-05-05,2027-05-07,2027-05-10'\)"/);assert.match(h,/id="gym-cut-off" onclick="bthCutOff\('2027-05-03,2027-05-05,2027-05-07,2027-05-10'\)"/);
+  assert.equal(text(h),'Gym restarted: 3 gym days with no session (Mon, May 3 to Fri, May 7). Trained on them, or were they days off? I TRAINED ALL 3 3 DAYS OFF','nothing is promised: there is no streak behind these days to bring back');
+  assert.match(h,/id="gym-cut-yes" onclick="gymBackfill\('2027-05-03,2027-05-05,2027-05-07'\)"/);assert.match(h,/id="gym-cut-off" onclick="bthCutOff\('2027-05-03,2027-05-05,2027-05-07'\)"/);
   assert.ok(c.originalToday().includes('id="gym-cut"'),'it shows on Today under the streak line');
   const gym=(k)=>{const d=c.ensureOperatorDay(k);c.setLog(d.id,{...DAY,gym:true,gymDay:true});};
-  gym('2027-05-10');assert.ok(c.gymStreak()>=1,'Mon logged');
-  assert.equal(c.gymCutKey(),'2027-05-03','Fri May 7 and Wed May 5 sit within six days of Mon\'s session: held, not named (round 21). Mon May 3 is seven days from it');
+  gym('2027-05-12');assert.ok(c.gymStreak()>=1,'Wed logged');
+  assert.equal(c.gymCutKey(),'2027-05-03','Mon May 10, Fri May 7 and Wed May 5 have Wed\'s session inside their seven days: held, not named (round 21). Mon May 3 is nine days before it');
   assert.equal(text(c.gymCutHtml()),'Gym restarted after Mon, May 3: a gym day with no session. Trained that day, or was it a day off? I TRAINED DAY OFF');
   gym('2027-05-07');assert.ok(c.gymStreak()>=2);
   assert.equal(c.gymCutKey(),null,'nothing he can log is named');
   assert.equal(c.gymCutHtml(),'');
+  c.setLog(c.ensureOperatorDay('2027-05-12').id,{});
   const lg=c.ensureOperatorDay('2027-05-10');c.setLog(lg.id,{...DAY,gym:false,gymDay:true});
   assert.match(text(c.gymCutHtml()),/^Gym restarted after Mon, May 10: a gym day with no session logged\./,'a logged day without a session says so (seven days back shares today\'s weekday, so it carries its date)');
 });
@@ -502,16 +505,15 @@ test("V255 quick C1 an opened gym day with nothing logged holds its two days lik
 
 // Round 20 (quick C3): the lapse card said "Your streaks keep going" while the streak line above it read Gym 0.
 // The lapsed days end no streak, but when Gym already restarted for another day the card says so instead.
-test('V256 quick C3 the lapse card does not say every streak keeps going while Gym restarted',()=>{
+test('V256 quick C3 the lapse card says one thing about streaks, with or without a Gym restart',()=>{
   const c=app({},'2027-05-17T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
   for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-17';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:DAY);}
   go(c,'2027-05-17');c.lapseShown=()=>['2027-04-20','2027-04-21'];
-  assert.equal(c.gymCutKey(),'2027-05-10');
-  let t=text(c.lapseHtml());
-  assert.doesNotMatch(t,/Your streaks keep going/);
-  assert.match(t,/Those days end no streak; Gym restarted for another reason, shown under your streaks\. Those days are left out of the week grade/);
-  c.gymCutKey=()=>null;t=text(c.lapseHtml());
-  assert.match(t,/were never answered, so they now count as days off\. Your streaks keep going\. Those days are left out of the week grade/,'no cut: the old line');
+  assert.equal(c.gymCutKey(),'2027-05-07','a Gym restart is on screen');
+  const t=text(c.lapseHtml());
+  assert.match(t,/were never answered, so they now count as days off\. They end no streak and are left out of the week grade\. Days off\?/);
+  assert.doesNotMatch(t,/Your streaks keep going|Gym restarted for another reason/,'round 28 breaks C3: the clause that came and went is gone');
+  c.gymCutKey=()=>null;assert.equal(text(c.lapseHtml()),t,'no restart: the same card, word for word');
 });
 
 // Round 20 (breaks C1): "rewrite the sales page copy $27 offer" was tagged MONEY, ranked #4 and asked STILL OWED? for a year.
@@ -747,7 +749,7 @@ test('V268 an unopened gym day holds Gym when he logged a session within six day
   assert.equal(c.gymCutKey(),null,'nothing names a cut');
   for(const k of ['2027-05-07','2027-05-10','2027-05-14']){const day=c.findOperatorDay(k);c.setLog(day.id,REST);}
   assert.equal(c.gapGymBlank('2027-05-12'),false,'Sat: a session by Tue can still hold Wed May 12 (round 22)');
-  go(c,'2027-05-19');
+  go(c,'2027-05-20');
   assert.equal(c.gapGymBlank('2027-05-12'),true,'no session from May 4 to May 14: Wed May 12 ends Gym');
   assert.equal(c.gymStreak(),0,'a week with no session at all ends Gym (round 16 C12)');
 });
@@ -764,7 +766,7 @@ test('V269 a week keeps its grade after its unanswered days lapse; only an answe
   c.save('bth_gap_lapsed',lapsed);
   assert.equal(grade().avg,before,'lapsed: the same grade, weeks later');assert.equal(grade().letter,letter);
   const w=text(c.renderWeekReview());assert.match(w,/3 left unanswered, counted as days off/);assert.doesNotMatch(w,/score 0/);
-  assert.doesNotMatch(text(c.lapseHtml()),/score 0/);assert.match(text(c.lapseHtml()),/Those days are left out of the week grade\./);
+  assert.doesNotMatch(text(c.lapseHtml()),/score 0/);assert.match(text(c.lapseHtml()),/They end no streak and are left out of the week grade\./);
 });
 
 // Round 21 (change C1, major): a day-end change at 07:40 Monday reopened Sunday, and the routine edit made in the same
@@ -939,7 +941,7 @@ test('V278 a restart behind unanswered days names them and one button brings the
 // session was logged. A blank gym day is now judged only after the six days a session can still cover it, and Today
 // names the day. (The persona's exact path to 0 was not reproduced here: inside seven days the unanswered-days hold
 // already keeps the streak, so this checks the rule the walk uses once that hold is gone.)
-test('V279 change C1 a missed weekend gym day is judged only after its six days, and Today names the day',()=>{
+test('V279 change C1 a missed weekend gym day is judged only after its seven days, and Today names the day',()=>{
   const SS=k=>[0,6].includes(new Date(k+'T12:00:00').getDay());
   const c=app({bth_schedule:[{id:'wake',label:'Wake up',time:'07:00'},{id:'gym',label:'Lift',time:'15:00',days:[6,0]}]},'2027-09-08T21:00:00-04:00');
   const log=(k,l)=>{const d=c.findOperatorDay(k)||c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,l);};
@@ -948,17 +950,20 @@ test('V279 change C1 a missed weekend gym day is judged only after its six days,
   assert.equal(c.gapGymPlanned('2027-09-12'),true,'Sun is a lift day');
   assert.equal(c.gapGymBlank('2027-09-11'),false,'Sat Sep 11 is covered by Sun Sep 5');
   assert.equal(c.gapGymBlank('2027-09-12'),false,'Wed: a session by Sat can still cover Sun');
-  assert.match(c.gymDueText(),/ · Gym holds if you train by Sat/,'Today names the day');
+  assert.match(c.gymDueText(),/ · Gym holds if you train by Sun/,'Today names the day: the same weekday one week on, a lift day (round 28 change C1)');
   for(const k of ['2027-09-15','2027-09-16','2027-09-17'])log(k,REST);go(c,'2027-09-18');
   assert.equal(c.gapGymBlank('2027-09-12'),false,'Sat Sep 18 is the sixth day: still open');
+  assert.match(c.gymDueText(),/ · Gym holds if you train by Sun/);
+  log('2027-09-18',REST);go(c,'2027-09-19');
+  assert.equal(c.gapGymBlank('2027-09-12'),false,'Sun Sep 19 is the seventh day, a lift day: still open');
   assert.match(c.gymDueText(),/ · Gym holds if you train today/);
-  log('2027-09-18',FULL);go(c,'2027-09-19');
-  assert.equal(c.gapGymBlank('2027-09-12'),false,'the Sat session covers Sun');
+  log('2027-09-19',FULL);go(c,'2027-09-20');
+  assert.equal(c.gapGymBlank('2027-09-12'),false,'the Sun session, one week on, covers Sun');
   assert.doesNotMatch(c.gymDueText(),/Gym holds/,'covered: no deadline');
-  const d=c.ensureOperatorDay('2027-09-18');c.setLog(d.id,REST);go(c,'2027-09-19');
-  assert.equal(c.gapGymBlank('2027-09-12'),true,'Sun Sep 19, no session in the six days: Sun Sep 12 is missed');
+  const d=c.ensureOperatorDay('2027-09-19');c.setLog(d.id,REST);go(c,'2027-09-20');
+  assert.equal(c.gapGymBlank('2027-09-12'),true,'Mon Sep 20, no session in the seven days: Sun Sep 12 is missed');
   log('2027-09-25',FULL);go(c,'2027-09-26');
-  assert.equal(c.gapGymBlank('2027-09-12'),true,'a session after the six days never hands it back');
+  assert.equal(c.gapGymBlank('2027-09-12'),true,'a session after the seven days never hands it back');
 });
 
 // Round 22 (nights C2, major): a 96-day BTH run; on Sat he opened the app, tapped Training only and closed it, and on
@@ -1489,33 +1494,33 @@ test('V297 nights C2 one logged day a week with no BTH answer, between two days 
 // a gym session: B. Train by Fri or LOG IT if you did." The Friday meant was the next one (a blank gym day holds six
 // days), but it read as the Friday just gone, and the points line under it said "Gym —/20 (no gym days)".
 test('V298 breaks C1 the open gym day line carries a dated deadline and the points line names the open day',()=>{
-  const c=app({},'2027-05-17T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
-  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-17';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:plain(DAY));}
-  go(c,'2027-05-17');c.setLog(c.OPERATOR_STATE.activeDayId,plain(DAY));
+  const c=app({},'2027-05-18T21:00:00-04:00'),DAY={...REST,sleep:'7',energy:'6'};
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-18';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(d.getDay())?{}:plain(DAY));}
+  go(c,'2027-05-18');c.setLog(c.OPERATOR_STATE.activeDayId,plain(DAY));
   const keys=c.weekKeys(-1),one=c.scoreDay(c.getLog(keys[1]),keys[1]),later=Math.round((4*one+3*(one-20))/7);
   assert.equal(keys[0],'2027-05-10');assert.equal(keys[6],'2027-05-16');
-  // Mon May 17, looking back at May 10 to 16: Mon has shut, Wed and Fri are still open. Wed's six days end Tue May 18.
+  // Tue May 18, looking back at May 10 to 16: Mon has shut, Wed and Fri are still open. Wed's seven days end Wed May 19.
   c.reviewOffset=-1;let h=c.renderWeekReview(),w=text(h);
   assert.equal(grade(h).avg,Math.round((4*one+(one-20))/5),'Mon counts as a missed session, Wed and Fri not yet');
-  assert.ok(w.includes("Wed and Fri's gym sessions are still open: train by Tue, May 18, or LOG IT if you did. If they stay blank, this week drops to "+c.scoreToGrade(later)+' · '+later+'/100.'),w.slice(0,400));
+  assert.ok(w.includes("Wed and Fri's gym sessions are still open: train by Wed, May 19, or LOG IT if you did. If they stay blank, this week drops to "+c.scoreToGrade(later)+' · '+later+'/100.'),w.slice(0,400));
   assert.doesNotMatch(w,/stays without a gym session|Train by \w+ or/,'the old undated line is gone');
   assert.match(w,/· 1 gym day with no session/);
   assert.match(w,/Gym 0\/20 on gym days \(0 of 1 trained, Wed and Fri still open\)/,'the points line names the open days, and counts the gym day that has shut (round 27 heavy C6)');
   assert.doesNotMatch(w,/no gym days/);
-  assert.match(w,/Wed Gym day, no session yet · counts as a missed session unless you train by Tue, May 18/,'the day row carries the date too');
-  assert.match(w,/Fri Gym day, no session yet · counts as a missed session unless you train by Thu, May 20/);
-  // Wed May 19: Wed has shut, Fri is the one open day and its deadline is Thu May 20
-  go(c,'2027-05-19');c.reviewOffset=-1;h=c.renderWeekReview();w=text(h);
-  assert.match(w,/Fri's gym session is still open: train by Thu, May 20, or LOG IT if you did\. If it stays blank, this week drops to /);
+  assert.match(w,/Wed Gym day, no session yet · counts as a missed session unless you train by Wed, May 19/,'the day row carries the date too');
+  assert.match(w,/Fri Gym day, no session yet · counts as a missed session unless you train by Fri, May 21/);
+  // Thu May 20: Wed has shut, Fri is the one open day and its deadline is Fri May 21
+  go(c,'2027-05-20');c.reviewOffset=-1;h=c.renderWeekReview();w=text(h);
+  assert.match(w,/Fri's gym session is still open: train by Fri, May 21, or LOG IT if you did\. If it stays blank, this week drops to /);
   assert.match(w,/Gym 0\/20 on gym days \(0 of 2 trained, Fri still open\)/);
   assert.match(w,/· 2 gym days with no session/);
   // he trains that day: Fri is covered, so nothing is open and nothing is promised
   c.setLog(c.OPERATOR_STATE.activeDayId,{...plain(DAY),gym:true});h=c.renderWeekReview();w=text(h);
-  assert.doesNotMatch(w,/still open|no session yet/,'a session inside the six days closes it');
+  assert.doesNotMatch(w,/still open|no session yet/,'a session inside the seven days closes it');
   // a logged gym day in the same week shows beside the open one
-  const c2=app({},'2027-05-17T21:00:00-04:00');
-  for(let d=new c2.Date('2027-02-01T12:00:00');c2.dateKey(d)<'2027-05-17';d.setDate(d.getDate()+1)){const k=c2.dateKey(d),day=c2.ensureOperatorDay(k);day.submitted=true;c2.setLog(day.id,[1,3,5].includes(d.getDay())?(k==='2027-05-10'?{...plain(DAY),gymDay:true}:{}):plain(DAY));}
-  go(c2,'2027-05-17');c2.setLog(c2.OPERATOR_STATE.activeDayId,plain(DAY));c2.reviewOffset=-1;w=text(c2.renderWeekReview());
+  const c2=app({},'2027-05-18T21:00:00-04:00');
+  for(let d=new c2.Date('2027-02-01T12:00:00');c2.dateKey(d)<'2027-05-18';d.setDate(d.getDate()+1)){const k=c2.dateKey(d),day=c2.ensureOperatorDay(k);day.submitted=true;c2.setLog(day.id,[1,3,5].includes(d.getDay())?(k==='2027-05-10'?{...plain(DAY),gymDay:true}:{}):plain(DAY));}
+  go(c2,'2027-05-18');c2.setLog(c2.OPERATOR_STATE.activeDayId,plain(DAY));c2.reviewOffset=-1;w=text(c2.renderWeekReview());
   assert.match(w,/on gym days \(0 of 1 trained, Wed and Fri still open\)/,w.slice(0,500));
 });
 
@@ -1704,7 +1709,7 @@ test('V303 a day marked off keeps what he did on it: the gym session, the readin
   const WORKED={habitsV:2,habits:{bthBlock:true},gym:true,posted:true,reading:true},NOBTH={habitsV:2,habits:{},gym:true,reading:true},F18='2026-12-18',T22='2026-12-22';
   // Tue Dec 1 to Tue Dec 22 logged; gym Mon/Wed/Fri. He opens Wed Dec 23.
   const build=days=>{const c=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED},'2026-12-01T21:00:00-05:00');
-    for(let d=new c.Date('2026-12-01T12:00:00');c.dateKey(d)<'2026-12-23';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,plain(k in days?days[k]:WORKED));}
+    for(let d=new c.Date('2026-12-01T12:00:00');c.dateKey(d)<'2026-12-23';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,plain(k in days?days[k]:{...WORKED,gym:[1,3,5].includes(d.getDay())}));}
     go(c,'2026-12-23');return c;};
   const now=c=>[c.bthStreak(),c.gymStreak(),c.readStreak()].join(' ');
   assert.equal(now(build({})),'22 9 22','every day worked: 22 days, 9 gym days');
@@ -1719,7 +1724,7 @@ test('V303 a day marked off keeps what he did on it: the gym session, the readin
   c=build({[F18]:{off:true}});assert.equal(now(c),'21 8 21');
   // an off gym day with no session is skipped, not a miss; the reading on it counts
   c=build({[F18]:{habitsV:2,habits:{},reading:true,off:true}});assert.equal(now(c),'21 8 22');
-  // BTH work on a day later marked off counts too; a session on a day that is not a gym day never did
+  // BTH work on a day later marked off counts too (Tue Dec 22 is a rest day with no session: it adds no gym)
   c=build({});assert.equal(c.setOffDays([T22],true),1);assert.equal(now(c),'22 9 22');
   const done=c.hubDoneDayMap();assert.equal(c.bthWorkDay(c.getLog(T22),T22,done),false,'an off day is still not a BTH work day for the rest rule');assert.equal(c.bthDid(c.getLog(T22),T22,done),true);
   assert.equal(c.setOffDays(['2026-12-21'],true),1);assert.equal(now(c),'22 9 22','Mon Dec 21, a gym day: off, trained, counted');

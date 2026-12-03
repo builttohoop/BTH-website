@@ -33,9 +33,9 @@ const go=(c,day)=>{c.clock(day+'T21:00:00-05:00');c.autoRollover();c.activeLogKe
 // day with no session: it scores 0 of 20 there and is in the "N of M trained" count.
 const REST44={habitsV:2,habits:{bthBlock:true},posted:true,reading:true,sleep:'7',energy:'6'};
 function gymWeek(log,monday){
-  const c=app({},'2027-05-14T21:00:00-04:00');
-  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-14';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,k==='2027-05-03'&&monday?plain(monday):[1,3,5].includes(d.getDay())?plain(log.gymDay||{}):plain(log.rest));}
-  go(c,'2027-05-14');c.reviewOffset=-1;return text(c.renderWeekReview());
+  const c=app({},'2027-05-15T21:00:00-04:00');
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-15';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,k==='2027-05-03'&&monday?plain(monday):[1,3,5].includes(d.getDay())?plain(log.gymDay||{}):plain(log.rest));}
+  go(c,'2027-05-15');c.reviewOffset=-1;return text(c.renderWeekReview());
 }
 const points=w=>w.match(/Avg points per logged day: (.*?) THAT WEEK/)[1];
 test('V339 heavy C6 the gym points line counts the gym days he never opened',()=>{

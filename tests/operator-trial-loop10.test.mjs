@@ -55,10 +55,10 @@ test('V82 header and habits card share the due-today count',()=>{
 test('V83 duplicate preview matches add refusal and allows distinct dates and done titles',()=>{
  const c=app(hub([task('copy',{title:'Draft sales page copy'}),task('dated',{title:'Film the drill',date:'2026-11-17'}),task('done',{title:'Read notes',status:'done'})]));
  c.qaPreview('draft sales page copy');assert.equal(c.el('qa-preview').textContent,'Already on your list');c.el('qa-input').value='draft sales page copy';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Already on your list');
- assert.equal(c.qaSummary(c.parseQuickAdd('Tue: film the drill')),'Already on your list');assert.doesNotMatch(c.qaSummary(c.parseQuickAdd('Wed: film the drill')),/Already on your list/);assert.doesNotMatch(c.qaSummary(c.parseQuickAdd('read notes')),/Already on your list/);
+ assert.equal(c.qaSummary(c.parseQuickAdd('Tue: film the drill')),'Already on your list');assert.equal(c.qaSummary(c.parseQuickAdd('Wed: film the drill')),'Already on your list · moves to Wed, Nov 18');assert.doesNotMatch(c.qaSummary(c.parseQuickAdd('read notes')),/Already on your list/);
 });
 
 test('V84 unanswered labels distinguish all pending days from days holding streaks',()=>{
  const c=app();c.gapPending=()=>({'2026-10-01':1,'2026-11-15':1});c.streakHold=()=>({'2026-11-15':1});c.lapseShown=()=>[];c.welcomeBackHtml=()=>'';c.todayHoldHtml=()=>'';c.streakIfMissedText=()=>'BTH 2 if they count as missed';c.awayGap=()=>[];
- assert.match(text(c.gapBannerHtml()),/2 days not answered in total/);assert.match(c.todayHoldText({}),/1 unanswered day still holding streaks/);
+ assert.match(text(c.gapBannerHtml()),/1 day not answered/);assert.match(c.todayHoldText({}),/1 unanswered day still holding streaks/);
 });

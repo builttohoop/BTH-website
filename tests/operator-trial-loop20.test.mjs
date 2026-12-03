@@ -55,7 +55,7 @@ test('V171 G2 long lapse card gives count and endpoints; small batches keep thei
   for(const k of keys){const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{off:true,offAuto:true});}
   c.save('bth_gap_lapsed',keys);assert.equal(c.gapLapsed().length,30);
   const h=text(c.lapseHtml());assert.match(h,/30 days between Oct 1 and Oct 30 were never answered/);
-  assert.doesNotMatch(h,/Oct 15/);assert.ok(c.gymCutKey(),'round 20: a gym day after the lapse ended Gym, so the card says so');assert.match(h,/Those days end no streak; Gym restarted for another reason, shown under your streaks\. Those days are left out of the week grade\./);
+  assert.doesNotMatch(h,/Oct 15/);assert.ok(c.gymCutKey(),'round 20: a gym day after the lapse ended Gym, so the card says so');assert.match(h,/They end no streak and are left out of the week grade\./);
   assert.match(c.lapseHtml(),/>OK<\/button>/);assert.match(c.lapseHtml(),/>THEY WERE MISSED<\/button>/);
   const few=[keys[0],keys[2],keys[4]];c.save('bth_gap_lapsed',few);
   assert.ok(text(c.lapseHtml()).includes(c.gapWhenText(few)+' were never answered'));
