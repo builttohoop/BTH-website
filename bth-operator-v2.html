@@ -1446,15 +1446,29 @@ function planPlacement(req,events,tasks,now){
 // and Ty's other events (shown, never edited).
 function dayAgenda(date,events,tasks){
   var all=(events||[]).filter(function(e){return e&&!e.cancelled&&!isNaN(Date.parse(e.start))&&(e.date||dateKey(opDate(new Date(Date.parse(e.start)))))===date;});
-  var blocks=calBlocks(all).map(function(b){return{block:b,tasks:[]};}),loose=[],open=(tasks||[]).filter(function(t){return t.date===date;});
-  open.forEach(function(t){
+  var blocks=calBlocks(all).map(function(b){return{block:b,tasks:[]};}),loose=[],clash=Object.create(null),open=(tasks||[]).filter(function(t){return t.date===date;});
+  var byStart=function(a,b){return (Date.parse(a.when&&a.when.start)||9e15)-(Date.parse(b.when&&b.when.start)||9e15);};
+  function spanEnd(t,s){var e=Date.parse(t.when&&t.when.end);return e>s?e:s+(t.estimateMin||30)*60000;}
+  // A task the server placed is drawn in its block, even when two overlap. A task with a typed time and no
+  // placement joins the block only when that time is free and it ends by the block end; otherwise it is drawn
+  // outside the block with the reason. A finished task needs no time, so it stays where its time is.
+  var saved=function(t){return Date.parse(t.addedAt||'')||0;};
+  open.filter(function(t){return t.blockEventId;}).forEach(function(t){
     var s=Date.parse(t.when&&t.when.start),home=null;
-    blocks.forEach(function(x){if(!(ckPersonal(t)&&!isNaN(s))&&(t.blockEventId&&t.blockEventId===x.block.id||!t.blockEventId&&!isNaN(s)&&s>=Date.parse(x.block.start)&&s<Date.parse(x.block.end)))home=home||x;});
+    blocks.forEach(function(x){if(!(ckPersonal(t)&&!isNaN(s))&&t.blockEventId===x.block.id)home=home||x;});
     if(home)home.tasks.push(t);else loose.push(t);
   });
-  var byStart=function(a,b){return (Date.parse(a.when&&a.when.start)||9e15)-(Date.parse(b.when&&b.when.start)||9e15);};
+  open.filter(function(t){return !t.blockEventId;}).sort(function(a,b){return byStart(a,b)||saved(a)-saved(b)||(a.id<b.id?-1:a.id>b.id?1:0);}).forEach(function(t){
+    var s=Date.parse(t.when&&t.when.start),e=spanEnd(t,s),home=null,reason='';
+    if(!ckPersonal(t)&&!isNaN(s))blocks.forEach(function(x){
+      if(home||s<Date.parse(x.block.start)||s>=Date.parse(x.block.end))return;
+      var taken=x.tasks.some(function(o){var os=Date.parse(o.when&&o.when.start);return o.status!=='done'&&s<spanEnd(o,os)&&e>os;});
+      if(t.status==='done')home=x;else if(taken)reason='taken';else if(e>Date.parse(x.block.end))reason=reason||'full';else home=x;
+    });
+    if(home)home.tasks.push(t);else{loose.push(t);if(reason)clash[t.id]=reason;}
+  });
   blocks.forEach(function(x){x.tasks.sort(byStart);});loose.sort(byStart);
-  return{date:date,blocks:blocks,loose:loose,other:all.filter(function(e){return (e.kind||calKind(e))==='other';}).sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);})};
+  return{date:date,blocks:blocks,loose:loose,clash:clash,other:all.filter(function(e){return (e.kind||calKind(e))==='other';}).sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);})};
 }
 // Quick add: one line, typed or spoken -> {title,date,time,blockHint,importance,estimateMin}.
 // Dates are operator days: at 1 AM "tomorrow" is the day after the night that is still open.
@@ -1973,7 +1987,7 @@ function ckDayHtml(date,tasks){
     h+='</div>';
   });
   var personal=ag.loose.filter(function(t){return ckPersonal(t)&&t.when&&t.when.start;}),timed=ag.loose.filter(function(t){return !ckPersonal(t)&&t.when&&t.when.start;}),planned=ag.loose.filter(function(t){return !(t.when&&t.when.start)&&t.status!=='done';});
-  if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d');});}
+  if(timed.length){h+='<div class="ck-sub">Outside a block</div>';timed.forEach(function(t){h+=ckChipHtml(t,'d',ag.clash[t.id]?timeLabelIso(t.when.start)+' · '+(ag.clash[t.id]==='taken'?'TIME TAKEN':'BLOCK FULL'):undefined);});}
   if(planned.length){h+='<div class="ck-sub">Planned, not placed</div>';planned.forEach(function(t){h+=ckChipHtml(t,'d');});}
   if(ag.other.length||personal.length){h+='<div class="ck-sub">Also on your calendar</div>';var rows=ag.other.map(function(e){return{start:e.start,event:e};}).concat(personal.map(function(t){return{start:t.when.start,task:t};}));rows.sort(function(a,b){return Date.parse(a.start)-Date.parse(b.start);}).forEach(function(row){if(row.task)h+=ckChipHtml(row.task,'d');else{var e=row.event;h+='<div class="ck-ev"><span class="ck-time">'+esc(timeLabelIso(e.start))+'</span><span>'+esc(e.title||'Busy')+'</span></div>';}});}
   if(date===ckToday()){var pold=ckPersonalOldPick(tasks),lateRow=function(t){var lw=t.when&&t.when.start?whenDayText(t):null;return ckChipHtml(t,'d','LATE · '+(lw?lw.d+lw.n:dayLabel(t.date)));};if(pold.newer.length||pold.old.length){h+='<div class="ck-sub">Personal, still open</div>';pold.newer.forEach(function(t){h+=lateRow(t);});if(pold.old.length){h+='<button class="tw-link ck-old-toggle ck-pold-toggle" aria-expanded="'+cockpitShowPersonalOld+'" onclick="cockpitShowPersonalOld=!cockpitShowPersonalOld;renderToday()">OLD · '+pold.old.length+' personal, 3+ weeks late: still on?</button>';if(cockpitShowPersonalOld){pold.old.forEach(function(t){h+=lateRow(t);});h+='<div class="ck-row ck-list-tools ck-old-tools ck-pold-tools"><button class="btn-secondary" onclick="ckRemoveAllOldPersonal()">REMOVE ALL OLD PERSONAL</button></div>';}}}}
