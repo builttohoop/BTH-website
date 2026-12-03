@@ -148,9 +148,10 @@ test('V318 a bulk remove with no signal rewrites the sync line and never redraws
   // A page without the line, or a lookup that throws, is not an error.
   c.document.querySelectorAll=()=>[];c.hubSyncLineDraw();
   c.document.querySelectorAll=()=>{throw Error('no dom');};c.hubSyncLineDraw();
-  // A remove that went out touches neither.
-  const ok=enabled([task()]);ok.hubSyncState='ok';ok.fetch=async()=>response(200);let looked=0;
-  ok.hubRemove('review-task');ok.document.querySelectorAll=()=>{looked++;return[];};await settle();assert.equal(looked,0);
+  // A remove that went out rewrites the line once as well (review AC2; V320 has the bulk case). Today is not redrawn.
+  const ok=enabled([task()]);ok.hubSyncState='ok';ok.fetch=async()=>response(200);let looked=0,redrawn=0;
+  ok.hubRemove('review-task');ok.renderToday=()=>{redrawn++;};ok.document.querySelectorAll=()=>{looked++;return[];};await settle();
+  assert.equal(looked,1);assert.equal(redrawn,0);
   // Today's own markup carries the class the rewrite looks for.
   ok.document.querySelectorAll=()=>[];assert.match(ok.originalToday(),/class="input-sub ck-syncline"/);
 });
