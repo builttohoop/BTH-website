@@ -224,7 +224,7 @@ test('V10 the gap card says where LOG THEM starts and what is too old; the quiet
   c=afterGap('2026-11-14');assert.match(c.welcomeBackHtml(),/>LOG IT</);
   // Once today has a log the card retires and the quiet line carries both choices.
   c=afterGap('2026-11-16');c.setLog('2026-11-16',{sleep:'7'});assert.equal(c.welcomeBackHtml(),'');h=c.offRangeHtml();
-  assert.match(text(h),/3 days before today not logged · mark them off · log Fri/);assert.match(h,/id="gap-line"[\s\S]*onclick="catchUpDay\('2026-11-13'\)"/);
+  assert.match(text(h),/3 days not answered · mark them off · log Fri/);assert.match(h,/id="gap-line"[\s\S]*onclick="catchUpDay\('2026-11-13'\)"/);
 });
 
 test('V11 day pills: every day shows seven lit, one tap drops one day, the last day off pauses it (round 22 heavy C3)',()=>{

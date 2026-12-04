@@ -268,9 +268,13 @@ test('V66 adding a task on a normal off day does not end a part-timer\'s streaks
   const c=part(REM);
   assert.equal(c.gapTaskActive()['2026-11-21'],true,'the add marks Saturday as a day he was here');
   assert.deepEqual({read:c.readStreak(),bth:c.bthStreak()},before,'the reminder leaves both streaks where they were');
-  // A daily logger who adds a task on a day he logs nothing still loses the run.
+  // Round 29 (heavy C2): a daily logger who only adds a task on a day he logs nothing is asked about that day,
+  // like the same day opened with nothing logged. It holds the run until he answers.
   const e=app(hub(REM),'2026-11-23T21:00:00-05:00');daily(e,'2026-10-01','2026-11-23',['2026-11-21']);e.activeLogKey=e.OPERATOR_STATE.activeDayId;
-  assert.equal(e.readStreak(),1,'a daily logger has no skip pattern: Saturday still ends the run');
+  const f=app({},'2026-11-23T21:00:00-05:00');daily(f,'2026-10-01','2026-11-23',['2026-11-21']);f.activeLogKey=f.OPERATOR_STATE.activeDayId;
+  assert.ok(Object.keys(e.gapPending()).includes('2026-11-21'),'Saturday is not answered');
+  assert.ok(e.readStreak()>1,'the run holds: '+e.readStreak());
+  assert.deepEqual({read:e.readStreak(),bth:e.bthStreak()},{read:f.readStreak(),bth:f.bthStreak()},'the same as the day opened with no task');
 });
 
 // change C1 (round 10): after the day end moved 06:00 -> 10:00, a past day read "Wake up · Mon morning", last.

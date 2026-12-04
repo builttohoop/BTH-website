@@ -195,7 +195,7 @@ test('S14 the quiet gap keeps a "mark them off" line, and the Off card can mark 
   c.clock('2026-11-19T21:00:00-05:00');c.autoRollover();
   assert.equal(c.welcomeBackHtml(),'','one missed day with no 3-day streak behind it: no card');
   const h=c.offRangeHtml();
-  assert.match(text(h),/1 day before today not logged · mark it off/);assert.match(h,/id="gap-line"[\s\S]*onclick="setOffDays\(gapLineDays\(\)\)"/);
+  assert.match(text(h),/2 days not answered · mark them off/,'round 29 breaks C1: the days holding the streaks, the same count as the header');assert.match(h,/id="gap-line"[\s\S]*onclick="setOffDays\(gapOwedDays\(\)\)"/);
   assert.match(text(h),/2 days in the last 2 weeks have no log MARK THEM OFF/);assert.match(h,/id="unlogged-off" onclick="setOffDays\(unloggedDays\(14\)\)"/);
   let asked='';c.confirm=m=>{asked=m;return false;};
   assert.equal(c.setOffDays(c.unloggedDays(14)),0,'a no on the confirm marks nothing');assert.equal(asked,'Mark 2 days off? No grade for them and no streak lost. What you logged on them still counts.');

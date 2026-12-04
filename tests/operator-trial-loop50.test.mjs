@@ -37,12 +37,12 @@ function akHold(keys){
  c.save('bth_gap_asked',Object.fromEntries(keys.map(k=>[k,'2026-10-23'])));return c;
 }
 
-test('V360 banner counts only loggable pending days without the NOT LOGGED card',()=>{
- for(const [keys,n] of [[['2026-10-16','2026-10-21'],2],[['2026-10-06','2026-10-15','2026-10-16','2026-10-21'],2],[['2026-10-06','2026-10-15'],0],[['2026-10-21'],1]]){
+test('V360 banner counts every pending day without the NOT LOGGED card (round 29 breaks C1)',()=>{
+ for(const [keys] of [[['2026-10-16','2026-10-21'],2],[['2026-10-06','2026-10-15','2026-10-16','2026-10-21'],2],[['2026-10-06','2026-10-15'],0],[['2026-10-21'],1]]){
   const c=akHold(keys);assert.equal(c.welcomeBackHtml(),'');assert.equal(c.catchUpMin(),'2026-10-16');assert.equal(Object.keys(c.gapPending()).length,keys.length);
   assert.equal(c.unansweredCounts().total,keys.length);assert.equal(c.unansweredCounts().held,keys.length);
-  assert.equal(text(c.gapBannerHtml()),n?n+' day'+(n===1?'':'s')+' not answered ↓':'');
-  if(!n)assert.match(text(c.todayHoldHtml()),/not answered/,'older days remain in the hold line');
+  const n=keys.length;assert.equal(text(c.gapBannerHtml()),n+' day'+(n===1?'':'s')+' not answered ↓');
+  if(keys.every(k=>k<c.catchUpMin()))assert.match(text(c.todayHoldHtml()),/not answered/,'older days remain in the hold line');
  }
 });
 
