@@ -61,6 +61,11 @@ test('V505 a past task he removed, or whose time he took off, is still cancelled
   go(c,'2027-11-28');c.downloadICS();
   assert.deepEqual(cancelled(c.download.body).sort(),[uid('call'),uid('done')]);
 });
+test('V506 rent with a month in it is a personal bill, like the gym membership',()=>{
+  const c=setup(),p=title=>c.ckPersonal({id:'x',title,importance:'money'});
+  for(const t of ['Pay the February rent $1200','pay my March rent $1200','Pay the Sept. rent $1200',"pay next month's rent $1200",'Pay the rent $1200'])assert.equal(p(t),true,t);
+  for(const t of ['Pay the BTH studio rent $300','Send the February invoice $400'])assert.equal(p(t),false,t);
+});
 test('V503 an unchanged routine keeps its first start and SEQUENCE across weekly exports',()=>{
   const c=setup(),gym=b=>events(b).find(e=>prop(e,'UID')==='bth-schedule-gym@built-to-hoop.com');
   const s0=prop(gym(c.first),'DTSTART'),q0=prop(gym(c.first),'SEQUENCE');
