@@ -56,19 +56,19 @@ test('V355 the gym restart card reaches a cut that happened before two weeks awa
   assert.equal(cut(c),'');assert.equal(text(c.gymCutHtml()),'');
 });
 
-test('V356 days marked off do not use up the restart card\'s reach, and either answer brings the streak back',()=>{
+test('V356 days marked off preserve card reach while week-covered logged gym days need no restart',()=>{
   const mk=()=>{const c=app({bth_cockpit_migrated_v1:true,bth_schedule:GYM_TS},'2027-03-01T19:00:00-05:00'),open=opener(c);
     march(c,open,31);for(let d=1;d<=9;d++){const k='2027-04-0'+d;open(k,k==='2027-04-08');}
-    assert.equal(c.gymStreak(),1);assert.equal(cut(c),'2027-04-01,2027-04-03');
+    assert.equal(c.gymStreak(),9);assert.equal(cut(c),'','March 27 and April 8 cover the logged misses under the week rule');
     c.el('off-from').value='2027-04-10';c.el('off-to').value='2027-04-17';assert.equal(c.setOffRange(),8);
     go(c,'2027-04-18');return c;};
   let c=mk();
   assert.equal(c.gymCutBack(14),'2027-04-04','14 plain days back stops after the missed gym days');
   assert.equal(c.gymCutMin(),'2027-03-27','the eight days off are added to the reach');
-  assert.equal(c.gymStreak(),1);assert.equal(cut(c),'2027-04-01,2027-04-03');
-  assert.match(text(c.gymCutHtml()),/Gym restarted: 2 gym days with no session \(Thu, Apr 1 to Sat, Apr 3\)\. Trained on them, or were they days off\? Either answer brings the streak back\. I TRAINED BOTH BOTH DAYS OFF/);
-  c.gymBackfill('2027-04-01,2027-04-03');
-  assert.equal(c.gymStreak(),11,'eight March sessions, the two he says he trained, and Apr 8');assert.equal(cut(c),'');
+  assert.equal(c.gymStreak(),9);assert.equal(cut(c),'');
+  assert.equal(c.gymCutHtml(),'','covered days are not restart-card misses');
+  assert.equal(c.gymBackfill('2027-04-01,2027-04-03'),0,'covered days are not offered by either card');
+  assert.equal(c.gymStreak(),9,'eight March sessions and Apr 8');assert.equal(cut(c),'');
   c=mk();c.bthCutOff('2027-04-01,2027-04-03');
   assert.equal(c.gymStreak(),9,'marked off: the eight March sessions and Apr 8');assert.equal(cut(c),'');
 });
@@ -79,7 +79,7 @@ test('V357 the restart card still reaches 14 days for a daily user, and six week
   march(c,open,13);
   assert.equal(c.gymStreak(),0);
   assert.equal(c.gymCutMin(),'2027-03-17');assert.equal(c.gymCutMin(),c.gymCutBack(14));
-  assert.equal(cut(c),'2027-03-18,2027-03-20,2027-03-25,2027-03-27','Mar 16 and earlier are past the 14 days');
+  assert.equal(cut(c),'2027-03-20','14-day reach is unchanged; Mar 18 is covered by Mar 13 and Mar 25/27 still have their week hold');
   // Seven weeks marked off: the reach stops at six weeks, so a cut older than that stays closed.
   c=app({bth_cockpit_migrated_v1:true,bth_schedule:GYM_TS},'2027-03-01T19:00:00-05:00');open=opener(c);
   march(c,open,31);for(let d=1;d<=9;d++){const k='2027-04-0'+d;open(k,k==='2027-04-08');}

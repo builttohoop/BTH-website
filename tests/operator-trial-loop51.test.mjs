@@ -79,21 +79,14 @@ test('V366 a gym session on a rest day counts one toward the Gym streak',()=>{
   assert.equal(c.gymStreak(),2);c.toggleField('gym');assert.equal(c.gymStreak(),3,'Thursday, a rest day: the session he ticks counts');
   c.toggleField('gym');assert.equal(c.gymStreak(),2);
 });
-test('V367 a gym day with no session still ends the Gym streak, and rest-day sessions after it start the new one',()=>{
-  // Gym Mon/Thu. Mon Dec 7 trained, Thu Dec 10 logged with no session, Sun Dec 13 trained (a rest day, three days
-  // later: too far to cover Thursday), Mon Dec 14 trained. He opens Tue Dec 15.
+test('V367 logged gym days use the same week coverage for rest-day sessions',()=>{
   const run=sessions=>{const c=app(sched366([1,4]),'2026-12-07T21:00:00-05:00');
     fill366(c,'2026-12-07','2026-12-15',k=>({...W366,gym:sessions.includes(k)}));go(c,'2026-12-15');return c;};
   let c=run(['2026-12-07','2026-12-13','2026-12-14']);
-  assert.equal(c.gymStreak(),2,'Sunday and Monday: the missed Thursday ended the run before them');
-  assert.equal(Array.from(c.gymCutKeys()).join(','),'2026-12-10');
-  assert.match(text(c.gymCutHtml()),/^Gym restarted after Thu: a gym day with no session logged\. Trained that day, or was it a day off\? Either answer brings the streak back\./);
-  assert.equal(c.gymBackfill('2026-12-10'),1);assert.equal(c.gymStreak(),4,'I TRAINED: Mon, Thu, Sun, Mon');
-  // The same week with the rest-day session on Saturday, two days after Thursday: it covers Thursday, nothing ends.
-  c=run(['2026-12-07','2026-12-12','2026-12-14']);
-  assert.equal(c.gymStreak(),3);assert.equal(c.gymCutHtml(),'');
-  // No rest-day session at all: Thursday ends it and only Monday Dec 14 is left.
-  c=run(['2026-12-07','2026-12-14']);assert.equal(c.gymStreak(),1);
+  assert.equal(c.gymStreak(),3,'the Sunday rest-day session covers Thursday through its week window');
+  assert.equal(c.gymCutHtml(),'');assert.equal(c.gapGymWeek('2026-12-10'),true);
+  c=run(['2026-12-07','2026-12-12','2026-12-14']);assert.equal(c.gymStreak(),3);assert.equal(c.gymCutHtml(),'');
+  c=run(['2026-12-07','2026-12-14']);assert.equal(c.gymStreak(),2,'Monday sessions also cover Thursday under the week rule');
 });
 test('V368 breaks C2: back after a week away, the session he trains today counts',()=>{
   // Gym Tue/Thu/Sat, trained every gym day in May. Jun 1-3 not opened, Jun 4-6 marked off ahead. He opens Mon Jun 7.

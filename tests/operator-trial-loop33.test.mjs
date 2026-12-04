@@ -372,23 +372,18 @@ test('V248 change C1 a night routine with a morning Sleep row offers to move the
 
 
 // Round 18 (nights C1): he logged a planned gym day without training and the next evening read Gym 0.
-test('V249 nights C1 a logged planned gym day without a session keeps its two days and names the deadline',()=>{
+test('V249 a logged gym day shares week coverage instead of the former two-day deadline',()=>{
   const MWF=k=>[1,3,5].includes(new Date(k+'T12:00:00').getDay());
-  const log=(c,k,l)=>{const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,{...l,gymDay:MWF(k)});};
-  const setup=()=>{const c=app({},'2027-05-11T21:00:00-04:00');
-    for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-11';d.setDate(d.getDate()+1)){const k=c.dateKey(d);log(c,k,k!=='2027-05-10'&&MWF(k)?FULL:REST);}
-    go(c,'2027-05-11');return c;};
-  let c=setup();
-  const held=c.gymStreak();assert.ok(held>=10,'Tue, the day after Mon he logged without training: still held '+held);
-  assert.match(c.todayStreakText(c.updateBests()),/ · Gym holds if you train by Wed/);
-  log(c,'2027-05-11',REST);go(c,'2027-05-12');assert.equal(c.gymStreak(),held,'Wed, two days after: still held');
-  assert.match(c.todayStreakText(c.updateBests()),/ · Gym holds if you train today/);
-  log(c,'2027-05-12',FULL);go(c,'2027-05-13');assert.equal(c.gymStreak(),held+1,'Wed session covers Mon');
-  assert.doesNotMatch(c.todayStreakText(c.updateBests()),/Gym holds/,'covered: no deadline');
-  c=setup();log(c,'2027-05-11',REST);go(c,'2027-05-12');log(c,'2027-05-12',REST);go(c,'2027-05-13');
-  assert.equal(c.gymStreak(),0,'Thu, no session within two days of Mon: the window has shut');
-  assert.doesNotMatch(c.todayStreakText(c.updateBests()),/Gym holds/,'Gym 0: nothing to hold');
-  c=setup();log(c,'2027-05-09',FULL);go(c,'2027-05-11');assert.doesNotMatch(c.todayStreakText(c.updateBests()),/Gym holds/,'a Sun session already covers Mon: no deadline');});
+  const c=app({},'2027-05-11T21:00:00-04:00');
+  for(let d=new c.Date('2027-02-01T12:00:00');c.dateKey(d)<'2027-05-11';d.setDate(d.getDate()+1)){
+    const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{...(k!=='2027-05-10'&&MWF(k)?FULL:REST),gymDay:MWF(k)});
+  }
+  go(c,'2027-05-11');const held=c.gymStreak();assert.ok(held>=10);
+  assert.equal(c.gapGymWeek('2027-05-10'),true,'May 7 covers May 10 within six days before');
+  assert.equal(c.gymDueText(),'','covered days need no deadline');
+  go(c,'2027-05-13');assert.equal(c.gymStreak(),held,'passing the former two-day deadline does not reset it');
+  assert.equal(c.gymCutHtml(),'');
+});
 
 // Round 18 (breaks C3 + C4): he opens 3-4 days a week and never on the Mon/Wed/Fri gym days. Each blank gym day graded
 // as a whole day at 0 (an F for a week of good days), and Fri, still inside its two days on Sunday, read A- then C+.
@@ -433,7 +428,7 @@ test('V251 heavy C1 Today names the gym day that ended the Gym streak and takes 
   assert.equal(c.gymCutHtml(),'');
   c.setLog(c.ensureOperatorDay('2027-05-12').id,{});
   const lg=c.ensureOperatorDay('2027-05-10');c.setLog(lg.id,{...DAY,gym:false,gymDay:true});
-  assert.match(text(c.gymCutHtml()),/^Gym restarted after Mon, May 10: a gym day with no session logged\./,'a logged day without a session says so (seven days back shares today\'s weekday, so it carries its date)');
+  assert.equal(c.gymCutHtml(),'','May 7 covers logged May 10 through the same week rule as a blank day');
 });
 
 // Round 19 (nights C1): "pay the editor invoice $300 Fri" and "Sat: pay the editor invoice $300" made two MONEY rows
@@ -487,8 +482,8 @@ test('V253 heavy C2 school events, batch cooking and household bills are persona
 
 
 // Round 20 (quick C1): he opened Tue, a gym day, and did nothing there but finish a task. Wed read Gym 0 "restarted after Tue"
-// while a day he never opened holds two days. An opened day with nothing logged holds the same two days.
-test("V255 quick C1 an opened gym day with nothing logged holds its two days like a blank one",()=>{
+// Lane AW: task-only days now share the blank-day week coverage rather than the former two-day rule.
+test("V255 an opened task-only gym day shares blank-day week coverage",()=>{
   const MWF=k=>[1,3,5].includes(new Date(k+"T12:00:00").getDay());
   const log=(c,k,l)=>{const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,{...l,gymDay:MWF(k)});};
   const c=app(hub([{id:"t",title:"Cut clip",status:"done",date:"2027-05-10",doneAt:"2027-05-10T20:00:00-04:00",importance:"normal"}]),"2027-05-11T21:00:00-04:00");
@@ -497,7 +492,7 @@ test("V255 quick C1 an opened gym day with nothing logged holds its two days lik
   const mon=c.ensureOperatorDay("2027-05-10");mon.submitted=true;c.setLog(mon.id,{gymDay:true});
   go(c,"2027-05-11");
   assert.equal(c.gymStreak(),before,"Tue, the day after the opened Mon with nothing logged: still held");
-  assert.match(c.todayStreakText(c.updateBests()),/ · Gym holds if you train by Wed/);
+  assert.equal(c.gymDueText(),'','May 7 covers the task-active Monday under the week rule');
   assert.equal(c.gymCutKey(),null,"and Today does not say Gym restarted");
   log(c,"2027-05-11",REST);go(c,"2027-05-12");assert.equal(c.gymStreak(),before,"Wed: still held");
   log(c,"2027-05-12",REST);go(c,"2027-05-13");
@@ -1395,19 +1390,20 @@ test('V295 round 24 quick C2 + breaks C2: the Gym restart card takes the answer 
   assert.equal(c.gymStreak(),4,'days off: the old streak is back, without counting them');assert.equal(c.gymCutHtml(),'');
 
   // a gym day he opened and logged, with no session (quick's May 25; breaks' sick Tuesday): same card, both answers work
-  const logged=until=>{c=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED},'2027-02-16T19:00:00-05:00');
-    for(const d of ['2027-02-16','2027-02-18','2027-02-20'])open(d,true);
-    for(const d of ['2027-02-23','2027-02-24','2027-02-25','2027-02-26','2027-03-01'])if(d<=until)open(d,false);};
-  logged('2027-02-26');
+  const logged=until=>{c=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED},'2027-02-09T19:00:00-05:00');
+    for(const d of ['2027-02-09','2027-02-11','2027-02-13'])open(d,true);
+    c.setOffDays(['2027-02-16','2027-02-18','2027-02-20'],true);
+    for(const d of ['2027-02-23','2027-02-24','2027-02-25','2027-02-26','2027-03-01'])if(d<=until)open(d,false);go(c,until);};
+  logged('2027-03-03');
   assert.equal(c.gymStreak(),0);assert.equal(keys(),'2027-02-23');
-  assert.equal(text(c.gymCutHtml()),'Gym restarted after Tue: a gym day with no session logged. Trained that day, or was it a day off? Either answer brings the streak back. I TRAINED DAY OFF','three days back: the weekday is enough');
-  assert.equal(c.gymBackfill('2027-02-23'),1);assert.equal(c.lastToast,'Tue: gym session counted');
+  assert.equal(text(c.gymCutHtml()),'Gym restarted after Tue, Feb 23: a gym day with no session logged. Trained that day, or was it a day off? Either answer brings the streak back. I TRAINED DAY OFF','eight days back: the week hold expired');
+  assert.equal(c.gymBackfill('2027-02-23'),1);assert.equal(c.lastToast,'Tue, Feb 23: gym session counted');
   lg=c.getLog('2027-02-23');assert.equal(lg.gym,true,'a logged day gets its real gym tick');assert.equal(lg.gymBack,undefined);assert.equal(c.scoreParts(lg,'2027-02-23').gym,20);
   assert.equal(c.gymStreak(),4);assert.equal(c.gymCutHtml(),'');
-  logged('2027-02-26');assert.equal(c.bthCutOff('2027-02-23'),1);assert.equal(c.getLog('2027-02-23').off,true);assert.equal(c.gymStreak(),3,'the sick day is off: the three before it are back');assert.equal(c.gymCutHtml(),'');
-  logged('2027-03-01');
+  logged('2027-03-03');assert.equal(c.bthCutOff('2027-02-23'),1);assert.equal(c.getLog('2027-02-23').off,true);assert.equal(c.gymStreak(),3,'the sick day is off: the three before it are back');assert.equal(c.gymCutHtml(),'');
+  logged('2027-03-05');
   assert.equal(keys(),'2027-02-23,2027-02-25');
-  assert.equal(text(c.gymCutHtml()),'Gym restarted: 2 gym days with no session (Tue to Thu). Trained on them, or were they days off? Either answer brings the streak back. I TRAINED BOTH BOTH DAYS OFF');
+  assert.equal(text(c.gymCutHtml()),'Gym restarted: 2 gym days with no session (Tue, Feb 23 to Thu, Feb 25). Trained on them, or were they days off? Either answer brings the streak back. I TRAINED BOTH BOTH DAYS OFF');
   assert.equal(c.gymBackfill('2027-02-25,2027-02-21,2027-03-01'),1,'only named days count');assert.equal(c.getLog('2027-02-21').gymBack,undefined);assert.equal(c.getLog('2027-03-01').gym,undefined);
   assert.equal(keys(),'','Tue sits two days from Thu\'s session: it reads as moved, as it would had he ticked Thu that night');assert.equal(c.gymStreak(),4);
 });
@@ -1770,15 +1766,15 @@ test('V303 a day marked off keeps what he did on it: the gym session, the readin
 test('V304 marking days off says so when the gym restart card is still waiting on another day (round 26 breaks C2)',()=>{
   const SCHED=[{id:'wake',label:'Wake up',time:'07:00'},{id:'gym',label:'Gym',time:'17:00',days:[1,3,5]}];
   const WORKED={habitsV:2,habits:{bthBlock:true},gym:true,posted:true,reading:true},NOGYM={habitsV:2,habits:{bthBlock:true},reading:true},MISS=['2026-12-14','2026-12-16','2026-12-18'],F18=MISS[2];
-  // Tue Dec 1 to Tue Dec 22 logged, a session on each gym day (Mon/Wed/Fri) but the week of Dec 14: sick Mon and Wed,
-  // back Fri with no session. He trains Mon Dec 21 and opens Wed Dec 23. A session within two days of a miss would hold it.
+  // Lane AW fixture: five earlier sessions Dec 1-5, three uncovered gym days Dec 14/16/18, then training Dec 28.
+  // Open Dec 30 so all three counted-week windows have expired; marking two off must still name the third.
   const c=app({bth_cockpit_migrated_v1:true,bth_schedule:SCHED},'2026-12-01T21:00:00-05:00');
-  for(let d=new c.Date('2026-12-01T12:00:00');c.dateKey(d)<'2026-12-23';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,plain(MISS.indexOf(k)<0&&[1,3,5].includes(d.getDay())?WORKED:NOGYM));}
-  go(c,'2026-12-23');c.toast=(msg,ms)=>{c.lastToast=msg;c.lastToastMs=ms;};
-  assert.equal(c.gymStreak(),1,'Mon Dec 21 only');assert.equal(c.gymCutKeys().join(' '),MISS.join(' '));assert.equal(c.gymCutKey(),F18);
+  for(let d=new c.Date('2026-12-01T12:00:00');c.dateKey(d)<'2026-12-30';d.setDate(d.getDate()+1)){const k=c.dateKey(d),day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,{...plain(k<='2026-12-05'||k==='2026-12-28'?WORKED:NOGYM),gymDay:MISS.includes(k)||k<='2026-12-05'||k==='2026-12-28'});}
+  go(c,'2026-12-30');c.toast=(msg,ms)=>{c.lastToast=msg;c.lastToastMs=ms;};
+  assert.equal(c.gymStreak(),1,'Dec 28 only; the misses are outside both week coverage edges');assert.equal(c.gymCutKeys().join(' '),MISS.join(' '));assert.equal(c.gymCutKey(),F18);
   // he marks the two sick days off from the form: the Friday he came back on is not among them, so the card is still open
   assert.equal(c.setOffDays(MISS.slice(0,2),true),2);
-  assert.equal(c.lastToast,'2 off days saved · Gym still asks about '+c.gymCutDay(F18)+': answer it under Streaks');assert.match(c.lastToast,/Gym still asks about Fri: /);
+  assert.equal(c.lastToast,'2 off days saved · Gym still asks about '+c.gymCutDay(F18)+': answer it under Streaks');assert.match(c.lastToast,/Gym still asks about Fri, Dec 18: /);
   assert.equal(c.lastToastMs,6000,'the longer line stays up longer');assert.equal(c.gymStreak(),1);assert.equal(c.gymCutKeys().join(' '),F18);
   // the Friday itself: the card closes, the streak is back, and the toast is the plain one
   assert.equal(c.setOffDays([F18],true),1);assert.equal(c.lastToast,'1 off day saved');assert.ok(!c.lastToastMs);
@@ -2006,13 +2002,13 @@ test('V309 moving the gym days changes Today, and a day that only became a gym d
   b.setLog(bm,Object.assign(plain(DAYLOG),{gym:true}));open(b,'2027-02-04','16:00');
   assert.equal(b.getLog(bm).gymDay,true);assert.equal(b.gymStreak(),9);
 
-  // C. Monday was already a gym day; he adds Saturday that day and skips the session: still a miss.
+  // C. Monday was already a gym day; adding Saturday preserves that fact. Its unanswered session now shares week coverage.
   // The calendar has no gym on Monday, but the routine is his own, so the routine answers.
   const k=start([1,3,5],{bth_cal_cache_v1:CALMON}),km=k.OPERATOR_STATE.activeDayId;
   assert.equal(k.gymStreak(),12);k.schedToggleDay(gymAt(k),6);
   assert.equal(hist(k)[0].sample,undefined);assert.equal(k.gymDayAtOpen(k.operatorDate(km)),true);
   k.setLog(km,plain(DAYLOG));open(k,'2027-02-04','16:00');
-  assert.equal(k.getLog(km).gymDay,true);assert.equal(k.gymStreak(),0);assert.match(text(k.originalToday()),/Gym restarted after Mon/);
+  assert.equal(k.getLog(km).gymDay,true);assert.equal(k.gymStreak(),12);assert.doesNotMatch(text(k.originalToday()),/Gym restarted after Mon/,'the previous Friday covers the unanswered Monday under the week rule');
 
   // D. he takes gym off Monday that day: a rest day, as before
   const r=start([1,3,5]),rm=r.OPERATOR_STATE.activeDayId;r.schedToggleDay(gymAt(r),1);

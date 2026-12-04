@@ -771,9 +771,9 @@ function habitsV2(log){log=log||{};return log.habitsV===2||!!load(COCKPIT_FLAG)&
 // Round 28 (quick C10, breaks C2): he moved his sessions to days the routine calls rest days. Training showed a tick,
 // the review said the session covered the missed gym day, and Gym stayed 0 for six months. A session on a rest day now
 // counts one, like any session: the streak is sessions in a row with no gym day left uncovered.
-function gymWalk(visit){var live=getSchedule(),hist=load('bth_sched_hist')||[],act=OPERATOR_STATE&&OPERATOR_STATE.activeDayId?dateKey(operatorDate(OPERATOR_STATE.activeDayId)):'',listAt=function(k){if(act&&k<=act)for(var i=0;i<hist.length;i++)if(hist[i]&&hist[i].until>=k&&Array.isArray(hist[i].sched))return hist[i].sched;return live;},hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off&&!gymDone(lg))return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:listAt(dateKey(d)).some(function(i){return isGymItem(i)&&schedOnHabitDay(i,d.getDay());});var k=dateKey(d);if(gymDone(lg))return visit(k,true);if(!scheduled)return;if(inProgress||hold[k]||!STREAK_FIRM&&!hasLogData(lg)&&!gapTaskActive()[k]&&gapGymWeekPaused(k)&&(!gapGymWeekShut(k)||gapGymWeek(k))||(hasLogData(lg)||gapTaskActive()[k])&&(!gapGymWindowShut(k)||gapGymMoved(k))||quiet(k)&&!gapGymBlank(k))return;return visit(k,false);});}
+function gymWalk(visit){var live=getSchedule(),hist=load('bth_sched_hist')||[],act=OPERATOR_STATE&&OPERATOR_STATE.activeDayId?dateKey(operatorDate(OPERATOR_STATE.activeDayId)):'',listAt=function(k){if(act&&k<=act)for(var i=0;i<hist.length;i++)if(hist[i]&&hist[i].until>=k&&Array.isArray(hist[i].sched))return hist[i].sched;return live;},hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){if(lg.off&&!gymDone(lg))return;var scheduled=typeof lg.gymDay==='boolean'?lg.gymDay:listAt(dateKey(d)).some(function(i){return isGymItem(i)&&schedOnHabitDay(i,d.getDay());});var k=dateKey(d);if(gymDone(lg))return visit(k,true);if(!scheduled)return;if(inProgress||hold[k]||!STREAK_FIRM&&!hasLogData(lg)&&!gapTaskActive()[k]&&gapGymWeekPaused(k)&&(!gapGymWeekShut(k)||gapGymWeek(k))||(hasLogData(lg)||gapTaskActive()[k])&&(!gapGymWeekShut(k)||gapGymWeek(k))||quiet(k)&&!gapGymBlank(k))return;return visit(k,false);});}
 // A marked-off stretch preserves the blank-day make-up window even when it interrupts the usual quiet gap.
-// Round 20 (quick C1): a gym day opened only to finish a task gets the same two days as a logged or blank one.
+// Lane AW: logged and task-active gym days without a Training answer share the blank-day week window.
 // Before, task activity with nothing logged made the day neither quiet nor logged, and Gym ended the next morning.
 function gymStreak(){var n=0;gymWalk(function(k,ok){if(ok){n++;return;}return false;});return n;}
 // Round 19 (heavy C1): a blank or session-less gym day that ended the Gym streak is named on Today while
@@ -810,7 +810,10 @@ function gymCutHtml(){var run=gymCutRun(),ks=run.keys,n=ks.length;if(!n)return '
   return '<div class="input-sub" id="gym-cut" style="margin-top:6px;">Gym restarted: '+n+' gym days with no session ('+esc(lab(ks[0]))+' to '+esc(lab(ks[n-1]))+'). Trained on them, or were they days off?'+back+row(n===2?'I TRAINED BOTH':'I TRAINED ALL '+n,n===2?'BOTH DAYS OFF':n+' DAYS OFF')+'</div>';}
 // Only the days the card names can be answered. A logged day gets its real gym tick (and its gym points); a day with
 // no log gets gymBack and no day record, so it stays not logged.
-function gymBackfill(keys){var ok=gymCutKeys(),n=0,last='';String(keys).split(',').forEach(function(k){if(ok.indexOf(k)<0)return;var l=getLog(k)||{};if(l.off)return;if(hasLogData(l))l.gym=true;else l.gymBack=true;setLog(k,l);n++;last=k;});if(!n){toast('No gym day to count');return 0;}var day=gymCutDay(last);persistOperator();renderToday();toast(n===1?day+': gym session counted':n+' gym sessions counted');return n;}
+// Training is a toggle, not a separate yes/no answer. Only ended, active days with an open hold are asked here.
+function gymAskKeys(){var out=[],min=gymCutMin();walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(k<min)return false;if(!inProgress&&(hasLogData(lg)||gapTaskActive()[k])&&gapGymOpen(k))out.push(k);});return out.sort();}
+function gymAskHtml(){var ks=gymAskKeys(),n=ks.length;if(!n)return '';var all=ks.join(','),names=n<3?ks.map(function(k){return dayLabelFar(k);}).join(' and '):'these '+n+' days';return '<div class="input-sub" id="gym-ask" style="margin-top:6px;">Did you train '+(n===2?'on ':'')+esc(names)+'?<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-secondary" id="gym-ask-yes" style="min-height:40px;" onclick="gymBackfill(\''+all+'\')">'+(n===1?'I TRAINED':n===2?'I TRAINED BOTH':'I TRAINED ALL '+n)+'</button><button class="btn-secondary" id="gym-ask-off" style="min-height:40px;" onclick="bthCutOff(\''+all+'\')">'+(n===1?'DAY OFF':n===2?'BOTH DAYS OFF':n+' DAYS OFF')+'</button></div></div>';}
+function gymBackfill(keys){var ok=gymCutKeys().concat(gymAskKeys()),n=0,last='';String(keys).split(',').forEach(function(k){if(ok.indexOf(k)<0)return;var l=getLog(k)||{};if(l.off)return;if(hasLogData(l))l.gym=true;else l.gymBack=true;setLog(k,l);n++;last=k;});if(!n){toast('No gym day to count');return 0;}var day=gymCutDay(last);persistOperator();renderToday();toast(n===1?day+': gym session counted':n+' gym sessions counted');return n;}
 function readStreak(){return calcStreak(function(l){return!!l.reading;});}
 // Saves a best the moment a streak beats it, from Today and on every day close. Never lowers one.
 function streaksNow(){return{bth:bthStreak(),gym:gymStreak(),read:readStreak()};}
@@ -905,7 +908,7 @@ function renderToday(){
     +'<div class="bar-wrap"><div class="bar-fill '+(waterPct>=100?'bar-green':'bar-blue')+'" id="water-bar" style="width:'+waterPct+'%"></div></div></div>';
   html+='<div class="card amber-logged"><div class="card-title">LOGGED '+(notActive?formatDate(dateD).split(',')[0].toUpperCase():'TODAY')+'</div>';
   // The streak number where Ty logs (ISS-0556). Current streaks, so only on the open day.
-  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+bthOpenHtml(sb)+gymCutHtml()+bthCutHtml()+streakSpanHtml('streak-span')+todayHoldHtml();
+  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+bthOpenHtml(sb)+gymCutHtml()+gymAskHtml()+bthCutHtml()+streakSpanHtml('streak-span')+todayHoldHtml();
   // Each row follows any schedule item that plays its part, matched by id or by name: a deleted
   // starter Gym plus a new "Lift" still gets the gym row (ISS-0548, ISS-0462). Deleting every
   // matching item still hides the row; its old logs stay saved (OD14).
@@ -1008,10 +1011,9 @@ function gapGymWeek(k){var p=k.split('-').map(Number),due=gapGymWeekDue(k),d=new
 // holds until that week has passed, and Today names the day a session must land by.
 function gapGymWeekShut(k){return gapGymWeekDue(k)<todayKey();}
 function gapGymBlank(k){var lg=gapLogAt(k);return !lg.off&&!gymDone(lg)&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&gapGymWindowShut(k)&&gapGymWeekShut(k)&&!gapGymWeek(k);}
-// Round 18 (nights C1): a planned gym day he logged without training read Gym 0 the next evening. It keeps its
-// two days like a blank one, and Today names the deadline.
+// Lane AW: every unanswered gym day names the same counted-week deadline, regardless of other logging.
 var GYM_DUE_LOOKBACK=60;
-function gymDueText(){var t=todayKey(),tp=t.split('-').map(Number),lim=dateKey(new Date(tp[0],tp[1]-1,tp[2]-GYM_DUE_LOOKBACK,12)),due='';walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d),dd='';if(k<lim)return false;if(k>=t||lg.off||gymDone(lg)||!gapGymPlanned(k)||gapGymMoved(k))return;if(!hasLogData(lg)&&!gapTaskActive()[k]){if(!gapGymWeek(k))dd=gapGymWeekDue(k);}else{var p=k.split('-').map(Number);dd=dateKey(new Date(p[0],p[1]-1,p[2]+2,12));}if(dd>=t&&(!due||dd<due))due=dd;});return due?' · Gym holds if you train '+(due===t?'today':'by '+formatDayLabel(due)):'';}
+function gymDueText(){var t=todayKey(),tp=t.split('-').map(Number),lim=dateKey(new Date(tp[0],tp[1]-1,tp[2]-GYM_DUE_LOOKBACK,12)),due='';walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d),dd='';if(k<lim)return false;if(k>=t||lg.off||gymDone(lg)||!gapGymPlanned(k)||gapGymMoved(k))return;if(!gapGymWeek(k))dd=gapGymWeekDue(k);if(dd>=t&&(!due||dd<due))due=dd;});return due?' · Gym holds if you train '+(due===t?'today':'by '+formatDayLabel(due)):'';}
 function gapQuietGraded(){var q=gapQuietFn();return function(k){return q(k)&&!gapGymBlank(k);};}
 function gapQuietFn(){return keep('quiet',gapQuietMake);}
 // Round 20 (change C1): an off day ends a run here. Skipped over, marking a sick day off joined the two short
@@ -2705,7 +2707,7 @@ function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH 
 // Change C6: no hold clause when no streak depends on the unanswered days (it read "held" at 0).
 function todayHoldText(sb){var n=unansweredCounts().held;if(!n)return '';var m=streakIfMissedText(sb);if(!m)return '';var due=gapDueOf(Object.keys(streakHold()));
   return ' · '+n+' unanswered day'+(n===1?'':'s')+' still holding streaks ('+m+') · left unanswered, the oldest count as days off after '+formatDate(operatorDate(due));}
-function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId){el.textContent=todayStreakText(updateBests());var cut=document.getElementById('gym-cut'),html=gymCutHtml();if(cut)cut.outerHTML=html;else if(html)el.insertAdjacentHTML('afterend',html);}}
+function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId){el.textContent=todayStreakText(updateBests());var cut=document.getElementById('gym-cut'),html=gymCutHtml();if(cut)cut.outerHTML=html;else if(html)el.insertAdjacentHTML('afterend',html);var ask=document.getElementById('gym-ask'),askHtml=gymAskHtml();if(ask)ask.outerHTML=askHtml;else if(askHtml)el.insertAdjacentHTML('afterend',askHtml);}}
 function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?dueHabits(log).filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/'+dueHabits(log).length+' habits':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
   if(!editableOrSay())return;var dayId=activeLogKey,key=dayId+':'+field;clearTimeout(saveTimers[key]);
@@ -2939,7 +2941,7 @@ function weekGrade(keys,pend,quietRv,bthDone,asIfShut){
   var gymNo=Object.keys(reviewGymNoSession(keys,pend,quietRv,bthDone)).length;
   return{avg:avg,grade:scoreToGrade(avg),skipWk:skipWk-gymNo,gymNoWk:gymNo,missedWk:missedWk,gymWk:gymWk,pendWk:pendWk,open:open};
 }
-function gapGymOpen(k){var lg=gapLogAt(k);return k<todayKey()&&!lg.off&&!gymDone(lg)&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&!gapGymWeekShut(k)&&!gapGymWeek(k);}
+function gapGymOpen(k){var lg=gapLogAt(k);return k<todayKey()&&!lg.off&&!gymDone(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&!gapGymWeekShut(k)&&!gapGymWeek(k);}
 function gapGymDueLabel(k){var due=gapGymWeekDue(k);return due===todayKey()?'today':'by '+dayLabel(due);}
 function renderWeekReview(){
   var pend=gapPending(),quietRv=gapQuietGraded(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||gradeHasData(d.log,d.key));});
@@ -2953,6 +2955,7 @@ function renderWeekReview(){
   // Off and missed look different: Off is a filled dot, a past day with nothing logged is dashed (ISS-0570).
   keys.forEach(function(k){var lg=getLog(k),isToday=k===todayKey(),hasData=hasLogData(lg),st=dayState(k,lg,pend,bthDone);var allBTH=bthWorkDay(lg,k,bthDone);var cls=st==='off'?'off':isToday&&!hasData?'today':allBTH?'done':st==='missed'?'missed':'';html+='<div class="pip-dot '+cls+'" role="img" aria-label="'+formatDayLabel(k)+': '+(st==='off'?'off':st==='missed'?'missed':st==='pending'?'not answered yet':allBTH?'full BTH':hasData?'logged':isToday?'today':'not yet')+'">'+formatDayLabel(k).charAt(0)+'</div>';});
   html+='</div></div>';
+  var loggedGymOpen=keys.filter(function(k){return (hasLogData(gapLogAt(k))||gapTaskActive()[k])&&gapGymOpen(k);}).sort(function(a,b){return gapGymWeekDue(a).localeCompare(gapGymWeekDue(b));});if(loggedGymOpen.length)html+='<div class="input-sub" id="review-gym-logged-open" style="margin-top:6px;line-height:1.5;">'+gymOpenNames(loggedGymOpen)+'\'s gym session'+(loggedGymOpen.length>1?'s are':' is')+' still open: train '+gapGymDueLabel(loggedGymOpen[0])+', or LOG IT if you did.</div>';
   var sb=updateBests(),bth=sb.cur.bth,gym=sb.cur.gym,read=sb.cur.read,bthB=sb.best.bth,gymB=sb.best.gym,readB=sb.best.read;
   html+='<div class="card"><div class="card-title">STREAKS'+(reviewOffset?' · AS OF TODAY':'')+'</div><div style="display:flex;">';
   [{label:'BTH',val:bth,best:bthB},{label:'Gym',val:gym,best:gymB},{label:'Read',val:read,best:readB}].forEach(function(s){html+='<div class="streak-stat"><div class="streak-num">'+s.val+'</div><div class="streak-label">'+s.label+'</div><div style="font-family:\'DM Sans\',sans-serif;font-variant-numeric:tabular-nums;font-size:9px;color:var(--muted);">best '+s.best+(s.val>s.best?' · not banked yet':'')+'</div></div>';});
