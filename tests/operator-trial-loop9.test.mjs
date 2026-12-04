@@ -51,7 +51,8 @@ test('V46 answering old gaps as days off never lowers a streak',()=>{
   // Planned days off (no offAfter) are skipped instead: without the flag this is the round-9 bug.
   old.forEach(k=>{const lg=c.getLog(k);delete lg.offAfter;c.setLog(k,lg);});
   const bug=plain(c.updateBests().cur);
-  assert.ok(bug.bth<before.bth,'without the flag the pattern shrinks '+JSON.stringify(before)+JSON.stringify(bug));
+  // Round 32: BTH steps over never-answered old days on its own now, so the round-9 bug shows on Read.
+  assert.ok(bug.read<before.read&&bug.bth>=before.bth,'without the flag the pattern shrinks '+JSON.stringify(before)+JSON.stringify(bug));
 });
 
 function logToday(c){c.setLog(c.OPERATOR_STATE.activeDayId,{habitsV:2,habits:{bthBlock:true},reading:true});}

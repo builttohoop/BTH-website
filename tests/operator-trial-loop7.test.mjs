@@ -703,7 +703,9 @@ test('V37 a part-time pattern: normal gaps are not asked about and do not break 
   // His normal gap needs two weekends on record (the longest gap is set aside), so Oct 10-11 still ended the run;
   // from Oct 12 every weekend is quiet: six weeks x 3 days.
   assert.equal(c.readStreak(),18,'reading on every day he opens keeps the run');
-  assert.equal(c.bthStreak(),18,'BTH work on every day he opens keeps the run');
+  // Round 32 (heavy r31 C5): Oct 3-4 and Oct 10-11 are past the catch-up week, never logged and never answered, so
+  // they do not end the BTH run (the rule printed under it): all 8 weeks x 3 days count. Read keeps its own rule.
+  assert.equal(c.bthStreak(),24,'BTH work on every day he opens keeps the run');
   assert.equal(c.dayState('2026-11-21'),'missed','the grade still counts a quiet day as 0');
   // A gap longer than his normal one is asked about, and holds the streak until he answers.
   for(const k of ['2026-11-16','2026-11-18','2026-11-20'])c.setLog(c.ensureOperatorDay(k).id,{});
