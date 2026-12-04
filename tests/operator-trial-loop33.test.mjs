@@ -1846,7 +1846,7 @@ test('V306 idle money hidden behind SHOW ALL is named under the list with its qu
   assert.doesNotMatch(e.rankListHtml(),/ck-owed-hidden/);
 });
 
-test('V307 a look at Today with nothing logged is a not-logged day, not a miss, unless he logs most days (round 26 change C1)',()=>{
+test('V307 an empty look is unanswered with any prior-week log; list-only looks count as here (round 30 breaks C2)',()=>{
   const LOG={habitsV:2,habits:{bthBlock:true},reading:true,gym:true,gymDay:true};
   const c=app({},'2027-09-20T21:00:00-05:00');
   const open=k=>{c.clock(k+'T21:00:00-05:00');c.autoRollover();c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.gapSeen();c.lapseHtml();c.welcomeBackHtml();c.todayHoldHtml();c.todayHoldHtml(true);};
@@ -1870,27 +1870,27 @@ test('V307 a look at Today with nothing logged is a not-logged day, not a miss, 
   open('2027-11-22');
   assert.equal(c.getLog('2027-11-06').offAuto,true,'the look lapsed to a day off');assert.equal(c.getLog('2027-11-05').offAuto,true);
   assert.equal(c.dayState('2027-11-06'),'off');assert.equal(c.readStreak(),24);assert.equal(c.bthStreak(),24);assert.equal(c.gymStreak(),24);
-  // Who a look still counts as "here" for: logged, or used the list, on 4 of the 7 days before it.
+  // Any logged day in the prior seven makes an empty look unanswered; tasks alone do not.
   const D='2027-11-10';
   const at=(offs,extra)=>{const a=app(Object.assign({bth_seen_days:[D]},extra||{}),'2027-11-12T21:00:00-05:00');
     for(const o of offs){const d=new a.Date(D+'T12:00:00');d.setDate(d.getDate()-o);const day=a.ensureOperatorDay(a.dateKey(d));day.submitted=true;a.setLog(day.id,plain(LOG));}
-    a.autoRollover();a.activeLogKey=a.OPERATOR_STATE.activeDayId;return a;};
-  assert.equal(at([1,2,3,4]).gapActive()[D],true,'4 of the 7 days before: he was here');
+    a.ensureOperatorDay(D).submitted=true;a.autoRollover();a.activeLogKey=a.OPERATOR_STATE.activeDayId;return a;};
+  assert.equal(at([1,2,3,4]).gapActive()[D],undefined,'4 of 7: still unanswered');
   assert.equal(at([1,2,3]).gapActive()[D],undefined,'3 of 7: a not-logged day');
-  assert.equal(at([4,5,6,7]).gapActive()[D],true,'the 7th day back counts');
+  assert.equal(at([4,5,6,7]).gapActive()[D],undefined,'the 7th day back counts as recent logging');
   assert.equal(at([4,5,6,8]).gapActive()[D],undefined,'the 8th day back does not');
   // a day he finished a task on counts like a logged one
   const done={id:'x',title:'x',status:'done',importance:'normal',date:'',addedAt:'2027-11-01T15:00:00-04:00',doneAt:'2027-11-05T15:00:00-05:00',fieldsAt:{}};
-  assert.equal(at([1,2,3],hub([done])).gapActive()[D],true,'three logged days and one day on the list');
-  assert.equal(at([],hub([done])).gapActive()[D],undefined,'one day on the list alone is not most days');
+  assert.equal(at([1,2,3],hub([done])).gapActive()[D],undefined,'list activity does not answer an empty look');
+  assert.equal(at([],hub([done])).gapActive()[D],true,'tasks alone: a list-only look counts as here');
   // a log kept under the old per-day key (a day with no day record, answered later) counts too
   const lg=at([1,2,3]);lg.setLog('2027-11-06',plain(LOG));
   assert.equal(lg.findOperatorDay('2027-11-06'),null,'no day record: the log sits under the old key');
-  assert.equal(lg.gapActive()[D],true,'an old-format log counts as logged');
-  // the daily logger of V38 is unchanged: his looked-at day is here, not asked about, and ends the streak
+  assert.equal(lg.gapActive()[D],undefined,'an old-format log also makes the empty look unanswered');
+  // The daily logger of V38 is asked about the empty look and keeps the streak.
   const v=at([1,2,3,4,5,6,7]);v.setLog(v.ensureOperatorDay('2027-11-11').id,plain(LOG));
-  assert.ok(!Object.keys(plain(v.gapPending())).includes(D),'a daily logger is not asked about the day he looked');
-  assert.equal(v.readStreak(),1,'and it ends his streak: only Nov 11 counts');
+  assert.ok(Object.keys(plain(v.gapPending())).includes(D),'a daily logger is asked about the empty look');
+  assert.equal(v.readStreak(),8,'Nov 3-9 and Nov 11 count across the held look');
 });
 
 // Round 26 (heavy C1, blocker): the line said "OLD · 142 more", then REMOVE ALL OLD said "145 removed": it also deleted

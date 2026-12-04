@@ -34,13 +34,13 @@ function openOn(c,k){c.clock(k+'T21:00:00-05:00');c.autoRollover();c.activeLogKe
 function logToday(c){const id=c.OPERATOR_STATE.activeDayId;c.setLog(id,{habitsV:2,habits:{bthBlock:true},reading:true});}
 const nextKey=(c,k,n=1)=>{const d=new c.Date(k+'T12:00:00');d.setDate(d.getDate()+n);return c.dateKey(d);};
 
-// quick C10: a day he had Today on screen is a day he was here. It is never asked about.
-test('V38 a day he opened the app is not asked about; for a daily logger it still ends the streak',()=>{
+// Round 30: a daily logger opening an empty day leaves it unanswered, like an unopened day.
+test('V38 a daily logger opening an empty day is asked and the streak holds',()=>{
   const c=app({bth_seen_days:['2026-11-18']},'2026-11-23T21:00:00-05:00');
   daily(c,'2026-11-02','2026-11-23',['2026-11-18','2026-11-19']);c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   const p=Object.keys(plain(c.gapPending()));
-  assert.ok(!p.includes('2026-11-18'),'the opened day is not a question');assert.ok(p.includes('2026-11-19'),'the closed day still is');
-  assert.equal(c.readStreak(),3,'Nov 20-22, the held Nov 19 stepped over, then the opened-but-empty Nov 18 ends it');
+  assert.ok(p.includes('2026-11-18'),'the opened empty day is still a question');assert.ok(p.includes('2026-11-19'),'the closed day still is');
+  assert.equal(c.readStreak(),19,'Nov 2-22, both unanswered days stepped over');
   // gapSeen notes today once, and never while the page is hidden.
   const e=app({},'2026-11-23T21:00:00-05:00');e.autoRollover();
   e.document.hidden=true;assert.equal(e.gapSeen(),false);assert.deepEqual(plain(e.gapSeenDays()),[]);

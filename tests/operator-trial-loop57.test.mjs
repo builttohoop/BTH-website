@@ -51,8 +51,9 @@ test('V430 round 29 nights C1: a logged day with no BTH answer is asked for its 
   assert.equal(c.bthAnswer('2027-05-05','no'),true);assert.equal(c.bthStreak(),14,'his NO still breaks: only May 6 to 19 stand');
   c=build('2027-02-01','2027-05-20',{...two,'2027-05-05':{...READ,bthHrs:'0'}});assert.equal(c.bthStreak(),14,'0 BTH hours is a NO');
   c=build('2027-02-01','2027-05-20',{...two,'2027-05-05':{...READ,habits:{bthBlock:false}}});assert.equal(c.bthStreak(),14,'an untick is a NO');
-  // a day he opened with nothing logged is not this rule
-  c=build('2027-02-01','2027-05-20',{'2027-05-02':READ,'2027-05-05':{}});assert.equal(c.bthLapsedOff(c.getLog('2027-05-05'),'2027-05-05',c.hubDoneDayMap()),false);
+  // An empty opened day uses the gap ask and its deadline, not the logged-BTH-only lapse.
+  const empty=build('2027-02-01','2027-05-08',{'2027-05-05':{}},{bth_seen_days:['2027-05-05']});go(empty,'2027-05-20');assert.ok(empty.gapPending()['2027-05-05'],'asked May 8, still within its fourteen-day window');
+  c=build('2027-02-01','2027-05-20',{'2027-05-02':READ,'2027-05-05':{}},{bth_seen_days:['2027-05-05']});assert.equal(c.bthLapsedOff(c.getLog('2027-05-05'),'2027-05-05',c.hubDoneDayMap()),false);
   assert.equal(c.bthLapsedOff(c.getLog('2027-05-12'),'2027-05-12',c.hubDoneDayMap()),false,'a BTH day is not lapsed');
 });
 

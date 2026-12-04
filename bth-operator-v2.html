@@ -784,12 +784,10 @@ function gymCutKey(){var ks=gymCutKeys();return ks.length?ks[ks.length-1]:null;}
 // Round 22 (quick C12): behind the cut, Thu and Fri were never answered and their hold had run out, so marking the
 // cut day off alone could not bring a 73-day run back and nothing was named. Up to 7 such blank days behind it
 // are named with it, and one button marks them all off.
-// Round 28 (nights C1): a seen, empty day in the catch-up week also gets the restart question, unless called missed.
-// An empty day that gets this far was opened (one he never opened is held or quiet, and left the walk above); the
-// seven-day limit is the catchUpOk test at the end, since a seen cut may not use the 14-day late path.
-function bthCutKey(){var done=hubDoneDayMap(),hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn(),min=catchUpMin(),cut=null,prior=0,blank=[],seen=false;walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(lg.off){if(cut&&bthDid(lg,k,done))prior++;return;}var ok=bthWorkDay(lg,k,done);if(cut){if(ok){prior++;return;}if(hold[k]||quiet(k)||bthOpen(lg,k,done)||bthLapsedOff(lg,k,done)||bthRest(k,done))return;if(!prior&&!hasLogData(lg)&&blank.length<7){blank.push(k);return;}return false;}if(ok||inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done)||bthLapsedOff(lg,k,done)||bthRest(k,done))return;if(!hasLogData(lg)){if(k<=(gapFloor()||''))return false;seen=true;}else if(k<min&&!bthLateOk(k,done))return false;cut=k;});return cut&&prior>=3&&(catchUpOk(cut)||!seen&&bthLateOk(cut,done))?{k:cut,n:prior,blank:blank,seen:seen}:null;}
+// Empty days use the unanswered-days flow, never a restart card.
+function bthCutKey(){var done=hubDoneDayMap(),hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn(),min=catchUpMin(),cut=null,prior=0,blank=[];walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(lg.off){if(cut&&bthDid(lg,k,done))prior++;return;}var ok=bthWorkDay(lg,k,done);if(cut){if(ok){prior++;return;}if(hold[k]||quiet(k)||bthOpen(lg,k,done)||bthLapsedOff(lg,k,done)||bthRest(k,done))return;if(!prior&&!hasLogData(lg)&&blank.length<7){blank.push(k);return;}return false;}if(ok||inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done)||bthLapsedOff(lg,k,done)||bthRest(k,done))return;if(!hasLogData(lg)||k<min&&!bthLateOk(k,done))return false;cut=k;});return cut&&prior>=3&&(catchUpOk(cut)||bthLateOk(cut,done))?{k:cut,n:prior,blank:blank}:null;}
 function bthLateOk(k,done){var d=operatorDate(OPERATOR_STATE.activeDayId);d.setHours(12);d.setDate(d.getDate()-14);return k>=dateKey(d)&&k<dayLabelOf(OPERATOR_STATE.activeDayId)&&!bthAnswered(getLog(k),k,done);}
-function bthCutHtml(){var c=bthCutKey();if(!c)return '';var day=c.k<=catchUpMin()?dayLabelFar(c.k):formatDayLabel(c.k),b=(c.blank||[]).slice().sort(),keys=[c.k].concat(b),wording=c.seen?'opened with nothing logged':'logged with no BTH work',article=/^(8\d*|11|18)$/.test(String(c.n))?'an':'a';if(!b.length)return '<div class="input-sub" id="bth-cut" style="margin-top:6px;">BTH restarted after '+esc(day)+': '+wording+', after '+article+' '+c.n+'-day run. Did BTH work that day, or was it a day off? Either answer brings the streak back.<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-secondary" id="bth-cut-yes" onclick="bthAnswer(\''+c.k+'\',\'yes\')">I DID BTH WORK</button><button class="btn-secondary" id="bth-cut-off" onclick="bthCutOff(\''+c.k+'\')">DAY OFF</button></div></div>';
+function bthCutHtml(){var c=bthCutKey();if(!c)return '';var day=c.k<=catchUpMin()?dayLabelFar(c.k):formatDayLabel(c.k),b=(c.blank||[]).slice().sort(),keys=[c.k].concat(b),wording='logged with no BTH work',article=/^(8\d*|11|18)$/.test(String(c.n))?'an':'a';if(!b.length)return '<div class="input-sub" id="bth-cut" style="margin-top:6px;">BTH restarted after '+esc(day)+': '+wording+', after '+article+' '+c.n+'-day run. Did BTH work that day, or was it a day off? Either answer brings the streak back.<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-secondary" id="bth-cut-yes" onclick="bthAnswer(\''+c.k+'\',\'yes\')">I DID BTH WORK</button><button class="btn-secondary" id="bth-cut-off" onclick="bthCutOff(\''+c.k+'\')">DAY OFF</button></div></div>';
   var names=b.length<=2?b.map(function(k){return dayLabelFar(k);}).join(' and '):b.length+' days';return '<div class="input-sub" id="bth-cut" style="margin-top:6px;">BTH restarted after '+esc(day)+': '+wording+', after '+article+' '+c.n+'-day run, and '+esc(names)+' before it '+(b.length===1?'was':'were')+' never answered. Sick, resting or away? Mark '+(keys.length===2?'both':'all '+keys.length)+' off and the streak comes back.<button class="btn-secondary" id="bth-cut-off" style="margin-top:8px;" onclick="bthCutOff(\''+keys.join(',')+'\')">MARK THE '+keys.length+' DAYS OFF</button></div>';}
 function bthCutOff(k){return setOffDays(String(k).split(','),true);}
 // The card takes the answer itself: I TRAINED counts the session, DAY OFF marks the day off. The old LOG <DAY>'S GYM
@@ -932,18 +930,14 @@ function doneOnDayHtml(key){var done=hubDoneOn(key),h='<div class="card" id="don
 // days before it (breaks C2) or cut the streak behind a skipped day (change C5); a day the app was used
 // on (a task finished or added) is not a missed day (quick C4); and the card learns what a normal gap is
 // for this user instead of counting "leave as missed" answers (quick C3, nights C4, C6, heavy C7).
-// Round 26 (change C1, major): a day he only had Today on screen (a 1:30 AM look, nothing logged) counted as "he was
-// here", so it was never asked about, read Missed, and ended 102-day streaks while the closed days around it were held
-// and later became days off. A look with nothing logged is "here" only for someone logging most days: logged, or used
-// the list, on 4 of the 7 days before it. Otherwise it is a not-logged day like the ones around it: asked about, held,
-// then a day off.
-var GAP_PEEK_DAYS=4;
-function gapActive(){return keep('active',function(){var t=gapTaskActive(),m={},logged=null;Object.keys(t).forEach(function(k){m[k]=true;});gapSeenDays().forEach(function(k){if(m[k])return;logged=logged||gapLoggedFn();if(!gapPeek(k,t,logged))m[k]=true;});return m;});}
+// Round 30 (breaks C2): opening an empty day is not an answer for someone who logged in the prior
+// seven days. List-only users still count as here when Today was on screen (round 8).
+function gapActive(){return keep('active',function(){var t=gapTaskActive(),m={};Object.keys(t).forEach(function(k){m[k]=true;});gapSeenDays().forEach(function(k){if(!gapRecentLogged(k))m[k]=true;});return m;});}
 // Whether a date has something logged: its day record, else the old per-day log. One pass over the records.
 function gapLoggedFn(){var has={},lg={};OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id];if(!d)return;var k=canonicalDate(d.labelDate);has[k]=1;if(hasLogData(d.log))lg[k]=1;});
   return function(k){if(has[k])return !!lg[k];if(!(k in lg))lg[k]=hasLogData(legacyLoad('bth_d_',k))?1:0;return !!lg[k];};}
-function gapPeek(k,t,logged){var p=k.split('-').map(Number),n=0;for(var o=1;o<=7;o++){var x=dateKey(new Date(p[0],p[1]-1,p[2]-o,12));if(t[x]||logged(x))n++;}return n<GAP_PEEK_DAYS;}
-// Days he had Today on screen (quick C10): he was here, so the day is not asked about (see gapPeek for who that holds for).
+function gapRecentLogged(k){var logged=keep('loggedFn',gapLoggedFn),p=k.split('-').map(Number);for(var o=1;o<=7;o++){if(logged(dateKey(new Date(p[0],p[1]-1,p[2]-o,12))))return true;}return false;}
+// Days he had Today on screen; only list-only users treat an empty look as answered.
 function gapSeenDays(){return load('bth_seen_days')||[];}
 function gapSeen(){if(typeof document!=='undefined'&&document.hidden)return false;var k=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),s=gapSeenDays();if(s.indexOf(k)>=0)return false;if(k>dateKey(opDate()))return false;s.push(k);s.sort();if(s.length>400)s=s.slice(-400);save('bth_seen_days',s);return true;}
 // Round 29 (heavy C2, major): a planning night (20 tasks added, nothing logged) counted as "opened with nothing logged":
@@ -951,7 +945,7 @@ function gapSeen(){if(typeof document!=='undefined'&&document.hidden)return fals
 // he used only the list is not answered, like a day he opened with nothing logged: held and asked about for its window,
 // then, left unanswered, a day off that the lapse notice names (exactly like that day). A list-only user
 // is still never asked about the days he only used the list.
-function gapPlanDay(k,ta){ta=ta||gapTaskActive();if(!ta[k])return false;var logged=keep('loggedFn',gapLoggedFn),p=k.split('-').map(Number);for(var o=1;o<=7;o++){if(logged(dateKey(new Date(p[0],p[1]-1,p[2]-o,12))))return true;}return false;}
+function gapPlanDay(k,ta){ta=ta||gapTaskActive();return !!ta[k]&&gapRecentLogged(k);}
 // Days with a task finished or added in the app (opens not counted).
 function gapTaskActive(){return keep('taskActive',function(){var m={},hist=load('bth_sched_hist')||[];hubLoad().tasks.forEach(function(t){if(!t)return;var a=Date.parse(t.doneAt||''),b=Date.parse(t.addedAt||'');if(t.status==='done'&&!isNaN(a))m[opDayKeyAt(a,hist)]=true;if((t.source==='app'||t.source==='voice')&&!isNaN(b))m[opDayKeyAt(b,hist)]=true;});return m;});}
 // The second-longest run of not-logged days in the six weeks before day a: what a normal gap looks like.

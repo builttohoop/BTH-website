@@ -271,7 +271,7 @@ test('V66 adding a task on a normal off day does not end a part-timer\'s streaks
   // Round 29 (heavy C2): a daily logger who only adds a task on a day he logs nothing is asked about that day,
   // like the same day opened with nothing logged. It holds the run until he answers.
   const e=app(hub(REM),'2026-11-23T21:00:00-05:00');daily(e,'2026-10-01','2026-11-23',['2026-11-21']);e.activeLogKey=e.OPERATOR_STATE.activeDayId;
-  const f=app({},'2026-11-23T21:00:00-05:00');daily(f,'2026-10-01','2026-11-23',['2026-11-21']);f.activeLogKey=f.OPERATOR_STATE.activeDayId;
+  const f=app({bth_seen_days:['2026-11-21']},'2026-11-23T21:00:00-05:00');daily(f,'2026-10-01','2026-11-23',['2026-11-21']);f.activeLogKey=f.OPERATOR_STATE.activeDayId;
   assert.ok(Object.keys(e.gapPending()).includes('2026-11-21'),'Saturday is not answered');
   assert.ok(e.readStreak()>1,'the run holds: '+e.readStreak());
   assert.deepEqual({read:e.readStreak(),bth:e.bthStreak()},{read:f.readStreak(),bth:f.bthStreak()},'the same as the day opened with no task');
