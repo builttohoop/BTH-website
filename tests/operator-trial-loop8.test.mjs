@@ -138,5 +138,6 @@ test('V45 the gap banner sits above the running list and names what is waiting',
   openOn(c,'2026-11-21');
   assert.match(c.gapBannerHtml(),/id="gap-jump"[^>]*onclick="gapJump\(\)">7 days not answered ↓</);
   const src=c.renderCockpitHtml?String(c.renderCockpitHtml):'';
-  assert.match(src,/gapBannerHtml\(\)\+ckNowHtml\(\)\+rankListHtml\(\)\+lapseHtml\(\)\+welcomeBackHtml\(\)\+todayHoldHtml\(true\)/);
+  // round 32 quick C1: the habits count shares the gap banner's row, still above the running list
+  assert.match(src,/gapBannerHtml\(\)\+habitsJumpHtml\(log\)\+'<\/div>'\+ckNowHtml\(\)\+rankListHtml\(\)\+lapseHtml\(\)\+welcomeBackHtml\(\)\+todayHoldHtml\(true\)/);
 });

@@ -109,3 +109,27 @@ test('V452 an empty look after a week away is asked about and the streaks hold; 
   go(l,'2027-11-15');l.gapSeen();go(l,'2027-11-16');
   assert.ok(l.gapActive()['2027-11-15'],'a list-only look is here');assert.ok(!l.gapPending()['2027-11-15'],'and not asked about');
 });
+
+// Round 32 quick C1 (major): he opens Today between sets to tick two habits, and Habits sit under the whole running
+// list, so every tick took a scroll. A "Habits n/m" link sits beside the gap link, above the list, counts what the
+// card's title counts, and one tap scrolls to the card.
+test('V453 a habits count above the running list jumps to the habits card and stays current (round 32 quick C1)',()=>{
+  const c=app({},'2027-11-10T21:00:00-05:00');go(c,'2027-11-10');
+  const k=c.activeLogKey,log=c.getLog(k);log.habitsV=2;c.setLog(k,log);
+  const counts=()=>{const h=c.renderCockpitHtml(c.getLog(k)),j=h.indexOf('id="habits-jump"'),card=h.indexOf('id="ck-habits"'),list=h.indexOf('ck-jumps');
+    assert.ok(list>=0&&j>list&&card>j,'the link sits in the jump row, above the running list and the card');
+    const title=text(h.slice(card)).match(/HABITS · (\d+)\/(\d+)/),link=text(c.habitsJumpHtml(c.getLog(k)));
+    assert.equal(link,'Habits '+title[1]+'/'+title[2]+' ↓','the link counts what the card counts');return +title[1];};
+  const n0=counts();assert.equal(n0,0);
+  assert.ok(c.toggleHabit('bthBlock'));assert.equal(counts(),1,'a tick moves the count');
+  // A redraw from the schedule (a BTH task finished) swaps the card and the link together.
+  const hc=c.document.getElementById('ck-habits'),hj=c.document.getElementById('habits-jump');hj.outerHTML='stale';
+  const l2=c.getLog(k);l2.posted=true;c.setLog(k,l2);assert.ok(c.habitsRedraw());
+  assert.equal(text(hj.outerHTML),'Habits 2/'+c.dueHabits(c.getLog(k)).length+' ↓');
+  let to=null;hc.scrollIntoView=o=>{to=o;};assert.ok(c.habitsJump());assert.equal(to&&to.block,'start','one tap scrolls to the card');
+  // BTH hours logged count for BTH on the card without a tick, so they count in the link too.
+  const b=app({},'2027-11-10T21:00:00-05:00');go(b,'2027-11-10');b.setLog(b.activeLogKey,{habitsV:2,bthHrs:'2'});
+  assert.match(text(b.habitsJumpHtml(b.getLog(b.activeLogKey))),/^Habits 1\/\d ↓$/,'BTH hours count, as on the card');
+  // A day on the old BTH checklist has no habits card, so no link.
+  assert.equal(c.habitsJumpHtml({filmed:true}),'');
+});

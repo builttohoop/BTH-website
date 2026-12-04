@@ -234,6 +234,8 @@
     .ck-nav-label{flex:1;text-align:center;font-size:15px;font-weight:700;color:var(--ink);}
     .ck-arrow{width:44px;height:44px;flex:none;border:1px solid var(--gray);background:var(--dark);color:var(--ink);border-radius:2px;font-size:22px;line-height:1;cursor:pointer;}
     .ck-cal-status{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin:4px 0 10px;}
+    .ck-jumps{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:14px;}
+    .ck-habits{scroll-margin-top:12px;}
     .ck-inline{min-height:44px;padding:0 8px;background:none;border:none;color:var(--gold-text);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;letter-spacing:.6px;text-decoration:underline;cursor:pointer;}
     .ck-block,.ck-chip,.ck-week-row,.ck-rank-main{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;text-align:left;background:var(--mid);border:1px solid var(--gray);border-radius:2px;color:var(--ink);font-family:'DM Sans',sans-serif;cursor:pointer;}
     .ck-block{padding:12px;margin-top:8px;border-left:4px solid var(--gold);}
@@ -2465,7 +2467,7 @@ function goalSave(){
 }
 function goalStep(id,dir){var list=goalsLoad().goals;list.forEach(function(g){if(g.id===id)g.current=goalNum(Math.max(0,g.current+dir*goalStepSize(g.target)));});goalsSave(list);}
 function goalRemove(id){var gg=goalsLoad().goals.filter(function(g){return g.id===id;})[0];if(!confirm(gg?'Remove the goal "'+gg.title+'"?':'Remove this goal?'))return false;goalsSave(goalsLoad().goals.filter(function(g){return g.id!==id;}));return true;}
-function renderCockpitHtml(log){return '<div class="ck" id="cockpit">'+placeSheetHtml()+quickAddHtml()+nextWkHtml()+gapBannerHtml()+ckNowHtml()+rankListHtml()+lapseHtml()+welcomeBackHtml()+todayHoldHtml(true)+habitsHtml(log)+timelineHtml()+goalsCardHtml()+'</div>';}
+function renderCockpitHtml(log){return '<div class="ck" id="cockpit">'+placeSheetHtml()+quickAddHtml()+nextWkHtml()+'<div class="ck-jumps">'+gapBannerHtml()+habitsJumpHtml(log)+'</div>'+ckNowHtml()+rankListHtml()+lapseHtml()+welcomeBackHtml()+todayHoldHtml(true)+habitsHtml(log)+timelineHtml()+goalsCardHtml()+'</div>';}
 // Calendar dates keep carried age correct across daylight-saving changes.
 function taskAgeHtml(td,i,key){
   var day=findOperatorDay(key),origin=td.origin&&td.origin[i];if(!day||!/^\d{4}-\d{2}-\d{2}$/.test(origin||''))return '';
@@ -2634,7 +2636,13 @@ function schedEditorOrder(sched){if(schedFrozenOrder&&schedFrozenOrder.length!==
 var schedHold=false,schedReorder=false;function schedRedraw(){if(schedHold){schedReorder=true;return;}schedReorder=false;schedRerender();}function schedRerender(){var card=document.getElementById('sched-card');if(!card){renderToday();return;}var tmp=document.createElement('div');tmp.innerHTML=renderScheduleHtml();card.innerHTML=tmp.firstChild.innerHTML;habitsRedraw();}
 // Round 26 (heavy C2): the routine card redrew alone, so the Habits card above it kept "Training (rest day)" after
 // he made today a gym day. The Habits card follows every routine change; DONE redraws all of Today.
-function habitsRedraw(){var hc=document.getElementById('ck-habits');if(!hc||typeof activeLogKey==='undefined'||!activeLogKey)return false;var h=habitsHtml(getLog(activeLogKey));if(h.indexOf('id="ck-habits"')<0)return false;hc.outerHTML=h;return true;}
+function habitsRedraw(){var hc=document.getElementById('ck-habits');if(!hc||typeof activeLogKey==='undefined'||!activeLogKey)return false;var log=getLog(activeLogKey),h=habitsHtml(log);if(h.indexOf('id="ck-habits"')<0)return false;hc.outerHTML=h;var hj=document.getElementById('habits-jump'),j=habitsJumpHtml(log);if(hj&&j)hj.outerHTML=j;return true;}
+// Round 32 (quick C1, major): he opens Today between sets to tick two habits, and Habits sit under the whole running list
+// (10 to 26 rows), so every tick took a scroll. The count beside the gap link is one tap to the habits card, and it
+// counts the same way the card's title does.
+function habitsJumpHtml(log){if(!log||!habitsV2(log))return '';var ak=typeof activeLogKey==='undefined'?null:activeLogKey,list=dueHabits(log),n=list.filter(function(x){return habitCredit(log,x,ak);}).length;if(!list.length)return '';
+  return '<button class="ck-inline" id="habits-jump" style="display:block;margin:6px 0 4px;text-align:left;" aria-label="Habits, '+n+' of '+list.length+' done. Go to habits" onclick="habitsJump()">Habits '+n+'/'+list.length+' ↓</button>';}
+function habitsJump(){var e=document.getElementById('ck-habits');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'start'});return !!e;}
 function schedSetEditing(on){if(!on)schedTimeFlush();var kept=getSchedule().filter(function(i){return i.paused;}).map(function(i){return i.label||'An item';});if(on&&!schedEditing){schedFrozenOrder=null;schedEditorOrder(getSchedule());}if(!on)schedFrozenOrder=null;schedEditing=!!on;if(!on)save('bth_schedule_mine',true);if(on)schedRerender();else renderToday();if(!on){var ea=schedEarlyAsk(),st=icsStale(),kt=(ea||'')+(kept.length?' · '+kept.join(', ')+(kept.length>1?' are':' is')+' paused: on no day until you pick one':'');toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
 function schedPriorDays(label){var k=String(label||'').trim().toLowerCase(),ok=function(d){return Array.isArray(d)&&d.length>0&&d.length<7;};if(!k)return null;var g=load('bth_sched_gone')||{};if(g[k]&&ok(g[k].days))return g[k].days.slice();var h=load('bth_sched_hist')||[];for(var i=h.length-1;i>=0;i--){var sc=h[i]&&Array.isArray(h[i].sched)?h[i].sched:[];for(var j=0;j<sc.length;j++){if(sc[j]&&String(sc[j].label||'').trim().toLowerCase()===k&&ok(sc[j].days))return sc[j].days.slice();}}return null;}
 function schedRename(idx,val){var sched=getSchedule(),v=String(val).trim().slice(0,40);if(!v){toast('Name can\'t be empty');schedRerender();return;}var it=sched[idx],back=it.days===undefined?schedPriorDays(v):null;it.label=v;if(back)it.days=back;save('bth_schedule',sched);if(back){schedRerender();toast(v+' is back on '+schedDaysText(it)+', the days it had before. Tap a day to change it.',4200);}}
