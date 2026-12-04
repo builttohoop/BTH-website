@@ -2063,6 +2063,11 @@ function ckEmptyLead(ag,now){
   var ranked=rankView().shown.filter(eligible),first=ranked.filter(function(t){return t.date===ckToday()&&(t.needsPlace||t.date&&!(t.when&&t.when.start));})[0]||ranked[0];
   return first?'Start with: '+esc(first.title)+'.':'';
 }
+// Round 33 (quick C2, major): six placed rows in the NOW card filled the whole phone screen, so a late call and a pinned
+// task sat below the fold. The card shows the row on now and the next two (rows already over go last); the rest wait
+// behind "+N more in this block", one tap away.
+var CK_NOW_ROWS=3,ckNowAll=false;
+function ckNowToggle(){ckNowAll=!ckNowAll;renderToday();}
 function ckNowHtml(){
   var now=Date.now(),tasks=hubVisible(hubLoad()).filter(function(t){return t.status!=='done'&&!ckPersonal(t);}),h='';
   var ag=dayAgenda(ckToday(),calCache().events,tasks);ag.blocks.forEach(function(x){
@@ -2070,7 +2075,12 @@ function ckNowHtml(){
     var placed=x.tasks.filter(function(t){var start=Date.parse(t.when&&t.when.start);return start>=bs&&start<be;});
     h+='<div class="card" id="ck-now"><div class="card-title">NOW · '+esc(b.title)+'</div>';
     if(!placed.length){var lead=ckEmptyLead(ag,now);h+='<div class="input-sub">'+(lead?'Nothing placed. '+lead:'Nothing placed in this block yet.')+'</div>';}
-    else placed.forEach(function(t){h+=ckChipHtml(t,'now');});h+='</div>';
+    else{var endOf=function(t){var st=Date.parse(t.when.start),en=Date.parse(t.when&&t.when.end);return en>st?en:st+(t.estimateMin||30)*60000;};
+      placed=placed.slice().sort(function(a,b){var ao=endOf(a)<=now?1:0,bo=endOf(b)<=now?1:0;return ao-bo;});// dayAgenda already gives time order; the sort is stable
+      var rows=ckNowAll?placed:placed.slice(0,CK_NOW_ROWS),more=placed.length-rows.length;rows.forEach(function(t){h+=ckChipHtml(t,'now');});
+      if(more>0)h+='<button class="tw-link" id="ck-now-more" onclick="ckNowToggle()">+'+more+' more in this block</button>';
+      else if(ckNowAll&&placed.length>CK_NOW_ROWS)h+='<button class="tw-link" id="ck-now-more" onclick="ckNowToggle()">Show fewer</button>';}
+    h+='</div>';
   });
   return h;
 }
