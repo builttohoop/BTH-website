@@ -87,3 +87,25 @@ test('V451 one missed session on a gym day costs the Gym points once, not an F',
   // The week line explains Habits without naming Training; the day row still says no Training.
   assert.doesNotMatch(c.gradePointsHtml([{key:K,log:day}],0),/Training not done/);assert.ok(c.habitMisses(day,K).includes('Training'),'the day row still names the missed session');
 });
+
+// Round 32 breaks C2 (major): he logged every day, was away Nov 8-14, then had Today on screen on Monday and logged nothing.
+// With no log in the seven days before it, the look counted as "here" (the list-only rule): no card asked about it,
+// and from Tuesday the streak line read BTH 0 · Read 0 with nothing to answer. Logging on 3 of the 30 days before a
+// day makes him someone who logs: the look is asked about with the days around it and the streaks hold.
+test('V452 an empty look after a week away is asked about and the streaks hold; a list-only look is not asked (round 32 breaks C2)',()=>{
+  const c=app({},'2027-11-07T21:00:00-05:00');
+  for(let d=new c.Date('2027-09-01T12:00:00');c.dateKey(d)<='2027-11-07';d.setDate(d.getDate()+1)){const day=c.ensureOperatorDay(c.dateKey(d));day.submitted=true;c.setLog(day.id,{...FULL});}
+  const look=k=>{go(c,k);c.gapSeen();c.welcomeBackHtml();c.todayHoldHtml();};
+  look('2027-11-15');
+  const s0={b:c.bthStreak(),r:c.readStreak()};assert.ok(s0.b>=60&&s0.r>=60,JSON.stringify(s0));
+  for(const k of ['2027-11-16','2027-11-17','2027-11-18']){look(k);
+    assert.ok(!c.gapActive()['2027-11-15'],k+': the look is not an answer');
+    assert.ok(c.gapPending()['2027-11-15'],k+': the look is asked about');
+    assert.deepEqual({b:c.bthStreak(),r:c.readStreak()},s0,k+': BTH and Read hold');
+    const n=Object.keys(c.gapPending()).length;assert.match(text(c.gapBannerHtml()),new RegExp('^'+n+' days not answered'),k+': the header counts it');
+    assert.match(text(c.welcomeBackHtml()),new RegExp(n+' days not logged since Monday, Nov 8\\. Were they days off\\?'),k+': and a card asks about it');}
+  // Someone who logged twice in the month and only uses the list: a look still counts as here and is never asked about.
+  const l=app({},'2027-11-14T21:00:00-05:00');for(const k of ['2027-10-20','2027-10-30']){const day=l.ensureOperatorDay(k);day.submitted=true;l.setLog(day.id,{...FULL});}
+  go(l,'2027-11-15');l.gapSeen();go(l,'2027-11-16');
+  assert.ok(l.gapActive()['2027-11-15'],'a list-only look is here');assert.ok(!l.gapPending()['2027-11-15'],'and not asked about');
+});

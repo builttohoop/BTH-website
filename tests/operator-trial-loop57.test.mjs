@@ -79,12 +79,16 @@ test('V431 round 29 heavy C2: a planning night of someone who logs is held like 
   assert.ok(p2.load('bth_gap_lapsed').includes('2027-03-07'),'and the lapse notice names it');
   assert.ok(!Object.keys(p2.gapPending()).includes('2027-03-07'),'no longer asked');
   assert.deepEqual(Object.keys(p2.gapPending()),Object.keys(n2.gapPending()));
-  // the window: a log in the seven days before it makes it a planning night, eight days back does not
+  // the window: a log in the seven days before it makes it a planning night; so does logging on 3 of the 30 days before
+  // it (round 32 breaks C2: back from 8 days away, his empty look was "here" and ended BTH 101 with no card)
   const gap=(last)=>{const d={};for(let x=new Date(Date.UTC(2027,1,1));x<new Date(Date.UTC(2027,2,10));x.setUTCDate(x.getUTCDate()+1)){const k=x.toISOString().slice(0,10);if(k>last)d[k]={};}return d;};
   const in7=build('2027-01-01','2027-03-10',gap('2027-02-28'),hub(TASKS));assert.equal(in7.gapPlanDay('2027-03-07'),true,'logged Feb 28, seven days before');
-  const out8=build('2027-01-01','2027-03-10',gap('2027-02-27'),hub(TASKS));assert.equal(out8.gapPlanDay('2027-03-07'),false,'last log Feb 27, eight days before: a list-only stretch');
-  assert.ok(!Object.keys(out8.gapPending()).includes('2027-03-07'),'a list-only day is never asked about');
-  assert.equal(out8.gapPlanDay('2027-03-06'),false,'a day with no task is not a planning night');
+  const out8=build('2027-01-01','2027-03-10',gap('2027-02-27'),hub(TASKS));assert.equal(out8.gapPlanDay('2027-03-07'),true,'last log Feb 27, eight days before, after logging every day: he logs, so it is a planning night');
+  const sparse=keep=>{const d=gap('2027-01-31');for(const k of keep)delete d[k];return d;};
+  const two=build('2027-01-01','2027-03-10',sparse(['2027-02-10','2027-02-20']),hub(TASKS));assert.equal(two.gapPlanDay('2027-03-07'),false,'two logs in the 30 days before, none in the last seven: a list-only stretch');
+  assert.ok(!Object.keys(two.gapPending()).includes('2027-03-07'),'a list-only day is never asked about');
+  const three=build('2027-01-01','2027-03-10',sparse(['2027-02-10','2027-02-20','2027-02-25']),hub(TASKS));assert.equal(three.gapPlanDay('2027-03-07'),true,'three logs in the 30 days before: he logs');
+  assert.equal(two.gapPlanDay('2027-03-06'),false,'a day with no task is not a planning night');
 });
 
 test('V432 round 29 breaks C1: the header, the line under Off and the streak line count the same days',()=>{

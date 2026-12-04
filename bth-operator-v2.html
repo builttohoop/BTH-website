@@ -944,7 +944,11 @@ function gapActive(){return keep('active',function(){var t=gapTaskActive(),m={};
 // Whether a date has something logged: its day record, else the old per-day log. One pass over the records.
 function gapLoggedFn(){var has={},lg={};OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id];if(!d)return;var k=canonicalDate(d.labelDate);has[k]=1;if(hasLogData(d.log))lg[k]=1;});
   return function(k){if(has[k])return !!lg[k];if(!(k in lg))lg[k]=hasLogData(legacyLoad('bth_d_',k))?1:0;return !!lg[k];};}
-function gapRecentLogged(k){var logged=keep('loggedFn',gapLoggedFn),p=k.split('-').map(Number);for(var o=1;o<=7;o++){if(logged(dateKey(new Date(p[0],p[1]-1,p[2]-o,12))))return true;}return false;}
+// Round 32 (breaks C2, major): back from 8 days away he opened Today for a look on Monday and logged nothing. With no log in
+// the seven days before it, the look read as "he was here" (the list-only rule), so no card asked about it, and from
+// Tuesday it ended BTH 101 and Read 98 with nothing on screen to answer. Someone who logged on 3 or more of the 30 days
+// before a day logs: his empty look is asked about like the days around it. A list-only user still counts as here.
+function gapRecentLogged(k){var logged=keep('loggedFn',gapLoggedFn),p=k.split('-').map(Number),n=0;for(var o=1;o<=30;o++){if(logged(dateKey(new Date(p[0],p[1]-1,p[2]-o,12)))){if(o<=7||++n>=3)return true;}}return false;}
 // Days he had Today on screen; only list-only users treat an empty look as answered.
 function gapSeenDays(){return load('bth_seen_days')||[];}
 function gapSeen(){if(typeof document!=='undefined'&&document.hidden)return false;var k=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),s=gapSeenDays();if(s.indexOf(k)>=0)return false;if(k>dateKey(opDate()))return false;s.push(k);s.sort();if(s.length>400)s=s.slice(-400);save('bth_seen_days',s);return true;}
