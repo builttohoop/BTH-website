@@ -442,7 +442,7 @@ test('V252 nights C1 marking a task done names its open twin and opens it',()=>{
   assert.equal(c.cockpitOpenTask,'l:b','it is the running-list row that opens (the 375px render caught it shut)');
   assert.match(c.lastToast,/^BTH task done · the same task is still open for .*Dec 5.*MARK DONE if it was this one$/);
   c.hubDone('b');
-  assert.equal(c.lastToast,'BTH task done · LOG $300.00 on This Week → MONEY','no open twin left (a done one does not count); round 35 nights C1 points a money task at MONEY');assert.equal(c.hubOpenId,null);
+  assert.equal(c.lastToast,'BTH task done · $300.00 reads as money out · answer on This Week → MONEY','no open twin left (a done one does not count); round 36 quick C2: a bill is not told to LOG');assert.equal(c.hubOpenId,null);
   // A twin the list does not show (behind SHOW ALL) is named, and the toast does not say it is open.
   const N=(id,date,title='Film the drill')=>({id,title,status:'open',date,importance:'normal'});
   const many=[10,11,12,13,14,15,16,17,18].map(n=>N('m'+n,'2026-12-'+n,'Cut clip '+n));

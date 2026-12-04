@@ -31,18 +31,19 @@ function launch(){
   return {c,add,ads,editor,film};
 }
 
-test('V480 nights C1: a MONEY task with an amount that he marks done shows on MONEY for that week, with LOG',()=>{
+// Round 36 (quick C1/C2): update the replaced LOG and week-only expectations.
+test('V480 nights C1: a MONEY task with an amount that he marks done shows on MONEY for that week, with two money answers',()=>{
   const {c,ads,editor,film}=launch();
   assert.equal(ads.importance,'money');assert.equal(editor.importance,'money');assert.notEqual(film.importance,'money');
   assert.equal(c.moneyTaskAmt(ads),500);assert.equal(c.moneyTaskAmt({title:'pay $1,250.50 rent'}),1250.5);assert.equal(c.moneyTaskAmt({title:'call the bank'}),null);
   assert.equal(c.moneyTaskAmt({title:'pay the editor $400, $200 a cut'}),400,'the larger amount');assert.equal(c.moneyTaskAmt({title:'$50 deposit then $1,250.50'}),1250.5);
   c.hubDone(ads.id);
-  assert.match(c.lastToast,/^BTH task done · LOG \$500\.00 on This Week → MONEY/,c.lastToast);
+  assert.match(c.lastToast,/^BTH task done · \$500\.00 reads as money out · answer on This Week → MONEY/,c.lastToast);
   c.hubDone(film.id);assert.equal(c.lastToast,'BTH task done','a task that is not MONEY gets the plain toast');
   // a done task with a $ that he set to a normal task is not money
   const kit=c.quickAdd.call(null,(c.el('qa-input').value='money: buy the tripod $60',undefined));c.hubEdit(kit.id,(s,k)=>{s.tasks[k].importance='normal';});c.hubDone(kit.id);
   c.twOffset=0;const h=text(c.twMoneyHtml());
-  assert.match(h,/MONEY TASKS YOU MARKED DONE/);assert.match(h,/pay for the launch ads \$500 Done Tue, Aug 3 \$500\.00 LOG/i,h);
+  assert.match(h,/MONEY TASKS YOU MARKED DONE/);assert.match(h,/pay for the launch ads \$500 Reads as money out Done Tue, Aug 3 \$500\.00 WENT OUT CAME IN/i,h);
   assert.doesNotMatch(h,/pay the editor/i,'not done yet');assert.doesNotMatch(h,/tripod/i,'not a MONEY task');
   assert.match(h,/\$0 /,'nothing counted until he taps LOG');
   // a task opened again (it still carries its old doneAt) leaves the card
@@ -54,19 +55,19 @@ test('V480b LOG counts it once, in the week he did it, and the row leaves the ca
   c.twLogTask(ads.id);
   const w=c.twWeek(0,false);assert.equal(w.money.length,1);
   assert.equal(w.money[0].taskId,ads.id);assert.equal(w.money[0].amt,500);assert.equal(w.money[0].opDate,'2027-08-03');assert.equal(w.money[0].note,ads.title);
-  assert.equal(c.lastToast,'Logged $500.00');
+  assert.equal(c.lastToast,'Logged $500.00 · week of Aug 2');
   c.twLogTask(ads.id);assert.equal(c.twWeek(0,false).money.length,1,'a second LOG adds nothing');
-  let h=text(c.twMoneyHtml());assert.doesNotMatch(h,/pay for the launch ads \$500 Done/i);assert.match(h,/pay the editor for launch cuts \$400 Done Tue, Aug 3/i);
+  let h=text(c.twMoneyHtml());assert.doesNotMatch(h,/pay for the launch ads \$500 Done/i);assert.match(h,/pay the editor for launch cuts \$400 Reads as money out Done Tue, Aug 3/i);
   c.twLogTask(editor.id);h=text(c.twMoneyHtml());
   assert.equal(c.twMoneyTotal(c.twWeek(0,false)),900);assert.doesNotMatch(h,/MONEY TASKS YOU MARKED DONE/,'card gone once all are logged');
   // deleting the entry brings the task back to the card
   c.twDelMoney(c.twWeek(0,false).money[0].id);assert.match(text(c.twMoneyHtml()),/MONEY TASKS YOU MARKED DONE/);
 });
 
-test('V480c a task done last week shows on last week, not this one',()=>{
+test('V480c a task done last week shows on last week and carries to this one',()=>{
   const {c,ads}=launch();c.hubDone(ads.id);go(c,'2027-08-10');
-  c.twOffset=0;assert.doesNotMatch(text(c.twMoneyHtml()),/launch ads/);
-  c.twOffset=-1;assert.match(text(c.twMoneyHtml()),/pay for the launch ads \$500 Done Tue, Aug 3/i);
+  c.twOffset=0;assert.match(text(c.twMoneyHtml()),/launch ads/);
+  c.twOffset=-1;assert.match(text(c.twMoneyHtml()),/pay for the launch ads \$500 Reads as money out Done Tue, Aug 3/i);
   c.twLogTask(ads.id);assert.equal(c.twWeek(-1,false).money[0].opDate,'2027-08-03');assert.equal(c.twWeek(0,false).money.length,0);
 });
 
