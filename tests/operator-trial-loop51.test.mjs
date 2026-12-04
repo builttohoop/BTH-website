@@ -104,7 +104,7 @@ test('V368 breaks C2: back after a week away, the session he trains today counts
 // Round 28 (nights C2 "52 straight? I barely touched this all summer"; change C3 "a streak means days in a row"): days
 // off and days never answered do not end a streak, so the number can sit far above how often he showed up. The number
 // stays; when the days between outnumber the days worked, one line under it says how far apart they are.
-const SPAN369=(n,span)=>'BTH '+n+' is '+n+' days of BTH work in the last '+span+' days. Days off and days never answered do not end a streak, and they add nothing to it.';
+const SPAN369=(n,span)=>'BTH '+n+' is '+n+' days of BTH work in the last '+span+' days. Days off and days never answered do not end a streak, and they add nothing to it. Gym is the one exception: a gym day with no session ends Gym once its week is up.';
 const span369=(start,to,open,logOf)=>{const c=app({bth_cockpit_migrated_v1:true},start+'T21:00:00-05:00');fill366(c,start,to,logOf);go(c,open);return c;};
 test('V369 a streak spread thin says how far apart its days are',()=>{
   // BTH work every Monday for eight weeks, every other day marked off. He opens Tue Nov 24 (the clocks changed Nov 1).

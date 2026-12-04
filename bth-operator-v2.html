@@ -757,7 +757,7 @@ function bthStreak(){return bthRun().n;}
 // never end a streak, so two nights a month for a year read BTH 52. The number stays: it is days of BTH work with no
 // missed day between them. When the days between outnumber the days worked, one line says how far apart they are.
 function streakSpanHtml(id){var r=bthRun();if(r.n<7)return '';var a=operatorDate(r.first),b=operatorDate(OPERATOR_STATE.activeDayId);a.setHours(12);b.setHours(12);var span=Math.round((b-a)/864e5)+1;if(span-r.n<=r.n)return '';
-  return '<div class="input-sub" id="'+id+'" style="margin-top:6px;line-height:1.5;">BTH '+r.n+' is '+r.n+' days of BTH work in the last '+span+' days. Days off and days never answered do not end a streak, and they add nothing to it.</div>';}
+  return '<div class="input-sub" id="'+id+'" style="margin-top:6px;line-height:1.5;">BTH '+r.n+' is '+r.n+' days of BTH work in the last '+span+' days. Days off and days never answered do not end a streak, and they add nothing to it. Gym is the one exception: a gym day with no session ends Gym once its week is up.</div>';}
 // Round 23 (quick C3, major): a finished BTH task counted for the streak and the week but the day graded F with no
 // BTH points and the habit read unticked. The app's own line is "BTH counts a day with BTH work done, BTH hours logged
 // or a BTH task finished", so the grade, the full day, the habits card and the report read it the same way.
@@ -1003,7 +1003,12 @@ function gapGymWindowShut(k){var p=k.split('-').map(Number);return dateKey(new D
 // gym day, the same weekday one week on, which is always a gym day for a weekly routine. Six days before it is unchanged.
 var GYM_WEEK_DAYS=7;
 // Off days do not spend the seven counted days after a blank gym day.
-function gapGymWeekDue(k){var p=k.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),left=GYM_WEEK_DAYS,cap=366;while(left&&cap--){d.setDate(d.getDate()+1);if(!gapLogAt(dateKey(d)).off)left--;}return dateKey(d);}
+// Round 35 (breaks C7, major): ten days away were never answered, so they used up the week and Gym restarted
+// on the day he came back (the restart card offers I TRAINED / DAY OFF). Two weeks later the same days turned into
+// days off on their own (offAuto), the week grew back over them and Gym jumped from 2 to 9 with no word. A day that
+// lapsed on its own is still a day never answered: it spends the week like it did before it lapsed. Only a day he
+// marked off himself pauses it, so the answer is the same before and after the lapse.
+function gapGymWeekDue(k){var p=k.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],12),left=GYM_WEEK_DAYS,cap=366,lg;while(left&&cap--){d.setDate(d.getDate()+1);lg=gapLogAt(dateKey(d));if(!lg.off||lg.offAuto)left--;}return dateKey(d);}
 function gapGymWeekPaused(k){var p=k.split('-').map(Number);return gapGymWeekDue(k)>dateKey(new Date(p[0],p[1]-1,p[2]+GYM_WEEK_DAYS,12));}
 function gapGymWeek(k){var p=k.split('-').map(Number),due=gapGymWeekDue(k),d=new Date(p[0],p[1]-1,p[2]-6,12);for(;dateKey(d)<=due;d.setDate(d.getDate()+1)){if(dateKey(d)!==k&&gymDone(gapLogAt(dateKey(d))))return true;}return false;}
 // Round 22 (change C1 major, breaks C3): the days after it are part of that week too, but a blank gym day was
@@ -1013,7 +1018,12 @@ function gapGymWeekShut(k){return gapGymWeekDue(k)<todayKey();}
 function gapGymBlank(k){var lg=gapLogAt(k);return !lg.off&&!gymDone(lg)&&!hasLogData(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&gapGymWindowShut(k)&&gapGymWeekShut(k)&&!gapGymWeek(k);}
 // Lane AW: every unanswered gym day names the same counted-week deadline, regardless of other logging.
 var GYM_DUE_LOOKBACK=60;
-function gymDueText(){var t=todayKey(),tp=t.split('-').map(Number),lim=dateKey(new Date(tp[0],tp[1]-1,tp[2]-GYM_DUE_LOOKBACK,12)),due='';walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d),dd='';if(k<lim)return false;if(k>=t||lg.off||gymDone(lg)||!gapGymPlanned(k)||gapGymMoved(k))return;if(!gapGymWeek(k))dd=gapGymWeekDue(k);if(dd>=t&&(!due||dd<due))due=dd;});return due?' · Gym holds if you train '+(due===t?'today':'by '+formatDayLabel(due)):'';}
+function gymDueDate(){var t=todayKey(),tp=t.split('-').map(Number),lim=dateKey(new Date(tp[0],tp[1]-1,tp[2]-GYM_DUE_LOOKBACK,12)),due='';walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d),dd='';if(k<lim)return false;if(k>=t||lg.off||gymDone(lg)||!gapGymPlanned(k)||gapGymMoved(k))return;if(!gapGymWeek(k))dd=gapGymWeekDue(k);if(dd>=t&&(!due||dd<due))due=dd;});return due;}
+function gymDueWhen(due){return due===todayKey()?'today':'by '+formatDayLabel(due);}
+function gymDueText(){var due=gymDueDate();return due?' · Gym holds if you train '+gymDueWhen(due):'';}
+// Round 35 (quick C1, major): Gym 47 went to 0 and the only warning sat in the streak line low in Health + Log, under
+// a sentence that said days never answered end no streak. The deadline now sits under the habits he ticks.
+function gymDueHabitHtml(log){if(typeof activeLogKey==='undefined'||activeLogKey!==OPERATOR_STATE.activeDayId||log.off||gymDone(log))return '';var due=gymDueDate();if(!due)return '';var n=gymStreak();if(!n)return '';return '<div class="input-sub" id="ck-gym-due" style="margin-top:8px;line-height:1.5;">Gym '+n+' holds if you train '+esc(gymDueWhen(due))+'. A gym day with no session ends Gym once its week is up.</div>';}
 function gapQuietGraded(){var q=gapQuietFn();return function(k){return q(k)&&!gapGymBlank(k);};}
 function gapQuietFn(){return keep('quiet',gapQuietMake);}
 // Round 20 (change C1): an off day ends a run here. Skipped over, marking a sick day off joined the two short
@@ -2462,7 +2472,7 @@ function habitsHtml(log){
   if(!habitsV2(log))return bthChecklistHtml(log);
   var ak=typeof activeLogKey==='undefined'?null:activeLogKey,rest=!log.gym&&logIsGymDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,nopost=!log.posted&&logIsPostDay(log,typeof activeLogKey==='undefined'?null:activeLogKey)===false,list=dueHabits(log),n=list.filter(function(x){return habitCredit(log,x,ak);}).length,h='<div class="card ck-habits" id="ck-habits"><div class="card-title">HABITS · '+n+'/'+list.length+(log.off?' · DAY OFF':'')+'</div><div class="ck-habit-row">';
   HABITS.forEach(function(x){var on=habitCredit(log,x,ak),why=on&&!habitOn(log,x)?bthCredit(log,ak):'';h+='<button class="ck-habit'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="toggleHabit(\''+x.key+'\')"><span class="ck-habit-check" aria-hidden="true">'+(on?'✓':'○')+'</span>'+esc(x.label+(rest&&x.field==='gym'?' (rest day)':'')+(nopost&&x.field==='posted'?' (no post today)':'')+(why==='task'?' (BTH task finished)':why==='hours'?' (BTH hours logged)':''))+'</button>';});
-  return h+'</div>'+(n===list.length?'<div class="btch-all-done" style="display:block;">FULL BTH DAY — LOCKED IN</div>':'')+'</div>';
+  return h+'</div>'+gymDueHabitHtml(log)+(n===list.length?'<div class="btch-all-done" style="display:block;">FULL BTH DAY — LOCKED IN</div>':'')+'</div>';
 }
 // Goals card: the live BTH numbers first, then Ty's own goals.
 function goalStepSize(t){return t<100?1:Math.pow(10,Math.floor(Math.log10(t))-1);}
@@ -2708,7 +2718,7 @@ function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH 
 function todayHoldText(sb){var n=unansweredCounts().held;if(!n)return '';var m=streakIfMissedText(sb);if(!m)return '';var due=gapDueOf(Object.keys(streakHold()));
   return ' · '+n+' unanswered day'+(n===1?'':'s')+' still holding streaks ('+m+') · left unanswered, the oldest count as days off after '+formatDate(operatorDate(due));}
 function refreshTodayStreaks(){var el=document.getElementById('today-streaks');if(el&&activeLogKey===OPERATOR_STATE.activeDayId){el.textContent=todayStreakText(updateBests());var cut=document.getElementById('gym-cut'),html=gymCutHtml();if(cut)cut.outerHTML=html;else if(html)el.insertAdjacentHTML('afterend',html);var ask=document.getElementById('gym-ask'),askHtml=gymAskHtml();if(ask)ask.outerHTML=askHtml;else if(askHtml)el.insertAdjacentHTML('afterend',askHtml);}}
-function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?dueHabits(log).filter(function(h){return habitOn(log,h);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/'+dueHabits(log).length+' habits':'/6 BTH'));el.textContent=parts.join(' · ');}
+function renderMicroSummary(){var el=document.getElementById('today-micro');if(!el)return;var log=getLog(activeLogKey);if(!Object.keys(log).length){el.textContent=twIsSetUp()||TW.moneyGoal!==null?'':'No data logged yet — tap to start';return;}var v2=habitsV2(log),bthCount=v2?dueHabits(log).filter(function(h){return habitCredit(log,h,activeLogKey);}).length:BTH_ITEMS.filter(function(it){return log[it.key];}).length;var parts=[];if(log.sleep)parts.push(log.sleep+'h sleep');if(log.energy)parts.push(log.energy+'/7 energy');if(log.protein)parts.push(log.protein+'g protein');parts.push(bthCount+(v2?'/'+dueHabits(log).length+' habits':'/6 BTH'));el.textContent=parts.join(' · ');}
 function queueFieldSave(field,value,barId,colorClass,goal){
   if(!editableOrSay())return;var dayId=activeLogKey,key=dayId+':'+field;clearTimeout(saveTimers[key]);
   pendingSaves[key]=function(){delete pendingSaves[key];delete saveTimers[key];var log=getLog(dayId);log[field]=value;setLog(dayId,log);if(field==='protein'){var protein=nutritionProtein(value,getGoals().protein),lab=dayLabelOf(dayId),fill=document.getElementById('nutrition-protein-fill-'+lab),val=document.getElementById('nutrition-protein-value-'+lab);if(fill){fill.style.width=protein.pct+'%';fill.style.background=protein.pct>=100?'var(--gold)':'';}if(val)val.textContent=protein.text;}if(lateLog&&dayId!==OPERATOR_STATE.activeDayId&&!lateSaveTold[dayId]){lateSaveTold[dayId]=1;toast('Saved to '+formatDate(operatorDate(dayId))+', not today',3200);}if(dayId===activeLogKey){if(field==='sleep'){twBridgeIn('sleep',value);twRefreshSum();}if(field==='bthHrs'){twBridgeIn('bthHrs',value===''?bthAutoHrs(dayId):value,dayId);twRefreshSum();}var bar=barId&&document.getElementById(barId);if(bar&&goal){var pct=Math.min(100,((parseFloat(value)||0)/goal)*100);bar.style.width=pct+'%';bar.className='bar-fill '+(pct>=100?'bar-green':colorClass);}renderMicroSummary();refreshAmberData();refreshLateStreakNote();}};
