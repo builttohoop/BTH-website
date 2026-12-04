@@ -2427,7 +2427,9 @@ function rankTagsHtml(t){
   if(t.importance==='money')tags.push(rankMoneyIdle(t,now)?'STILL OWED?':'MONEY');if(rankPinned(t,now))tags.push('PINNED');
   if(t.status!=='done'&&late>=1&&!(t.when&&Date.parse(t.when.start)>now))tags.push(rankIsOld(t,now)||t.importance==='money'&&rankLateBy(t,ckToday())>0?'LATE · '+late+' DAYS':'LATE');else if(ckTimedLate(t,now))tags.push('LATE');
   if(!due&&t.status!=='done'&&rankIsOld(t,now))tags.push('UNTOUCHED '+Math.floor(rankIdleDays(t,now)/7)+' WEEKS');
-  if(t.needsPlace||t.date&&!(t.when&&t.when.start)&&!ckPersonal(t))tags.push('NEEDS A BLOCK');
+  // Round 35 (breaks, minor): a BTH task he chose to KEEP inside his days off said NEEDS A BLOCK for the whole break.
+  // It now says IN DAYS OFF, so the chip matches the choice he made.
+  if(t.needsPlace||t.date&&!(t.when&&t.when.start)&&!ckPersonal(t))tags.push(t.status!=='done'&&t.date&&!(t.when&&t.when.start)&&!ckPersonal(t)&&offRunFor(t.date)?'IN DAYS OFF':'NEEDS A BLOCK');
   if(t.when&&t.when.start){var wdt=whenDayText(t);tags.push(wdt.d+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start))+wdt.n);}else if(t.date)tags.push(dayLabelFar(t.date));
   return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';
 }

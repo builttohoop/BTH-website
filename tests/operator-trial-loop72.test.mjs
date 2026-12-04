@@ -122,3 +122,13 @@ test('V470k MOVE with no free block keeps its new date and the usual add feedbac
   await c.placeSheetAccept();unplaced(c,t.id,'2027-04-09');assert.equal(c.cockpitSheet,null);
   assert.equal(c.lastToast,"Set for Fri, Apr 9. No free BTH block in the next 14 days. It's on your list.");
 });
+test('V470n a task kept inside the break says IN DAYS OFF, not NEEDS A BLOCK',()=>{
+  const c=setup(),t=add(c);c.placeSheetClose();
+  const tags=text(c.rankTagsHtml(c.hubFind(t.id)));assert.match(tags,/IN DAYS OFF/);assert.doesNotMatch(tags,/NEEDS A BLOCK/);
+  c.hubEdit(t.id,(st,k)=>{st.tasks[k].status='done';});assert.doesNotMatch(text(c.rankTagsHtml(c.hubFind(t.id))),/IN DAYS OFF/);
+});
+test('V470o a BTH task dated after the break still says NEEDS A BLOCK',()=>{
+  const c=setup(),id=add(c,'Mon Apr 19: send launch email 3').id;
+  c.hubEdit(id,(st,k)=>{st.tasks[k].blockEventId='';st.tasks[k].when=undefined;});
+  const tags=text(c.rankTagsHtml(c.hubFind(id)));assert.match(tags,/NEEDS A BLOCK/);assert.doesNotMatch(tags,/IN DAYS OFF/);
+});
