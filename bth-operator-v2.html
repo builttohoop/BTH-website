@@ -908,7 +908,7 @@ function renderToday(){
     +'<div class="bar-wrap"><div class="bar-fill '+(waterPct>=100?'bar-green':'bar-blue')+'" id="water-bar" style="width:'+waterPct+'%"></div></div></div>';
   html+='<div class="card amber-logged"><div class="card-title">LOGGED '+(notActive?formatDate(dateD).split(',')[0].toUpperCase():'TODAY')+'</div>';
   // The streak number where Ty logs (ISS-0556). Current streaks, so only on the open day.
-  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+bthOpenHtml(sb)+gymCutHtml()+gymAskHtml()+bthCutHtml()+streakSpanHtml('streak-span')+todayHoldHtml();
+  if(sb&&!notActive)html+='<div class="input-sub today-streaks" id="today-streaks">'+esc(todayStreakText(sb))+'</div>'+bthOpenHtml(sb)+gymCutHtml()+gymAskHtml()+bthCutHtml()+streakSpanHtml('streak-span');
   // Each row follows any schedule item that plays its part, matched by id or by name: a deleted
   // starter Gym plus a new "Lift" still gets the gym row (ISS-0548, ISS-0462). Deleting every
   // matching item still hides the row; its old logs stay saved (OD14).
@@ -1124,7 +1124,7 @@ function loggedRunBefore(k,max){var p=k.split('-').map(Number),d=new Date(p[0],p
 // does not ask, and a gap under a week stops asking once the open day has a log. The Off card keeps a
 // quiet "mark them off" line for those days, so a sick day can still be marked.
 function welcomeBackHtml(){
-  var act=gapActive(),keys=awayGap(act),n=keys.length;if(!n)return '';var a=keys[0];
+  var act=gapActive(),pending=gapPending(),keys=awayGap(act).filter(function(k){return pending[k];}),n=keys.length;if(!n)return '';var a=keys[0];
   if(n<=gapUsual(a,act)||n===1&&loggedRunBefore(a,3)<3)return '';if(n<7&&hasLogData(getLog(OPERATOR_STATE.activeDayId)))return '';
   // Older days already asked about stay on the card (nights C1).
   var n0=n;Object.keys(gapPending()).forEach(function(k){if(keys.indexOf(k)<0)keys.push(k);});keys.sort();n=keys.length;var b=keys[n-1];gapAsk(keys);
@@ -2546,7 +2546,11 @@ function goalSave(){
 }
 function goalStep(id,dir){var list=goalsLoad().goals;list.forEach(function(g){if(g.id===id)g.current=goalNum(Math.max(0,g.current+dir*goalStepSize(g.target)));});goalsSave(list);}
 function goalRemove(id){var gg=goalsLoad().goals.filter(function(g){return g.id===id;})[0];if(!confirm(gg?'Remove the goal "'+gg.title+'"?':'Remove this goal?'))return false;goalsSave(goalsLoad().goals.filter(function(g){return g.id!==id;}));return true;}
-function renderCockpitHtml(log){return '<div class="ck" id="cockpit">'+placeSheetHtml()+quickAddHtml()+nextWkHtml()+'<div class="ck-jumps">'+gapBannerHtml()+habitsJumpHtml(log)+'</div>'+ckNowHtml()+rankListHtml()+lapseHtml()+welcomeBackHtml()+todayHoldHtml(true)+habitsHtml(log)+timelineHtml()+goalsCardHtml()+'</div>';}
+// Round 35 (quick C3, Codex lane AY): the gold "N days not answered" line counted days no card on the page could answer.
+// The cockpit only ever called todayHoldHtml(true), which is always empty, so once the welcome-back card stopped showing
+// (he logged his return day) the line pointed at nothing. The answer card now sits in the cockpit beside the gold line.
+function gapAnswerHtml(){var h=welcomeBackHtml(),hold=h?'':todayHoldHtml();return h||(hold?'<div class="card" style="border-left-color:var(--gold);"><div class="card-title">ANSWER TODAY</div>'+hold+'</div>':'');}
+function renderCockpitHtml(log){return '<div class="ck" id="cockpit">'+placeSheetHtml()+quickAddHtml()+nextWkHtml()+'<div class="ck-jumps">'+gapBannerHtml()+habitsJumpHtml(log)+'</div>'+ckNowHtml()+rankListHtml()+lapseHtml()+gapAnswerHtml()+habitsHtml(log)+timelineHtml()+goalsCardHtml()+'</div>';}
 // Calendar dates keep carried age correct across daylight-saving changes.
 function taskAgeHtml(td,i,key){
   var day=findOperatorDay(key),origin=td.origin&&td.origin[i];if(!day||!/^\d{4}-\d{2}-\d{2}$/.test(origin||''))return '';
