@@ -55,7 +55,7 @@ test('V82 header and habits card share the due-today count',()=>{
 test('V83 duplicate preview matches add refusal and allows distinct dates and done titles',()=>{
  const c=app(hub([task('copy',{title:'Draft sales page copy'}),task('dated',{title:'Film the drill',date:'2026-11-17'}),task('done',{title:'Read notes',status:'done'})]));
  c.qaPreview('draft sales page copy');assert.equal(c.el('qa-preview').textContent,'Already on your list');c.el('qa-input').value='draft sales page copy';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Already on your list');
- assert.equal(c.qaSummary(c.parseQuickAdd('Tue: film the drill')),'Already on your list');assert.equal(c.qaSummary(c.parseQuickAdd('Wed: film the drill')),'Already on your list · moves to Wed, Nov 18');assert.doesNotMatch(c.qaSummary(c.parseQuickAdd('read notes')),/Already on your list/);
+ assert.equal(c.qaSummary(c.parseQuickAdd('Tue: film the drill')),'Already on your list');assert.match(c.qaSummary(c.parseQuickAdd('Wed: film the drill')),/Wed, Nov 18.*Tue, Nov 17 is still on your list/);assert.doesNotMatch(c.qaSummary(c.parseQuickAdd('read notes')),/Already on your list/);
 });
 
 test('V84 unanswered labels distinguish all pending days from days holding streaks',()=>{

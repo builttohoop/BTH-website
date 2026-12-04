@@ -135,12 +135,12 @@ test('V329 "urgent" typed on a task that is already on the list pins that task: 
   {
     // Retyped with a new day and the mark: the task moves to that day and is pinned, in one answer.
     const tasks=seed();tasks[1].date='2026-12-08';const c=app(hub(tasks),NOW),add=adder(c);
-    const r=add('urgent thu: fix the checkout link');assert.equal(r.id,'b');assert.equal(c.hubFind('b').date,'2026-12-10');
-    assert.match(c.lastToast,/^Already on your list · now set for .* · on top for 14 days \(was /);
-    assert.equal(c.hubLoad().tasks.length,3);assert.equal(first(c),'b');assert.equal(c.rankPinned(c.hubFind('b'),now(c)),true);
+    const r=add('urgent thu: fix the checkout link');assert.notEqual(r.id,'b');assert.equal(c.hubFind('b').date,'2026-12-08');assert.equal(r.date,'2026-12-10');
+    assert.equal(c.lastToast,'Added for Thu, Dec 10 · Tue, Dec 8 is still on your list');
+    assert.equal(c.hubLoad().tasks.length,4);assert.equal(first(c),r.id);assert.equal(c.rankPinned(c.hubFind(r.id),now(c)),true);
     // Control: the same retype with no mark moves the day and pins nothing.
     const d=app(hub(tasks),NOW);adder(d)('thu: fix the checkout link');
-    assert.equal(d.hubFind('b').date,'2026-12-10');assert.doesNotMatch(d.lastToast,/on top/);assert.equal(d.rankPinned(d.hubFind('b'),now(d)),false);
+    assert.equal(d.hubFind('b').date,'2026-12-08');assert.equal(d.hubLoad().tasks.length,4);assert.doesNotMatch(d.lastToast,/on top/);assert.equal(d.rankPinned(d.hubFind('b'),now(d)),false);
   }
   {
     // The only open BTH task: nothing to move past, so it gets the pin directly and a later task does not go above it.

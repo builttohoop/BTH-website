@@ -34,16 +34,16 @@ test('V294 typing today\'s weekday protects today\'s task and names next week on
   let c=app(hub([task('today','Email leads','2026-12-08')]),instant);capture(c);
   c.hubEdit('today',(s,k)=>{s.tasks[k].when={start:'2026-12-08T22:00:00-05:00',end:'2026-12-08T22:30:00-05:00'};});
   const before=JSON.stringify(c.hubFind('today'));c.qaVoice=true;
-  assert.equal(add(c,'Tue: email leads').id,'today');
+  assert.notEqual(add(c,'Tue: email leads').id,'today');
   assert.equal(JSON.stringify(c.hubFind('today')),before,'no date, time, timestamp or other field changes');
-  assert.equal(c.hubLoad().tasks.filter(t=>t.title.toLowerCase()==='email leads').length,1);
-  assert.match(c.lastToast,/Already on today's list\. For next week, type next Tue:/);
+  assert.equal(c.hubLoad().tasks.filter(t=>t.title.toLowerCase()==='email leads').length,2);
+  assert.equal(c.lastToast,'Added for Tue, Dec 15 · Tue, Dec 8 is still on your list');
   assert.equal(c.lastToastMs,4600);assert.equal(c.el('qa-input').value,'');assert.equal(c.qaText,'');assert.equal(c.qaVoice,false);
   for(const old of ['2026-12-08','2026-12-05']){
     c=app(hub([task('call','Call the gym owner',old)]),instant);capture(c);
     assert.equal(add(c,'Thu: call the gym owner').date,'2026-12-10');
-    assert.equal(c.hubLoad().tasks.length,1);
-    if(old==='2026-12-08'){assert.match(c.lastToast,/\(was Tue, Dec 8\)\. Need both\?/);assert.equal(c.lastToastMs,4600);}
+    assert.equal(c.hubLoad().tasks.length,old==='2026-12-08'?2:1);
+    if(old==='2026-12-08'){assert.equal(c.lastToast,'Added for Thu, Dec 10 · Tue, Dec 8 is still on your list');assert.equal(c.lastToastMs,4600);}
     else{assert.doesNotMatch(c.lastToast,/\(was /);assert.equal(c.lastToastMs,3200);}
   }
   c=app(hub([]),instant);capture(c);
@@ -70,10 +70,10 @@ test('V294 typing today\'s weekday protects today\'s task and names next week on
     else assert.equal(c.lastToast,'Placement result','no notice over a block-full sheet or after removal');
   }
   c=app(hub([task('sun',"Mother's day brunch",'2027-05-09')]),'2027-05-09T21:00:00-04:00');
-  assert.equal(add(c,"Sun: mother's day brunch").date,'2027-05-09');assert.match(c.lastToast,/type next Sun:/);
+  assert.equal(add(c,"Sun: mother's day brunch").date,'2027-05-16');assert.match(c.lastToast,/May 9 is still on your list/);
   c=app(hub([task('today','Email leads','2026-12-08')]),instant);
-  assert.equal(add(c,'next Tue: email leads').date,'2026-12-15','explicit next week still moves the task');
-  assert.match(c.lastToast,/\(was Tue, Dec 8\)/);
+  assert.equal(add(c,'next Tue: email leads').date,'2026-12-15','explicit next week adds a session');
+  assert.match(c.lastToast,/Tue, Dec 8 is still on your list/);
   // a no-day or late twin sent a week out by today's weekday says "next"
   for(const old of [undefined,'2026-12-05']){
     c=app(hub([task('nd','Email leads',old)]),instant);capture(c);
@@ -87,8 +87,8 @@ test('V294 typing today\'s weekday protects today\'s task and names next week on
   const fresh=add(c,'Tue: email leads');assert.notEqual(fresh.id,'done');assert.equal(fresh.date,'2026-12-15');assert.equal(c.hubLoad().tasks.length,2);
   // a typed time already past today (6pm typed at 9pm) is a real move to next week: the task goes, with the was-note
   c=app(hub([task('today','Email leads','2026-12-08')]),instant);capture(c);
-  const timed=add(c,'Tue: email leads at 6pm');assert.equal(timed.id,'today');assert.equal(timed.date,'2026-12-15');
-  assert.match(c.lastToast,/^Already on your list · now set for /);assert.match(c.lastToast,/\(was Tue, Dec 8\)/);assert.doesNotMatch(c.lastToast,/today's list/);
+  const timed=add(c,'Tue: email leads at 6pm');assert.notEqual(timed.id,'today');assert.equal(timed.date,'2026-12-15');
+  assert.equal(c.lastToast,'Added for Tue, Dec 15 · Tue, Dec 8 is still on your list');assert.equal(c.hubFind('today').date,'2026-12-08');
 });
 
 function tabs(c){
@@ -827,17 +827,17 @@ test('V272 a week with no session on its gym days cannot read a high Gym score',
 // Round 21 (heavy C1, major): a retype with a new day moved a task only once its old day was today or
 // past, so "Wed: edit the clip batch" then "Thu: edit the clip batch" on Sunday made two tasks, and the
 // one he did not finish sat LATE on top of his list for weeks.
-test('V273 retyping a task set for a day still ahead with a new day moves it, and the toast says where it was',()=>{
+test('V273 retyping a future task with an explicit different day preserves both sessions',()=>{
   const c=app({},'2026-12-06T21:00:00-05:00');
   const one=()=>plain(c.hubLoad().tasks).filter(t=>/edit the clip batch/i.test(t.title));
   c.el('qa-input').value='Wed: edit the clip batch';assert.ok(c.quickAdd());
   assert.equal(one().length,1);assert.equal(one()[0].date,'2026-12-09');
   c.el('qa-input').value='Thu: edit the clip batch';assert.ok(c.quickAdd());
-  assert.equal(one().length,1,'one task, never a twin');assert.equal(one()[0].date,'2026-12-10','it moved to Thursday');
-  assert.match(c.lastToast,/now set for Thu.*\(was Wed.*\)\. Need both\? Give the second one its own name\./);
+  assert.equal(one().length,2);assert.deepEqual(one().map(t=>t.date),['2026-12-09','2026-12-10']);
+  assert.equal(c.lastToast,'Added for Thu, Dec 10 · Wed, Dec 9 is still on your list');
   c.el('qa-input').value='Thu: edit the clip batch';c.quickAdd();
   assert.equal(c.lastToast,'Already on your list','the exact same line again changes nothing');
-  assert.equal(one().length,1);
+  assert.equal(one().length,2);
 });
 
 // Round 21 (heavy C2, major): on Tue Dec 1 he planned "Thu: my dentist at 9am"; the office moved it, and
@@ -1156,10 +1156,10 @@ test('V285 breaks C4 a retype with no day leaves a task dated ahead alone; a LAT
   assert.equal(one(/film launch trailer/i).length,1);assert.equal(one(/film launch trailer/i)[0].date,today);
   // A new day typed still moves the task dated ahead (round 21 heavy C1, unchanged).
   c.el('qa-input').value='Sep 2: launch day checklist';assert.ok(c.quickAdd());
-  assert.equal(one(/launch day checklist/i).length,1);assert.equal(one(/launch day checklist/i)[0].date,'2027-09-02');
+  assert.equal(one(/launch day checklist/i).length,2);assert.deepEqual(one(/launch day checklist/i).map(t=>t.date),['2027-09-01','2027-09-02']);
   // An earlier day typed moves it back too.
-  c.el('qa-input').value='Sep 1: launch day checklist';assert.ok(c.quickAdd());
-  assert.equal(one(/launch day checklist/i).length,1);assert.equal(one(/launch day checklist/i)[0].date,'2027-09-01');
+  c.el('qa-input').value='Sep 1: launch day checklist';assert.equal(c.quickAdd(),null);
+  assert.equal(one(/launch day checklist/i).length,2);assert.equal(one(/launch day checklist/i)[0].date,'2027-09-01');
 });
 
 // Round 23 (breaks C2, major): "$60 new shoes for the gym" was MONEY on the BTH list for months.

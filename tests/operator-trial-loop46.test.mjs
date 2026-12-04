@@ -54,9 +54,9 @@ test('V345 an urgent retype with a day pins the task already on that day, not it
   // control: one task only, on another day: the urgent retype still moves it and pins it (round 27)
   const one=app(hub([mk46('first','2026-12-08')]),AT46);
   const moved=add46(one,'urgent thu: fix the checkout link');
-  assert.equal(moved.id,'first');assert.equal(moved.date,'2026-12-10');
-  assert.equal(one.rankPinned(one.hubFind('first'),one.Date.now()),true);
-  assert.equal(open46(one),1);
+  assert.notEqual(moved.id,'first');assert.equal(moved.date,'2026-12-10');assert.equal(one.hubFind('first').date,'2026-12-08');
+  assert.equal(one.rankPinned(one.hubFind(moved.id),one.Date.now()),true);
+  assert.equal(open46(one),2);
 });
 test('V346 a plain retype with a day leaves a twin on another day alone',()=>{
   const c=two46();
@@ -75,18 +75,18 @@ test('V346 a plain retype with a day leaves a twin on another day alone',()=>{
   assert.equal(t.hubFind('first').date,'2026-12-08');
   // controls: one task on another day still moves (round 21), and a late one retyped with no day comes to today (round 23)
   const one=app(hub([mk46('first','2026-12-08')]),AT46);
-  assert.equal(add46(one,'thu: fix the checkout link').date,'2026-12-10');assert.equal(open46(one),1);
+  assert.equal(add46(one,'thu: fix the checkout link').date,'2026-12-10');assert.equal(open46(one),2);assert.equal(one.hubFind('first').date,'2026-12-08');
   // a different task already on that day is not a twin: the move still happens and the other task is untouched
   const other=app(hub([mk46('first','2026-12-08'),{...mk46('else','2026-12-10'),title:'Email the leads'}]),AT46);
-  assert.equal(add46(other,'thu: fix the checkout link').id,'first');assert.equal(other.hubFind('first').date,'2026-12-10');
-  assert.equal(other.hubFind('else').title,'Email the leads');assert.equal(other.hubFind('else').date,'2026-12-10');assert.equal(open46(other),2);
+  assert.notEqual(add46(other,'thu: fix the checkout link').id,'first');assert.equal(other.hubFind('first').date,'2026-12-08');
+  assert.equal(other.hubFind('else').title,'Email the leads');assert.equal(other.hubFind('else').date,'2026-12-10');assert.equal(open46(other),3);
   // and a new time typed for it does not land on the other task
   const timed=app(hub([mk46('first','2026-12-08'),{...mk46('else','2026-12-10'),title:'Email the leads'}]),AT46);
-  assert.equal(add46(timed,'thu: fix the checkout link at 5pm').id,'first');
-  assert.equal(timed.hubFind('else').when&&timed.hubFind('else').when.start||'','');assert.equal(open46(timed),2);
+  assert.notEqual(add46(timed,'thu: fix the checkout link at 5pm').id,'first');assert.equal(timed.hubFind('first').date,'2026-12-08');
+  assert.equal(timed.hubFind('else').when&&timed.hubFind('else').when.start||'','');assert.equal(open46(timed),3);
   // a finished one on that day is not "already there": the open one still moves to it
   const done=app(hub([mk46('first','2026-12-08'),mk46('fin','2026-12-10',{status:'done'})]),AT46);
-  assert.equal(add46(done,'thu: fix the checkout link').id,'first');assert.equal(done.hubFind('first').date,'2026-12-10');
+  assert.notEqual(add46(done,'thu: fix the checkout link').id,'first');assert.equal(done.hubFind('first').date,'2026-12-08');assert.equal(done.hubFind('fin').status,'done');
   const late=app(hub([mk46('old','2026-12-01')]),AT46);
   assert.equal(add46(late,'fix the checkout link').date,late.ckToday());assert.equal(open46(late),1);
   // a late twin and one already on today: today's is the repeat, the late one is not dragged onto it

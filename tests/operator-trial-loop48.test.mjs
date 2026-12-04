@@ -72,7 +72,7 @@ test('V354 preview new repeat and move kinds match ADD across the six retype cas
   const cases=[
     [mk('one','2026-12-01'),'fix the checkout link','move','2026-12-07'],
     [mk('one','2026-12-10'),'fix the checkout link','repeat','2026-12-10'],
-    [mk('one','2026-12-08'),'thu: fix the checkout link','move','2026-12-10'],
+    [mk('one','2026-12-08'),'thu: fix the checkout link','new','2026-12-10'],
     [mk('one','2026-12-10'),'thu: fix the checkout link','repeat','2026-12-10'],
     [timed('one','15'),'thu: fix the checkout link at 5pm','move','2026-12-10'],
     [null,'fix the checkout link','new','2026-12-07']
@@ -82,55 +82,24 @@ test('V354 preview new repeat and move kinds match ADD across the six retype cas
     assert.equal(seen,kind,line);const result=add(c,line);
     if(kind==='repeat'){assert.equal(result,null);assert.equal(c.lastToast,sum);}
     else {assert.ok(result);assert.equal(result.date,date);if(kind==='move'){assert.equal(result.id,'one');const label=sum.split(' · moves to ')[1];assert.ok(c.lastToast.includes(' · now set for '+label));}else assert.notEqual(result.id,'one');}
-    assert.equal(c.hubLoad().tasks.length,1);if(kind!=='new')assert.equal(c.hubLoad().tasks[0].date,date);
+    assert.equal(c.hubLoad().tasks.length,task&&kind==='new'?2:1);if(kind!=='new')assert.equal(c.hubLoad().tasks[0].date,date);
     if(task&&task.when)assert.equal(new c.Date(c.hubFind('one').when.start).getHours(),17);
   }
 });
 
 // Codex review AL1: on a Monday, "mon: <task already on today>" previewed "moves to next Mon, Dec 14" while ADD
 // refused the move. The same-weekday guard now lives in qaResolve, so the preview and ADD read one answer.
-test('V364 a bare weekday naming today: the preview and ADD agree that today\'s task stays put',()=>{
-  const capture=c=>{c.toast=(msg,ms)=>{c.lastToast=msg;c.lastToastMs=ms;};};
-  let c=app(hub([mk('today','2026-12-07')]),AT);capture(c);
-  const line='mon: fix the checkout link';
-  assert.equal(preview(c,line),'Already on today\'s list · for next week, type next Mon:');
-  const before=JSON.stringify(c.hubFind('today'));
-  assert.equal(add(c,line).id,'today');
-  assert.equal(JSON.stringify(c.hubFind('today')),before,'nothing on the task changes');
-  assert.equal(c.lastToast,'Already on today\'s list. For next week, type next Mon: ...');assert.equal(c.lastToastMs,4600);
-  assert.equal(c.hubLoad().tasks.length,1);
-  // "next mon" is the way to move it, and the preview says so.
-  assert.equal(preview(c,'next mon: fix the checkout link'),'Already on your list · moves to Mon, Dec 14');
-  assert.equal(add(c,'next mon: fix the checkout link').date,'2026-12-14');
-  // A typed time still ahead today is not a bare weekday: it sets today's task to that time, as the preview says.
-  c=app(hub([mk('today','2026-12-07')]),AT);
-  assert.equal(preview(c,'mon: fix the checkout link at 3pm'),'Already on your list · moves to Mon, Dec 7 3:00 PM');
-  const set=add(c,'mon: fix the checkout link at 3pm');
-  assert.equal(set.id,'today');assert.equal(set.date,'2026-12-07');assert.equal(+new Date(set.when.start),+new Date('2026-12-07T15:00:00-05:00'));
-  // A typed time already past today means next week, and with a time it does move there.
-  c=app(hub([mk('today','2026-12-07')]),'2026-12-07T21:00:00-05:00');
-  assert.match(preview(c,'mon: fix the checkout link at 3pm'),/^Already on your list · moves to Mon, Dec 14 3:00 PM$/);
-  assert.equal(add(c,'mon: fix the checkout link at 3pm').date,'2026-12-14');
-  // Nothing on today: a twin on another day moves to next week, and a new task is new.
-  c=app(hub([mk('wed','2026-12-09')]),AT);
-  assert.equal(preview(c,line),'Already on your list · moves to next Mon, Dec 14');
-  assert.equal(add(c,line).date,'2026-12-14');
-  c=app(hub([]),AT);
-  assert.doesNotMatch(preview(c,line),/Already/);
-  // A finished task on today is not today's task any more.
-  c=app(hub([mk('today','2026-12-07',{status:'done'})]),AT);
-  assert.doesNotMatch(preview(c,line),/Already/);
-  // Urgent on today's task: it stays today and goes on top, and the preview says both.
-  c=app(hub([mk('today','2026-12-07'),{...mk('other','2026-12-07'),title:'Email the camp list'}]),AT);capture(c);
-  assert.equal(preview(c,'urgent mon: fix the checkout link'),'Already on today\'s list · goes on top for 14 days · for next week, type next Mon:');
-  assert.equal(pinned(c,'today'),false);
-  assert.equal(add(c,'urgent mon: fix the checkout link').id,'today');
-  assert.equal(c.hubFind('today').date,'2026-12-07');assert.equal(pinned(c,'today'),true);
-  assert.equal(c.lastToast,'Already on today\'s list · now on top for 14 days. For next week, type next Mon: ...');
-  // A personal task on today is never pinned.
-  c=app(hub([{...mk('p','2026-12-07'),title:'Dentist appointment'}]),AT);capture(c);
-  assert.equal(c.ckPersonal(c.hubFind('p')),true);
-  assert.equal(preview(c,'urgent mon: dentist appointment'),'Already on today\'s list · for next week, type next Mon:');
-  assert.equal(add(c,'urgent mon: dentist appointment').id,'p');assert.equal(pinned(c,'p'),false);
-  assert.equal(c.lastToast,'Already on today\'s list. For next week, type next Mon: ...');
+test('V364 bare weekdays preserve today and preview agrees with ADD on the new session',()=>{
+ const line='mon: fix the checkout link';
+ for(const instant of [AT,'2026-12-07T21:00:00-05:00']){
+  for(const typed of [line,'next mon: fix the checkout link','mon: fix the checkout link at 3pm','urgent mon: fix the checkout link']){
+   const c=app(hub([mk('today','2026-12-07')]),instant),before=JSON.stringify(c.hubFind('today'));
+   const sum=preview(c,typed),p=c.parseQuickAdd(typed),date=c.qaDate(p),r=add(c,typed);
+   if(date==='2026-12-07'){assert.equal(r.id,'today');assert.match(sum,/moves to Mon, Dec 7/);}
+   else {assert.match(sum,/Mon, Dec 7 is still on your list/);assert.notEqual(r.id,'today');assert.equal(c.hubLoad().tasks.length,2);assert.equal(JSON.stringify(c.hubFind('today')),before);assert.equal(c.lastToast,'Added for Mon, Dec 14 · Mon, Dec 7 is still on your list');assert.equal(pinned(c,r.id),typed.startsWith('urgent'));}
+  }
+ }
+ const c=app(hub([{...mk('p','2026-12-07'),title:'Dentist appointment'}]),AT);
+ const r=add(c,'urgent mon: dentist appointment');assert.notEqual(r.id,'p');assert.equal(pinned(c,r.id),false);assert.equal(c.hubFind('p').date,'2026-12-07');
+ const d=app(hub([mk('today','2026-12-07',{status:'done'})]),AT);assert.doesNotMatch(preview(d,line),/Already/);
 });
