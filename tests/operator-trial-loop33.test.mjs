@@ -703,9 +703,9 @@ test('V265 quick C1 saving a routine whose wake-up is before the day end asks to
   // A wake-up after the day end asks nothing.
   const e=app({bth_cockpit_migrated_v1:true,bth_schedule:[{id:'wake',label:'Wake up',time:'07:00'}]},'2027-02-01T20:10:00-05:00'),eq=[];e.confirm=m=>{eq.push(m);return true;};
   e.schedSetEditing(true);e.schedSetEditing(false);assert.equal(eq.length,0);assert.equal(e.cutoffTime(),'06:00');
-  // A night worker's bedtime after the day end keeps its card hint; the save does not ask.
-  const n=app({bth_cockpit_migrated_v1:true,bth_schedule:[{id:'wake',label:'Wake up',time:'15:00'},{id:'sleep',label:'Lights out',time:'08:00'}]},'2027-02-01T20:10:00-05:00'),nq=[];n.confirm=m=>{nq.push(m);return true;};
-  n.schedSetEditing(true);n.schedSetEditing(false);assert.equal(nq.length,0);assert.equal(n.cutoffTime(),'06:00');assert.match(n.schedEarlyHint(n.getSchedule()),/END MY DAY AT 09:00/);
+  // Round 30 (change C1): a night worker's bedtime after the day end asks at save too (it used to only show the card hint).
+  const n=app({bth_cockpit_migrated_v1:true,bth_schedule:[{id:'wake',label:'Wake up',time:'15:00'},{id:'sleep',label:'Lights out',time:'08:00'}]},'2027-02-01T20:10:00-05:00'),nq=[];n.confirm=m=>{nq.push(m);return false;};
+  n.schedSetEditing(true);n.schedSetEditing(false);assert.equal(nq.length,1);assert.match(nq[0],/before Lights out \(08:00\)/);assert.equal(n.cutoffTime(),'06:00');assert.match(n.schedEarlyHint(n.getSchedule()),/END MY DAY AT 09:00/);
   // The untouched sample saved as his asks nothing.
   const p=app({},'2027-02-01T20:10:00-05:00'),pq=[];p.confirm=m=>{pq.push(m);return true;};p.schedSetEditing(true);p.schedSetEditing(false);assert.equal(pq.length,0);assert.equal(p.lastToast,'Schedule saved ✓');
 });

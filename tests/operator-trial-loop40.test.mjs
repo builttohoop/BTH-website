@@ -45,7 +45,7 @@ test('V323 finished BTH tasks alone grade two past days and feed the week and po
   const h=c.renderWeekReview();assert.doesNotMatch(h,/Log at least 2 days/);assert.match(h,/class="grade-letter"/);assert.match(h,/2 days logged/);
   for(const k of ['2026-12-07','2026-12-08']){const r=row(c,h,k);assert.doesNotMatch(r,/No data|IN PROGRESS/);assert.match(r,/BTH/);assert.match(r,/\d+\/100/);}
   assert.match(h,/color:var\(--gold-text\);">BTH<\/span>/);
-  assert.ok(h.includes('Avg points per logged day: Sleep —/20 · Energy —/10 · BTH 13/30 · Gym 10/20 on gym days')); 
+  assert.equal((h.match(/Avg points per logged day: Sleep —\/20 · Energy —\/10 · Habits 13\/30 [^·]*· Gym 10\/20 on gym days/)||['NO MATCH '+h.slice(h.indexOf('Avg points'),h.indexOf('Avg points')+260)])[0],'Avg points per logged day: Sleep —/20 · Energy —/10 · Habits 13/30 (Training not done Mon; Content not done Mon, Tue) · Gym 10/20 on gym days'); 
   const wg=c.weekGrade(['2026-12-07','2026-12-08'],{},()=>false,c.hubDoneDayMap());assert.equal(wg.avg,55);
 });
 

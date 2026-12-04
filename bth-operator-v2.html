@@ -667,6 +667,10 @@ function scoreParts(d,when){
   else BTH_ITEMS.forEach(function(it){if(d[it.key])bth+=5;});
   return{sleep:fieldTracked(d,'sleep')?Math.min(20,(sl/8)*20):null,energy:fieldTracked(d,'energy')?Math.min(10,(en/7)*10):null,bth:bth,gym:d.gym||!logIsGymDay(d,when)?20:(!d.working?10:0),protein:proteinTracked(d)?Math.min(1,(parseFloat(d.protein)||0)/goals.protein)*15:null,water:fieldTracked(d,'water')?Math.min(1,(parseFloat(d.water)||0)/goals.water)*5:null};
 }
+// Round 30 (quick C6, major): launch day graded C 70 with 6 BTH hours because Content was not ticked, and the review
+// said only "BTH 23/30". The due habits a finished day missed, named in the review (same rule as scoreParts).
+function habitMisses(d,when){if(!d||d.off||!(habitsV2(d)||!hasLogData(d)&&gradeHasData(d,when)))return [];return HABITS.filter(function(h){return (h.key==='training'?logIsGymDay(d,when):h.key==='content'?logIsPostDay(d,when):true)&&!habitCredit(d,h,when);}).map(function(h){return h.label;});}
+function habitMissTag(d,k){if(dayInProgress(k))return '';var m=habitMisses(d,k);return m.length?'<span style="font-size:11px;color:var(--muted);">no '+m.join(', no ')+'</span>':'';}
 // A finished BTH task makes an otherwise empty day gradeable, using the three-habit rule.
 function gradeHasData(d,when){return !!d&&!d.off&&(hasLogData(d)||bthCredit(d,when)==='task');}
 function scoreDay(d,when){
@@ -2533,14 +2537,17 @@ function schedEarlyTarget(sched){
 }
 // Round 21 (quick C1, major): Ty moved Wake to 04:30 and the gym to 05:00 and saved; the day end stayed 06:00, so six
 // early gym ticks filed to the day before and the only fix sat inside this card. Saving now asks once per wake time.
-function schedEarlyAsk(){var e=schedEarlyTarget(getSchedule()),x=schedSig(getSchedule());if(!e||!e.w||x===schedSig(starterSchedule())||x===schedSig(DEFAULT_SCHEDULE))return '';var key=e.w.time+'|'+cutoffTime();if(load('bth_early_asked')===key)return '';save('bth_early_asked',key);
-  if(!confirm('Your day ends at '+cutoffTime()+', after '+e.w.label+' ('+e.w.time+'). Anything before '+cutoffTime()+' would count toward the night before. End your day at '+e.t+' instead?'))return '';
+// Round 30 (change C1, major): a night routine with Lights out at 07:00 saved with no question, and a month of 06:40
+// reading ticks filed to the next day. A bedtime after the day end asks too, once per bedtime.
+function schedEarlyAsk(){var e=schedEarlyTarget(getSchedule()),x=schedSig(getSchedule());if(!e||!(e.w||e.bed)||x===schedSig(starterSchedule())||x===schedSig(DEFAULT_SCHEDULE))return '';var it=e.w||e.bed,key=it.time+'|'+cutoffTime();if(load('bth_early_asked')===key)return '';save('bth_early_asked',key);
+  if(!confirm(e.w?'Your day ends at '+cutoffTime()+', after '+e.w.label+' ('+e.w.time+'). Anything before '+cutoffTime()+' would count toward the night before. End your day at '+e.t+' instead?':'Your day ends at '+cutoffTime()+', before '+e.bed.label+' ('+e.bed.time+'). Anything you log between '+cutoffTime()+' and '+e.bed.time+' would count toward the next day. End your day at '+e.t+' instead?'))return '';
   setOpCutoff(e.t);return cutoffTime()===e.t?' · your day now ends at '+e.t:'';
 }
+function schedEarlyFix(t){setOpCutoff(t);if(cutoffTime()===t)toast('Your day now ends at '+t);}
 function schedEarlyHint(sched){
   var e=schedEarlyTarget(sched);if(!e)return '';var w=e.w,bed=e.bed,t=e.t;
-  if(bed)return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">'+esc(bed.label)+' ('+esc(bed.time)+') is after your day ends at '+cutoffTime()+', so it lists first.<button class="btn-secondary" style="margin-top:8px;" onclick="setOpCutoff(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
-  return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">Your day ends at '+cutoffTime()+', after '+esc(w.label)+' ('+esc(w.time)+'). Anything before '+cutoffTime()+' counts toward the night before.<button class="btn-secondary" style="margin-top:8px;" onclick="setOpCutoff(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
+  if(bed)return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">'+esc(bed.label)+' ('+esc(bed.time)+') is after your day ends at '+cutoffTime()+', so it lists first.<button class="btn-secondary" style="margin-top:8px;" onclick="schedEarlyFix(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
+  return '<div class="input-sub" id="sched-early" style="padding:8px 0;line-height:1.5;">Your day ends at '+cutoffTime()+', after '+esc(w.label)+' ('+esc(w.time)+'). Anything before '+cutoffTime()+' counts toward the night before.<button class="btn-secondary" style="margin-top:8px;" onclick="schedEarlyFix(\''+t+'\')">END MY DAY AT '+t+'</button></div>';
 }
 function schedDaysText(item){var only=item.until?' · this week only':'';if(!Array.isArray(item.days)||!item.days.length||item.days.length===7)return only?'This week only':'Every day';var d=schedClockDays(item);if(d.join()==='1,2,3,4,5')return 'Weekdays'+only;if(d.join()==='0,6')return 'Weekends'+only;return d.map(function(i){return SCHED_DAY_NAMES[i].slice(0,3);}).join(' · ')+only;}
 // Round 28 (quick C1, major): the sample card read "Gym Mon · Wed · Fri" while his calendar's gym events set the gym
@@ -2815,7 +2822,9 @@ function dayState(k,lg,pend,bd){lg=lg||getLog(k);if(lg.off)return 'off';if(hasLo
 function gymOpenNames(open){return open.map(formatDayLabel).join(' and ');}
 function gradePointsHtml(logs,missed,open,gymWk){open=open||[];gymWk=gymWk||0;
   var scored=logs.filter(function(d){return scoreDay(d.log,d.key)!==null;});if(!scored.length)return '';
-  var parts=[['sleep','Sleep',20],['energy','Energy',10],['bth','BTH',30],['gym','Gym',20],['protein','Protein',15],['water','Water',5]],sums={},counts={};
+  var parts=[['sleep','Sleep',20],['energy','Energy',10],['bth','Habits',30],['gym','Gym',20],['protein','Protein',15],['water','Water',5]],sums={},counts={};
+  var miss={},missOrder=[];scored.forEach(function(d){if(dayInProgress(d.key))return;habitMisses(d.log,d.key).forEach(function(l){if(!miss[l]){miss[l]=[];missOrder.push(l);}miss[l].push(formatDayLabel(d.key));});});
+  var missTxt=missOrder.map(function(l){return l+' not done '+miss[l].join(', ');}).join('; ');
   // Protein averages over the days it was entered; a week with none shows a dash, not 0 (ISS-0547).
   // Round 21 (change C3, major): rest days score Gym 20 of 20, so a week with no session on three gym days read
   // "0 days GYM" beside "Gym 16/20". Gym now averages over the gym days only and says how many he trained.
@@ -2824,7 +2833,7 @@ function gradePointsHtml(logs,missed,open,gymWk){open=open||[];gymWk=gymWk||0;
   // Round 27 (heavy C6): he logged only the rest days of a week with four gym days. One card said "4 gym days with
   // no session" and, under it, "Gym —/20 (no gym days)". A gym day with no session scores 0 here and is counted.
   if(gymWk){counts.gym=(counts.gym||0)+gymWk;sums.gym=sums.gym||0;gymN+=gymWk;}
-  return '<div class="grade-points input-sub" style="margin-top:10px;line-height:1.6;">'+(missed?'Missed days score 0. ':'')+'Avg points per logged day: '+parts.map(function(x){return x[1]+' '+(counts[x[0]]?Math.round(sums[x[0]]/counts[x[0]]):'—')+'/'+x[2]+(x[0]==='gym'?(gymN?' on gym days ('+gymDone+' of '+gymN+' trained'+(open.length?', '+gymOpenNames(open)+' still open':'')+')':open.length?' ('+gymOpenNames(open)+' still open)':' (no gym days)'):'');}).join(' · ')+'</div>';
+  return '<div class="grade-points input-sub" style="margin-top:10px;line-height:1.6;">'+(missed?'Missed days score 0. ':'')+'Avg points per logged day: '+parts.map(function(x){return x[1]+' '+(counts[x[0]]?Math.round(sums[x[0]]/counts[x[0]]):'—')+'/'+x[2]+(x[0]==='bth'&&missTxt?' ('+missTxt+')':'')+(x[0]==='gym'?(gymN?' on gym days ('+gymDone+' of '+gymN+' trained'+(open.length?', '+gymOpenNames(open)+' still open':'')+')':open.length?' ('+gymOpenNames(open)+' still open)':' (no gym days)'):'');}).join(' · ')+'</div>';
 }
 function reviewDate(key){var d=operatorDate(key);return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate()+(d.getFullYear()!==operatorDate(OPERATOR_STATE.activeDayId).getFullYear()?', '+d.getFullYear():'');}
 // One week's grade, or null when it has fewer than 2 logged days. The review shows it; the empty current week
@@ -2861,7 +2870,7 @@ function renderWeekReview(){
   html+='</div>';var sm=streakIfMissedText(sb);if(sm)html+='<div class="input-sub" id="review-held" style="margin-top:8px;line-height:1.5;">Held while days are not answered: '+esc(sm)+'.</div>';
   html+=streakSpanHtml('review-span')+'</div>';
   html+='<div class="card"><div class="card-title">DAY BREAKDOWN</div>';
-  keys.forEach(function(k){var lg=getLog(k),isToday=k===todayKey(),score=scoreDay(lg,k);html+='<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--gray);"><div style="font-family:\'DM Sans\',sans-serif;font-size:12px;font-weight:600;'+(isToday?'color:var(--gold-text)':'color:var(--muted)')+';width:32px;">'+formatDayLabel(k)+'</div><div style="flex:1;">';if(lg.off){html+='<span>'+(lg.offAuto?'Not answered · day off, streak kept':'OFF')+'</span>';}else if(dayInProgress(k)&&score===null){html+='<span>IN PROGRESS</span> <small>0/100 so far</small>';}else if(score!==null){var g=dayInProgress(k)?'IN PROGRESS':scoreToGrade(score),gc=score>=70?'var(--gold-text)':'var(--ink)';html+='<div style="display:flex;align-items:center;gap:8px;"><span style="font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;color:'+gc+';">'+g+'</span><span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+score+'/100'+(dayInProgress(k)?' so far':'')+'</span>'+(lg.gym?'<span style="font-size:11px;font-weight:700;color:var(--ink);">GYM</span>':'')+(bthWorkDay(lg,k,bthDone)?'<span style="font-size:11px;font-weight:700;color:var(--gold-text);">BTH</span>':'')+'</div>';}else{html+='<span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+({missed:lg.gymBack?'Gym session counted · day not logged':quietRv(k)?(gapGymOpen(k)?'Gym day, no session yet · counts as a missed session unless you train '+gapGymDueLabel(k):'Your usual skip · streak kept, not graded'):gapQuietFn()(k)?'Gym day, no session that week · counts as a missed session':'Missed',pending:'Not answered yet'}[dayState(k,lg,pend)]||'No data')+'</span>';}html+='</div></div>';});
+  keys.forEach(function(k){var lg=getLog(k),isToday=k===todayKey(),score=scoreDay(lg,k);html+='<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--gray);"><div style="font-family:\'DM Sans\',sans-serif;font-size:12px;font-weight:600;'+(isToday?'color:var(--gold-text)':'color:var(--muted)')+';width:32px;">'+formatDayLabel(k)+'</div><div style="flex:1;">';if(lg.off){html+='<span>'+(lg.offAuto?'Not answered · day off, streak kept':'OFF')+'</span>';}else if(dayInProgress(k)&&score===null){html+='<span>IN PROGRESS</span> <small>0/100 so far</small>';}else if(score!==null){var g=dayInProgress(k)?'IN PROGRESS':scoreToGrade(score),gc=score>=70?'var(--gold-text)':'var(--ink)';html+='<div style="display:flex;align-items:center;gap:8px;"><span style="font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;color:'+gc+';">'+g+'</span><span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+score+'/100'+(dayInProgress(k)?' so far':'')+'</span>'+(lg.gym?'<span style="font-size:11px;font-weight:700;color:var(--ink);">GYM</span>':'')+(bthWorkDay(lg,k,bthDone)?'<span style="font-size:11px;font-weight:700;color:var(--gold-text);">BTH</span>':'')+habitMissTag(lg,k)+'</div>';}else{html+='<span style="font-family:\'DM Sans\',sans-serif;font-size:12px;color:var(--muted);">'+({missed:lg.gymBack?'Gym session counted · day not logged':quietRv(k)?(gapGymOpen(k)?'Gym day, no session yet · counts as a missed session unless you train '+gapGymDueLabel(k):'Your usual skip · streak kept, not graded'):gapQuietFn()(k)?'Gym day, no session that week · counts as a missed session':'Missed',pending:'Not answered yet'}[dayState(k,lg,pend)]||'No data')+'</span>';}html+='</div></div>';});
   html+='</div>';
   return html;
 }

@@ -50,7 +50,7 @@ test('V197 L2 night-worker bedtime hint offers one cutoff fix, with wake-up taki
   let h=c.schedEarlyHint(c.getSchedule());
   assert.match(h,/id="sched-early"/);
   assert.equal(text(h),'Lights out (08:00) is after your day ends at 06:00, so it lists first. END MY DAY AT 09:00');
-  assert.equal((h.match(/END MY DAY AT/g)||[]).length,1);assert.match(h,/onclick="setOpCutoff\('09:00'\)"/);
+  assert.equal((h.match(/END MY DAY AT/g)||[]).length,1);assert.match(h,/onclick="schedEarlyFix\('09:00'\)"/);
   vm.runInContext(h.match(/onclick="([^"]+)"/)[1],c);assert.equal(c.cutoffTime(),'09:00');assert.equal(c.schedEarlyHint(c.getSchedule()),'');
   const w=app({bth_schedule:[{...sched[0],time:'04:30'},sched[1]]});h=w.schedEarlyHint(w.getSchedule());
   assert.match(text(h),/Your day ends at 06:00, after Wake up \(04:30\)/);assert.doesNotMatch(h,/Lights out/);assert.equal((h.match(/END MY DAY AT/g)||[]).length,1);

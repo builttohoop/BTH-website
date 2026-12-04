@@ -55,7 +55,7 @@ test('O1 scoreParts add up to scoreDay and the grade card shows the points',()=>
   assert.equal(Math.round(p.sleep+p.energy+p.bth+p.gym+p.protein+p.water),c.scoreDay(log));
   for(const k of ['2026-11-16','2026-11-17','2026-11-18']){const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,{...log});}
   // Round 21 (change C3): Tue Nov 17 is a rest day, so Gym averages over Mon and Wed only, with the sessions counted.
-  assert.match(c.renderWeekReview(),/Avg points per logged day: Sleep 15\/20 · Energy 7\/10 · BTH 5\/30 · Gym 0\/20 on gym days \(0 of 2 trained\) · Protein 9\/15 · Water 3\/5/);
+  assert.match(c.renderWeekReview(),/Avg points per logged day: Sleep 15\/20 · Energy 7\/10 · Habits 5\/30 · Gym 0\/20 on gym days \(0 of 2 trained\) · Protein 9\/15 · Water 3\/5/);
 });
 test('O1 isGymDay matches id gym or a Gym/Lift label',()=>{
   const c=app({bth_schedule:[{id:'c1',label:'Lift legs',time:'21:00',days:[2]}]});

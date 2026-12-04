@@ -72,7 +72,7 @@ test('S4 a wake-up before the day ends offers the one-tap fix, and the fix clear
   const c=app({bth_schedule:[{id:'wake',label:'Wake up',time:'04:30'},{id:'g',label:'Gym',time:'05:00'}]});
   const h=c.schedEarlyHint(c.getSchedule());
   assert.match(h,/id="sched-early"/);assert.match(text(h),/Your day ends at 06:00, after Wake up \(04:30\)/);
-  assert.match(h,/onclick="setOpCutoff\('03:30'\)">END MY DAY AT 03:30</);
+  assert.match(h,/onclick="schedEarlyFix\('03:30'\)">END MY DAY AT 03:30</);
   c.setOpCutoff('03:30');assert.equal(c.schedEarlyHint(c.getSchedule()),'','no hint once the wake-up is inside the day');
   const d=app({bth_schedule:[{id:'wake',label:'Wake up',time:'14:00'}]});assert.equal(d.schedEarlyHint(d.getSchedule()),'','a wake-up after the cutoff needs no hint');
   assert.equal(app().schedEarlyHint(app().getSchedule()),'','the sample schedule never shows it');

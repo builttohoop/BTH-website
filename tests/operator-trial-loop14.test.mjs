@@ -83,7 +83,9 @@ test('V112 ADD stays at bottom and removal plus renderToday preserves remaining 
 });
 
 test('V113 DONE restores time order and reopening freezes a fresh order without saving view state',()=>{
- const c=editor(),before=order(c);c.updateSchedTime(7,'08:01');
+ // Round 30 (change C1): Lights out at 08:01 is after the 06:00 day end, so DONE asks to move it. This test is about
+ // order, so it answers no and the day end stays 06:00.
+ const c=editor(),before=order(c);c.confirm=()=>false;c.updateSchedTime(7,'08:01');
  assert.deepEqual(order(c),before);
  const saved=c.localStorage.getItem('bth_schedule');c.schedSetEditing(false);
  assert.equal(c.localStorage.getItem('bth_schedule'),saved);
