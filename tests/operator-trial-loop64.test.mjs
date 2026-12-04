@@ -61,8 +61,8 @@ test('V448 the add preview names an untimed personal task as personal, not a BTH
   assert.match(c.qaSummary(c.parseQuickAdd('Tue: buy the last gifts')),/personal, not in a BTH block/);
   assert.match(c.qaSummary(c.parseQuickAdd('Tue: order christmas presents')),/personal, not in a BTH block/);
   // BTH work still previews the BTH block; a typed time still shows the time.
-  assert.match(c.qaSummary(c.parseQuickAdd('film the drill')),/ · next free BTH block · 30 min$/);
-  assert.match(c.qaSummary(c.parseQuickAdd('Tue: film the drill')),/ · first free BTH block · /);
+  assert.match(c.qaSummary(c.parseQuickAdd('film the drill')),/ · next free BTH block, if one is open · 30 min$/);
+  assert.match(c.qaSummary(c.parseQuickAdd('Tue: film the drill')),/ · first free BTH block, if one is open · /);
   assert.match(c.qaSummary(c.parseQuickAdd('buy gifts for the camp winners')),/next free BTH block/);
   // A money tag takes an errand out of Personal at ADD (the spend is BTH business), so the preview follows it.
   assert.equal(c.ckPersonal({title:'Haircut $30'}),true,'the words alone read personal');

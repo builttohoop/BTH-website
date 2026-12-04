@@ -181,7 +181,7 @@ test('U6 offline adds wait in the outbox and go out exactly once on the next syn
 test('U7 quick add with no day goes in today\'s next BTH block (Ty 2026-11-23); a blank box asks for the task',async()=>{
   const c=app(migrated);
   c.el('qa-input').value='   ';assert.equal(c.quickAdd(),null);assert.equal(c.lastToast,'Type the task first');
-  assert.match(c.qaSummary(c.parseQuickAdd('film the drill')),/^Film the drill → .* · next free BTH block · 30 min$/,'the preview says where it goes before Ty adds it');
+  assert.match(c.qaSummary(c.parseQuickAdd('film the drill')),/^Film the drill → .* · next free BTH block, if one is open · 30 min$/,'the preview says where it goes before Ty adds it');
   c.srv.routes['POST /place']=(b)=>[200,{ok:true,task:{...b.task,when:{start:'2026-11-23T15:00:00-05:00',end:'2026-11-23T15:30:00-05:00'},blockEventId:'blk-mon',fieldsAt:{place:'2026-11-23T16:00:00.000Z'}},block:{id:'blk-mon',title:'BTH deep work'}}];
   c.el('qa-input').value='low: tidy the drive';const t=c.quickAdd();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
   assert.equal(t.date,c.ckToday(),'no day said = today');assert.equal(t.importance,'low');
