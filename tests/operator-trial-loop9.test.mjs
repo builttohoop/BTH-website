@@ -35,13 +35,14 @@ const span=(c,a,b)=>{const o=[],d=new c.Date(a+'T12:00:00');while(c.dateKey(d)<=
 // as gaps in his skip pattern, so his normal gap shrank and a recent quiet gap stopped being quiet.
 test('V46 answering old gaps as days off never lowers a streak',()=>{
   const c=app(undefined,'2027-05-03T21:00:00-04:00');
-  // A part-timer: 2-day gaps most weeks, one 3-day gap, and two long gaps (6 and 4 days) that lapsed in March/April.
+  // A part-timer: 2-day gaps most weeks, one 4-day gap, and two long gaps (6 and 4 days) that lapsed in March/April.
+  // Round 31: a usual gap of 2 now tolerates 3 (gapSlack), so the recent gap is 4 days to still show the shrink below.
   const old=[...span(c,'2027-03-25','2027-03-30'),...span(c,'2027-04-05','2027-04-08')];
-  const small=[['02-20','02-21'],['03-02','03-03'],['03-09','03-10'],['03-15','03-16'],['03-19','03-20'],['04-12','04-13'],['04-16','04-17'],['04-21','04-23']];
+  const small=[['02-20','02-21'],['03-02','03-03'],['03-09','03-10'],['03-15','03-16'],['03-19','03-20'],['04-12','04-13'],['04-16','04-17'],['04-20','04-23']];
   const skip=[...old,...small.flatMap(([x,y])=>span(c,'2027-'+x,'2027-'+y))];
   daily(c,'2027-02-01','2027-05-03',skip);c.activeLogKey=c.OPERATOR_STATE.activeDayId;
   const before=plain(c.updateBests().cur);
-  assert.ok(before.bth>=12,'the quiet Apr 21-23 gap is stepped over: '+JSON.stringify(before));
+  assert.ok(before.bth>=12,'the quiet Apr 20-23 gap is stepped over: '+JSON.stringify(before));
   assert.equal(c.setOffDays(old,true),old.length);
   assert.equal(c.getLog('2027-03-25').offAfter,true,'marked off after the fact');
   const after=plain(c.updateBests().cur);

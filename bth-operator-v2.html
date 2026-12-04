@@ -1006,7 +1006,7 @@ function gapQuietMake(){var act=gapActive(),ta=gapTaskActive(),memo={},open=date
     var p=k.split('-').map(Number),run=[k],b=new Date(p[0],p[1]-1,p[2],12),f=new Date(b),s,i,x;
     for(i=0;i<60;i++){b.setDate(b.getDate()-1);x=dateKey(b);s=state(x);if(s==='off')break;if(s!==true)break;run.unshift(x);}
     for(i=0;i<60;i++){f.setDate(f.getDate()+1);x=dateKey(f);if(x>=open)break;s=state(x);if(s==='off')break;if(s!==true)break;run.push(x);}
-    var runs=gapRuns(run[0],act),q=runs.length>=5&&run.length<=runs[1]+Math.floor(runs[1]/4);run.forEach(function(y){memo[y]=q;});return q;};}
+    var runs=gapRuns(run[0],act),q=runs.length>=5&&run.length<=runs[1]+gapSlack(runs[1]);run.forEach(function(y){memo[y]=q;});return q;};}
 // Not-logged days in the last n before the open day, wherever they sit (the Off card's "mark them off").
 function unloggedDays(n){
   var d=operatorDate(OPERATOR_STATE.activeDayId),keys=[],act=gapActive();d.setHours(12);
@@ -1015,7 +1015,11 @@ function unloggedDays(n){
 }
 function dayOffHtml(){return '<div class="card" id="day-off" style="border-left-color:var(--gold);"><div class="card-title">DAY OFF</div><div class="input-sub" style="line-height:1.6;">No grade today and no streak lost. What you tick still counts. Untick Off below to undo.</div></div>';}
 function gapFloor(){var f=load('bth_gap_floor')||'',d=load('bth_gap_dismiss');if(typeof d==='string'&&d.indexOf('_')>0){var b=d.split('_')[1];if(b>f)f=b;}return f;}
-function gapLongRun(run,act){if(!run||run.length<3)return false;var u=gapUsual(run[0],act);return run.length>u+Math.floor(u/4);}
+// Round 31 (quick C2, major): a quarter of a 2-3 day usual gap rounds to nothing, so a part-timer who logs twice a
+// week was asked about every 4-day gap (Thu-Sun) and "N days not answered" never cleared. A usual gap of 2 or more
+// gets at least one day of slack; a daily logger's usual gap of 1 gets none, so two days in a row are still asked about.
+function gapSlack(u){return Math.max(u>1?1:0,Math.floor(u/4));}
+function gapLongRun(run,act){if(!run||run.length<3)return false;var u=gapUsual(run[0],act);return run.length>u+gapSlack(u);}
 function awayGap(act){var d=operatorDate(OPERATOR_STATE.activeDayId),keys=[],wide=[],seen=false,ta=null,floor=gapFloor();act=act||gapActive();d.setHours(12);for(var n=0;n<366;n++){d.setDate(d.getDate()-1);var k=dateKey(d);if(floor&&k<=floor)break;var day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(day&&day.id===OPERATOR_STATE.activeDayId)break;if(!lg)break;if(lg.off)continue;if(hasLogData(lg)||!day&&!lg.stub)break;if(act[k]){ta=ta||gapTaskActive();if(ta[k])break;seen=true;wide.unshift(k);continue;}if(!seen)keys.unshift(k);wide.unshift(k);}return seen&&gapLongRun(wide,act)?wide:keys;}
 // "Ask me first, then count" (year trial round 4, breaks C2): days he has not answered for yet do not break a
 // streak and do not read Missed. They count once he says NO, MISSED, or logs the open day without marking them.
