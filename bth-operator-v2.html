@@ -1288,12 +1288,22 @@ function rankBringAllBack(){
   save(HUB_KEY,s);if(plain.length&&hubSyncKey())hubPush(plain);placed.forEach(function(id){ckUnplace(id);});
   cockpitShowOld=false;renderToday();toast(ids.length+' back on your list, with no day set'+(k?' · '+k+' on your first screen kept '+(k===1?'its':'their')+' day':''),k?4800:3200);return ids.length;
 }
+// Round 31 (nights C1, major): "$500 launch ad budget check" is a limit, not money owed, so it could turn old, and
+// REMOVE ALL OLD deleted it for good with six chores while the tagged money rows stayed. A row whose title names a
+// dollar amount is never bulk-deleted: it stays behind the OLD line, the question and the toast name it, and it goes
+// only when he removes it by hand.
+function rankNamesAmount(t){return /\$\s?\d/.test(t&&t.title||'');}
 function rankRemoveAllOld(){
-  var p=rankOldPick(),old=p.list,k=p.kept;if(!old.length)return 0;
-  if(!confirm('Remove '+p.what+' for good? This cannot be undone.'+(k?' The '+k+' old task'+(k===1?'':'s')+' on your first screen stay'+(k===1?'s':'')+'.':'')))return 0;
+  var p=rankOldPick(),all=p.list,k=p.kept;if(!all.length)return 0;
+  var cash=all.filter(rankNamesAmount),old=all.filter(function(t){return !rankNamesAmount(t);}),c=cash.length;
+  var name=function(t){var x=String(t.title||'');return x.length>60?x.slice(0,59)+'…':x;};
+  var cashTxt=!c?'':c===1?' The 1 with a dollar amount stays: '+name(cash[0])+'. Open it to remove it.':' The '+c+' with a dollar amount stay: '+cash.slice(0,2).map(name).join(' · ')+(c>2?' and '+(c-2)+' more':'')+'. Open each to remove it.';
+  if(!old.length){toast('Nothing removed.'+cashTxt,5200);return 0;}
+  var what=!c?p.what:old.length+' of the '+all.length+' old tasks';
+  if(!confirm('Remove '+what+' for good? This cannot be undone.'+cashTxt+(k?' The '+k+' old task'+(k===1?'':'s')+' on your first screen stay'+(k===1?'s':'')+'.':'')))return 0;
   var ids=old.map(function(t){return t.id;});ids.forEach(function(id){hubSendState(id,'removed');});
   var s=hubLoad();s.tasks=s.tasks.filter(function(t){return ids.indexOf(t.id)<0;});save(HUB_KEY,s);
-  cockpitShowOld=false;renderToday();toast(ids.length+' removed'+(k?' · '+k+' old on your first screen kept':''),k?4800:2400);return ids.length;
+  cockpitShowOld=false;renderToday();toast(ids.length+' removed'+(c?' · '+c+' with a dollar amount kept':'')+(k?' · '+k+' old on your first screen kept':''),k||c?4800:2400);return ids.length;
 }
 // Sync: with a sync key saved on this device, tasks live on the BTH server too, so a task Claude
 // schedules shows up here on its own and the browser and the installed app see the same list.
