@@ -71,3 +71,36 @@ test('V434 round 30 quick C6: the review names a missed habit on the day row and
   assert.match(text(h),/Avg points per logged day: Sleep 20\/20 · Energy —\/10 · Habits \d+\/30 \(Content not done Mon\) · Gym/);
   assert.doesNotMatch(h,/· BTH \d+\/30/);
 });
+
+const add=(c,line)=>{c.el('qa-input').value=line;return c.quickAdd();};
+
+test('V435 round 30 breaks C1: a bare weekday naming today asks with a card until answered, timed or not',()=>{
+  const c=app({bth_cockpit_migrated_v1:true},'2027-09-01T09:00:00-04:00');
+  assert.equal(c.ckToday(),'2027-09-01');
+  const a=add(c,'record launch day live Wed'),b=add(c,'reply to every launch DM today'),d=add(c,'post launch carousel 1 Wed 9am');
+  // The round 10 rule stands: both Wed tasks are next Wednesday, today's stays today.
+  assert.equal(a.date,'2027-09-08');assert.equal(b.date,'2027-09-01');assert.equal(c.hubFind(d.id).date,'2027-09-08');
+  // The later add wrote over the toast; the card still names both, and not the task set for today.
+  const card=text(c.nextWkHtml());
+  assert.equal(card,'Set for next Wed, Sep 8 : Record launch day live · Post launch carousel 1. Meant today? MOVE TO TODAY KEEP NEXT WEEK');
+  assert.match(c.renderCockpitHtml({}),/id="qa-input"[\s\S]*id="nextwk-ask"/,'the card sits under the add box');
+  // MOVE TO TODAY: both come to today, the timed one keeps 9:00.
+  c.nextWkToday();
+  assert.equal(c.hubFind(a.id).date,'2027-09-01');assert.equal(c.hubFind(a.id).when,undefined);
+  assert.equal(c.hubFind(d.id).date,'2027-09-01');assert.equal(c.timeLabelIso(c.hubFind(d.id).when.start),'9:00 AM');
+  assert.equal(+new Date(c.hubFind(d.id).when.start),+new Date('2027-09-01T09:00:00-04:00'));
+  assert.equal(c.nextWkHtml(),'','answered: the card goes');
+  c.hubEdit(a.id,function(s,k){s.tasks[k].date='2027-09-08';});assert.equal(c.nextWkHtml(),'','an answered card does not come back');
+  // KEEP NEXT WEEK leaves the task where it is and the card goes.
+  const e=add(c,'email non-openers Wed');assert.equal(e.date,'2027-09-08');assert.match(text(c.nextWkHtml()),/Email non-openers/);
+  const h=add(c,'book the gym Wed');c.hubEdit(h.id,function(s,k){s.tasks[k].date='2027-09-03';});assert.doesNotMatch(text(c.nextWkHtml()),/Book the gym/,'moved off next week by hand: off the card');
+  c.nextWkKeep();assert.equal(c.hubFind(e.id).date,'2027-09-08');assert.equal(c.nextWkHtml(),'');
+  // Another weekday and an explicit "next Wed" never ask.
+  add(c,'post launch carousel 2 Fri');add(c,'check stripe payouts next Wed');assert.equal(c.nextWkHtml(),'');
+  // A finished task drops off the card.
+  const g=add(c,'cut the teaser Wed');assert.match(text(c.nextWkHtml()),/Cut the teaser/);
+  c.hubEdit(g.id,function(s,k){s.tasks[k].status='done';});assert.equal(c.nextWkHtml(),'');
+  // Only today: the next day the card is gone without an answer.
+  add(c,'film the recap Wed');assert.match(text(c.nextWkHtml()),/Film the recap/);
+  c.clock('2027-09-02T09:00:00-04:00');c.autoRollover();assert.equal(c.ckToday(),'2027-09-02');assert.equal(c.nextWkHtml(),'');
+});

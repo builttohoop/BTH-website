@@ -1914,6 +1914,19 @@ function qaPreview(v){qaText=String(v||'');var card=document.getElementById('ck-
 // The line under the add box. A date that does not exist is refused here in the toast's words, so the
 // preview never promises a day the ADD button will not give (round 26, quick C6).
 function qaPreviewText(){var p=qaText.trim()?parseQuickAdd(qaText):null;return p?(p.badDate?'No '+p.badDate+' in '+p.badDateYear+'. Fix the date.':qaSummary(p)):'';}
+// Round 30 (breaks C1, major): a bare weekday that names today ("Wed" on a Wednesday) is next week (round 10),
+// timed or not. The notice was a toast the next add wrote over, and a timed task got none, so launch-day posts
+// sat a week out unseen. Each such task is noted for today, and a card under the add box asks until he answers.
+var NEXTWK_KEY='bth_nextwk_ask';
+function nextWkNote(id){var tk=ckToday(),a=load(NEXTWK_KEY);if(!a||a.day!==tk||!Array.isArray(a.ids))a={day:tk,ids:[]};if(a.ids.indexOf(id)<0)a.ids.push(id);save(NEXTWK_KEY,a);}
+function nextWkAsk(){var a=load(NEXTWK_KEY),tk=ckToday();if(!a||!Array.isArray(a.ids))return [];var nd=ckAddDays(tk,7);return a.ids.map(hubFind).filter(function(t){return t&&t.status!=='done'&&t.date===nd;});}
+function nextWkHtml(){var ts=nextWkAsk();if(!ts.length)return '';return '<div class="card" id="nextwk-ask" style="border-left-color:var(--gold);"><div class="input-sub" style="line-height:1.6;">Set for <b>next '+esc(dayLabelFar(ts[0].date))+'</b>: '+ts.map(function(t){return esc(t.title);}).join(' · ')+'. Meant today?</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;"><button class="btn-secondary" id="nextwk-today" style="width:auto;" onclick="nextWkToday()">MOVE TO TODAY</button><button class="btn-secondary" id="nextwk-keep" style="width:auto;" onclick="nextWkKeep()">KEEP NEXT WEEK</button></div></div>';}
+function nextWkKeep(){save(NEXTWK_KEY,{day:ckToday(),ids:[]});renderToday();}
+function nextWkToday(){var ts=nextWkAsk(),tk=ckToday(),at=new Date().toISOString();save(NEXTWK_KEY,{day:tk,ids:[]});
+  ts.forEach(function(t){var w=t.when&&t.when.start?new Date(Date.parse(t.when.start)):null,hm=w&&!isNaN(w)?('0'+w.getHours()).slice(-2)+':'+('0'+w.getMinutes()).slice(-2):null,est=t.estimateMin||30;
+    hubEdit(t.id,function(s,k){var x=s.tasks[k];x.date=tk;if(hm)x.when=qaWhen(tk,hm,est);else delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=at;});
+    if(ckPersonal(hubFind(t.id)))hubPush([t.id]);else placeTask(t.id,{date:tk,time:hm||undefined,estimateMin:est},{upsert:true,typedDay:true});});
+  renderToday();toast(ts.length===1?'Moved to today':ts.length+' tasks moved to today',3200);}
 function quickAddHtml(){
   var p=qaPreviewText();
   return '<div class="card ck-qa'+(String(qaText||'').trim()?' has-text':'')+'" id="ck-qa"><div class="ck-qa-row"><input id="qa-input" class="tw-input" type="text" autocomplete="off" enterkeyhint="done" aria-label="Add a task" placeholder="film the drill · Tue: email leads" maxlength="200" value="'+esc(qaText)+'" oninput="qaVoice=false;qaPreview(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quickAdd();}">'
@@ -1945,16 +1958,16 @@ function quickAdd(){
   // Round 23 (breaks C4): a retype with NO day only moves a LATE task to today. A task dated ahead is left alone
   // ("launch day checklist" retyped the night before moved off launch day and read LATE on launch day).
   var nw=p.time?qaWhen(date,p.time,30):null,newTime=function(x){return !!nw&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start));};
-  var tk=ckToday(),nextWk=p.dayWk&&!p.time&&date===ckAddDays(tk,7),resolved=qaResolve(p,date);
+  var tk=ckToday(),nextWk=p.dayWk&&!p.time&&date===ckAddDays(tk,7),wkAsk=p.dayWk&&date===ckAddDays(tk,7),resolved=qaResolve(p,date);
   var twin=resolved.act==='move'?resolved.task:null;
-  if(twin){var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});var tp=!!p.urgent&&!ckPersonal(twin)&&qaPinTop(twin.id);hubPush([twin.id]);var tw=hubFind(twin.id);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(tp?' · on top for '+RANK_PIN_DAYS+' days':'')+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);return tw;}
+  if(twin){if(wkAsk)nextWkNote(twin.id);var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});var tp=!!p.urgent&&!ckPersonal(twin)&&qaPinTop(twin.id);hubPush([twin.id]);var tw=hubFind(twin.id);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(tp?' · on top for '+RANK_PIN_DAYS+' days':'')+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);return tw;}
   if(resolved.act==='repeat'){var ud=p.urgent&&!ckPersonal(resolved.task)?resolved.task:null;if(ud&&qaPinTop(ud.id)){qaText='';qaVoice=false;if(el)el.value='';toast('Already on your list · now on top for '+RANK_PIN_DAYS+' days',3200);return hubFind(ud.id);}toast(qaDupWord(p,resolved.task));return null;}
   var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,when:p.time?qaWhen(date,p.time,p.estimateMin||30):undefined,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
   // Round 27 (breaks C1): an urgent BTH task starts pinned on top, set here so the first upload carries it. Personal items are not ranked.
   if(p.urgent&&!ckPersonal(t)){t.rankOverride=rankTopKey(t.id,Date.now());t.fieldsAt.rank=t.fieldsAt.place;}
-  var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
+  if(wkAsk)nextWkNote(t.id);var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
   var keptNotice=resolved.kept?'Added for '+dayLabelFar(date)+' · '+dayLabelFar(resolved.kept.date)+' is still on your list':'';
   if(ckPersonal(t)&&keptNotice){hubPush([t.id]);toast(keptNotice,4600);return t;}
   if(ckPersonal(t)){hubPush([t.id]);var pw=p.time?whenDayText(t):null;toast(nextWk?'On next '+dayLabelFar(date)+' · Personal. Meant today? Type today: ...':'On '+(pw?pw.d+' '+timeLabelIso(t.when.start)+pw.n:dayLabelFar(date))+(t.importance==='money'&&!CK_PERSONAL_SPEND.test(t.title||'')?'. Personal bill: it stays out of your BTH blocks and shows on top of your list on its day':'. Personal, so it stays out of your BTH blocks'),nextWk?4600:t.importance==='money'?4600:3200);return t;}
@@ -2423,7 +2436,7 @@ function goalSave(){
 }
 function goalStep(id,dir){var list=goalsLoad().goals;list.forEach(function(g){if(g.id===id)g.current=goalNum(Math.max(0,g.current+dir*goalStepSize(g.target)));});goalsSave(list);}
 function goalRemove(id){var gg=goalsLoad().goals.filter(function(g){return g.id===id;})[0];if(!confirm(gg?'Remove the goal "'+gg.title+'"?':'Remove this goal?'))return false;goalsSave(goalsLoad().goals.filter(function(g){return g.id!==id;}));return true;}
-function renderCockpitHtml(log){return '<div class="ck" id="cockpit">'+placeSheetHtml()+quickAddHtml()+gapBannerHtml()+ckNowHtml()+rankListHtml()+lapseHtml()+welcomeBackHtml()+todayHoldHtml(true)+habitsHtml(log)+timelineHtml()+goalsCardHtml()+'</div>';}
+function renderCockpitHtml(log){return '<div class="ck" id="cockpit">'+placeSheetHtml()+quickAddHtml()+nextWkHtml()+gapBannerHtml()+ckNowHtml()+rankListHtml()+lapseHtml()+welcomeBackHtml()+todayHoldHtml(true)+habitsHtml(log)+timelineHtml()+goalsCardHtml()+'</div>';}
 // Calendar dates keep carried age correct across daylight-saving changes.
 function taskAgeHtml(td,i,key){
   var day=findOperatorDay(key),origin=td.origin&&td.origin[i];if(!day||!/^\d{4}-\d{2}-\d{2}$/.test(origin||''))return '';
