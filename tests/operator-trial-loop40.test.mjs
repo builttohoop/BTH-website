@@ -35,7 +35,8 @@ const row=(c,h,k)=>{const body=h.split('DAY BREAKDOWN</div>')[1];return text(bod
 
 test('V323 finished BTH tasks alone grade two past days and feed the week and points',()=>{
   const c=app(seed([done('mon','2026-12-07'),done('tue','2026-12-08')]),NOW);
-  for(const [k,expected] of [['2026-12-07',40],['2026-12-08',70]]){
+  // Round 32 breaks C1: Mon (gym + post day) 20 Habits + 10 Gym = 60; Tue (post day) 20 + 20 = 80.
+  for(const [k,expected] of [['2026-12-07',60],['2026-12-08',80]]){
     assert.equal(c.hasLogData(c.getLog(k)),false);
     assert.equal(c.scoreDay(c.getLog(k),k),expected);
     const id=c.ensureOperatorDay(k).id;
@@ -45,12 +46,12 @@ test('V323 finished BTH tasks alone grade two past days and feed the week and po
   const h=c.renderWeekReview();assert.doesNotMatch(h,/Log at least 2 days/);assert.match(h,/class="grade-letter"/);assert.match(h,/2 days logged/);
   for(const k of ['2026-12-07','2026-12-08']){const r=row(c,h,k);assert.doesNotMatch(r,/No data|IN PROGRESS/);assert.match(r,/BTH/);assert.match(r,/\d+\/100/);}
   assert.match(h,/color:var\(--gold-text\);">BTH<\/span>/);
-  assert.equal((h.match(/Avg points per logged day: Sleep —\/20 · Energy —\/10 · Habits 13\/30 [^·]*· Gym 10\/20 on gym days/)||['NO MATCH '+h.slice(h.indexOf('Avg points'),h.indexOf('Avg points')+260)])[0],'Avg points per logged day: Sleep —/20 · Energy —/10 · Habits 13/30 (Training not done Mon; Content not done Mon, Tue) · Gym 10/20 on gym days'); 
-  const wg=c.weekGrade(['2026-12-07','2026-12-08'],{},()=>false,c.hubDoneDayMap());assert.equal(wg.avg,55);
+  assert.equal((h.match(/Avg points per logged day: Sleep —\/20 · Energy —\/10 · Habits 20\/30 [^·]*· Gym 10\/20 on gym days/)||['NO MATCH '+h.slice(h.indexOf('Avg points'),h.indexOf('Avg points')+260)])[0],'Avg points per logged day: Sleep —/20 · Energy —/10 · Habits 20/30 (Content not done Mon, Tue) · Gym 10/20 on gym days'); 
+  const wg=c.weekGrade(['2026-12-07','2026-12-08'],{},()=>false,c.hubDoneDayMap());assert.equal(wg.avg,70);
 });
 
 test('V324 task-only scoring matches the BTH habit on gym, rest and no-post days with either flag',()=>{
-  for(const [k,expected] of [['2026-12-07',40],['2026-12-08',70],['2026-12-13',100]]){
+  for(const [k,expected] of [['2026-12-07',60],['2026-12-08',80],['2026-12-13',100]]){
     {
       const c=app(seed([done('work',k)]),NOW);
       const tick=app(seed([]),NOW);tick.setLog(k,plain({habitsV:2,habits:{bthBlock:true}}));

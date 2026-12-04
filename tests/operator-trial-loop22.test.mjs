@@ -98,7 +98,7 @@ test('V186 I3 whole habit rows are single keyboard-accessible toggle controls',(
 test('V187 I4 only due habits earn points and rest days retain full credit',()=>{
   const c=app(),today=c.OPERATOR_STATE.activeDayId;
   const log={habitsV:2,habits:{bthBlock:true},gymDay:false,postDay:true,gym:true,posted:false};
-  assert.equal(c.scoreParts(log,today).bth,15);
+  assert.equal(c.scoreParts(log,today).bth,20,'BTH work 20 of 30, a missed Content costs 10 (round 32 breaks C1)');
   assert.equal(c.scoreParts({...log,posted:true},today).bth,30);
   assert.equal(c.scoreParts({habitsV:2,habits:{bthBlock:true},gymDay:false,postDay:false},today).bth,30);
 });

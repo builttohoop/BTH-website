@@ -111,7 +111,7 @@ test('V51 the counted-as-days-off notice waits while the return card asks, then 
 test('V52 Training off a gym day and Content off a post day leave the grade',()=>{
   const c=app();
   assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gymDay:false,postDay:false}),100);
-  assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gymDay:true,postDay:false}),Math.round((15+10)/50*100),'a gym day without the gym still costs');
+  assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gymDay:true,postDay:false}),Math.round((30+10)/50*100),'a gym day without the gym still costs the 10 Gym points, once (round 32 breaks C1)');
   assert.equal(c.scoreDay({habitsV:2,habits:{bthBlock:true},gym:true,posted:true,gymDay:true}),100);
 });
 

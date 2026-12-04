@@ -72,3 +72,18 @@ test('V450 the CSV counts restart-card gym sessions and runs in date order (roun
   assert.equal(rows.filter(r=>r[gi]==='true').length,3);
   assert.equal(rows.filter(r=>r[di]==='2027-03-10').length,1);
 });
+
+// Round 32 breaks C1 (major): a gym day with sleep, energy, BTH work, content, protein and water but no session
+// graded F 50. Training was charged twice: as half the Habits points and again as the Gym part. Gym alone scores it.
+test('V451 one missed session on a gym day costs the Gym points once, not an F',()=>{
+  const c=app({},'2027-03-10T21:00:00-05:00'),K='2027-03-10';
+  const day={habitsV:2,habits:{bthBlock:true},posted:true,gymDay:true,postDay:true,working:true,sleep:'8',energy:'8',protein:'150',water:'4'};
+  const p=c.scoreParts(day,K);
+  assert.equal(p.bth,30,'BTH work and Content done: full Habits points');assert.equal(p.gym,0,'a missed session on a work day costs the Gym part');
+  const g=c.scoreDay(day,K),full=c.scoreDay({...day,gym:true},K);
+  assert.ok(g>=70,'a C at worst, not an F: '+g);assert.equal(full-g,20,'only the 20 Gym points differ: '+full+' vs '+g);
+  // A missed Content still costs its 10 of the 30 Habits points; a missed BTH block costs 20.
+  assert.equal(c.scoreParts({...day,posted:false},K).bth,20);assert.equal(c.scoreParts({...day,habits:{}},K).bth,10);
+  // The week line explains Habits without naming Training; the day row still says no Training.
+  assert.doesNotMatch(c.gradePointsHtml([{key:K,log:day}],0),/Training not done/);assert.ok(c.habitMisses(day,K).includes('Training'),'the day row still names the missed session');
+});

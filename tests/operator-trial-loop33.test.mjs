@@ -1243,7 +1243,7 @@ test('V289 quick C3 a finished BTH task gives the day its BTH points and ticks B
   const day=(tasks,log)=>{const c=app(hub(tasks),'2026-12-08T21:00:00-05:00');c.activeLogKey=c.OPERATOR_STATE.activeDayId;c.setLog(c.activeLogKey,JSON.parse(JSON.stringify(log)));return c;};
   let c=day([task('a','2026-12-08T20:00:00-05:00')],LOG);const lg=c.getLog(K);
   assert.equal(c.bthWorkDay(lg,K,c.hubDoneDayMap()),true,'the streak already counts it');
-  assert.equal(c.scoreParts(lg,K).bth,30,'the grade now does too: BTH and Training, Content not due');
+  assert.equal(c.scoreParts(lg,K).bth,30,'the grade now does too: BTH is the only habit due (Training scores in Gym)');
   assert.equal(c.scoreParts(lg,c.OPERATOR_STATE.activeDayId).bth,30,'by day id as well');
   const credited=c.scoreDay(lg,K);
   assert.equal(c.fullBthDay(lg,K),true);
@@ -1252,11 +1252,11 @@ test('V289 quick C3 a finished BTH task gives the day its BTH points and ticks B
   assert.match(card,/aria-pressed="true"[^>]*>[^<]*<span[^>]*>✓<\/span>BTH work done \(BTH task finished\)/,'the card says why it is ticked');
   assert.equal(c.bthCountText(lg,K),'2/3');assert.match(c.bthDoneText(lg,K),/^BTH work done, Training$/);
   c=day([],LOG);
-  assert.equal(c.scoreParts(c.getLog(K),K).bth,15,'no task: half the BTH points, as before');
+  assert.equal(c.scoreParts(c.getLog(K),K).bth,0,'no task: no Habits points (round 32 breaks C1: Training scores in Gym only)');
   assert.ok(c.scoreDay(c.getLog(K),K)<credited,'and a lower grade');
   assert.match(c.habitsHtml(c.getLog(K)),/HABITS · 1\/2/);assert.doesNotMatch(c.habitsHtml(c.getLog(K)),/task finished/);
   c=day([task('b','2026-12-07T20:00:00-05:00')],LOG);
-  assert.equal(c.scoreParts(c.getLog(K),K).bth,15,'a task finished the day before is not this day');
+  assert.equal(c.scoreParts(c.getLog(K),K).bth,0,'a task finished the day before is not this day');
   c=day([],{...LOG,bthHrs:'2'});
   assert.equal(c.scoreParts(c.getLog(K),K).bth,30,'BTH hours logged count');
   assert.match(c.habitsHtml(c.getLog(K)),/BTH work done \(BTH hours logged\)/);
@@ -1335,7 +1335,7 @@ test('V293 a finished BTH task earns habit credit without habitsV and preserves 
   assert.equal(c.bthDoneText(log,K),'BTH work done');
   assert.equal(c.fullBthDay(log,K),c.fullBthDay({...log,habitsV:2},K));
   assert.equal(c.fullBthDay({...log,gymDay:false,postDay:false},K),true,'only BTH is due on this rest/no-post day');
-  assert.equal(c.scoreParts({...log,gymDay:true,postDay:true},K).bth,10,'a task does not credit Training or Content');
+  assert.equal(c.scoreParts({...log,gymDay:true,postDay:true},K).bth,20,'a task does not credit Content: BTH 20 of 30, Content 10 (round 32 breaks C1)');
   let old={...LOG};
   for(let i=0;i<c.BTH_ITEMS.length;i++){
     old[c.BTH_ITEMS[i].key]=true;
@@ -1344,7 +1344,7 @@ test('V293 a finished BTH task earns habit credit without habitsV and preserves 
     assert.equal(c.bthDoneText(old,K),Array.from(c.BTH_ITEMS).slice(0,i+1).map(it=>it.label).join(', '));
     assert.equal(c.fullBthDay(old,K),i===c.BTH_ITEMS.length-1);
   }
-  assert.equal(c.scoreDay({},K),70,'a task alone grades like the BTH work habit on this rest/post day');
+  assert.equal(c.scoreDay({},K),80,'a task alone grades like the BTH work habit on this rest/post day (BTH 20 of 30 Habits + Gym 20, round 32 breaks C1)');
   assert.equal(c.scoreDay({...log,off:true},K),null,'off days remain ungraded');
   const prior=app(hub([{...task,doneAt:'2026-12-16T20:00:00-05:00'}]),K+'T21:00:00-05:00');
   assert.equal(prior.scoreParts(LOG,K).bth,0,'work finished on another day gives no credit');
