@@ -110,15 +110,22 @@ test('S7 MOVE UP moves one row at a time, also when tasks were added seconds apa
   }
 });
 
-test('S8 a task with no day never turns OLD, and the list title counts the rows it can show',()=>{
+// Round 33 (quick C3 / heavy C1) reverses round 3: a no-day task nobody touched for 6 weeks goes OLD, under late dated work.
+test('S8 a no-day task goes OLD only after 6 untouched weeks, and the list title counts the rows it can show',()=>{
   const tasks=[];for(let i=0;i<9;i++)tasks.push({id:'u'+i,title:'Undated '+i,status:'open',addedAt:'2026-03-0'+(i+1)+'T10:00:00-05:00',fieldsAt:{}});
   tasks.push({id:'late',title:'Late',status:'open',date:'2026-11-01',addedAt:'2026-10-30T10:00:00-04:00',fieldsAt:{}});
   tasks.push({id:'cash',title:'Invoice',status:'open',date:'2026-10-01',importance:'money',addedAt:'2026-09-30T10:00:00-04:00',fieldsAt:{}});
-  const c=app(hub(tasks)),v=c.rankView();
-  assert.deepEqual(Array.from(v.old,t=>t.id),['late'],'only the dated task over a week late is OLD');
-  assert.equal(c.rankIsOld(tasks[0],Date.now()),false,'eight months idle with no day is still fresh');
-  assert.match(c.rankListHtml(),/RUNNING LIST · 11</,'round 10 (quick C2): 9 undated + the money task + the OLD one');
-  c.cockpitShowOld=true;assert.match(c.rankListHtml(),/RUNNING LIST · 11</,'the same count with OLD open');
+  tasks.push({id:'new',title:'Typed two weeks ago',status:'open',addedAt:'2026-11-02T10:00:00-05:00',fieldsAt:{}});
+  tasks.push({id:'edited',title:'Old but renamed last week',status:'open',addedAt:'2026-03-01T10:00:00-05:00',fieldsAt:{title:'2026-11-09T10:00:00-05:00'}});
+  const c=app(hub(tasks)),v=c.rankView(),old=Array.from(v.old,t=>t.id);
+  assert.equal(old[0],'late','late dated work leads OLD');
+  assert.deepEqual(old.slice(1).sort(),['u0','u1','u2','u3','u4','u5','u6','u7','u8'],'eight months idle with no day is OLD, under it');
+  assert.equal(c.rankIsOld(tasks[0],Date.now()),true);
+  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='new'),Date.now()),false,'two weeks old is fresh');
+  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='edited'),Date.now()),false,'an edit last week counts as a touch');
+  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='cash'),Date.now()),false,'money never goes OLD');
+  assert.match(c.rankListHtml(),/RUNNING LIST · 13</,'round 10 (quick C2): 11 no-day + the money task + the late one');
+  c.cockpitShowOld=true;assert.match(c.rankListHtml(),/RUNNING LIST · 13</,'the same count with OLD open');
 });
 
 test('S9 the add line: a month date beats its weekday, a short weekday at the end is the day, and times inside a name stay in the title',()=>{

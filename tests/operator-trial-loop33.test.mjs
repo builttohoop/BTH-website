@@ -551,8 +551,9 @@ test('V258 nights C2 a time after midnight names its own calendar day and whose 
 test('V259 nights C1 the list stays short, and hidden tasks with no day are named under it, newest first',()=>{
   const T=(id,o)=>Object.assign({id,title:id,status:'open',importance:'normal',date:'',addedAt:'2027-01-05T12:00:00-05:00',fieldsAt:{}},o);
   const tasks=[];
-  for(let i=0;i<9;i++)tasks.push(T('old job '+i,{addedAt:'2027-01-0'+(i+1)+'T12:00:00-05:00'}));
-  tasks.push(T('Outline the February plan',{addedAt:'2027-02-01T20:00:00-05:00'}));
+  // Round 33: inside the 6 weeks, so none of them is idle OLD at the test clock.
+  for(let i=0;i<9;i++)tasks.push(T('old job '+i,{addedAt:'2027-06-2'+i+'T12:00:00-04:00'}));
+  tasks.push(T('Outline the February plan',{addedAt:'2027-07-01T20:00:00-04:00'}));
   tasks.push(T('Load the launch emails',{addedAt:'2027-07-20T20:00:00-04:00'}));
   tasks.push(T('Film the promo',{date:'2027-08-20',addedAt:'2027-07-01T20:00:00-04:00'}));
   tasks.push(T('Plan the holiday promo',{date:'2027-12-20',addedAt:'2027-01-02T20:00:00-05:00'}));
@@ -578,8 +579,10 @@ test('V260 change C2 late dated work ranks under dated work but over no-day task
   tasks.push(T('quarterly taxes',{date:'2027-09-15',addedAt:'2027-08-31T20:00:00-04:00'}));
   tasks.push(T('Film the drill today',{date:'2027-09-30',addedAt:'2027-09-29T20:00:00-04:00'}));
   tasks.push(T('Low no-day',{importance:'low'}));
+  // Round 33: the no-day rows are typed in the month before each clock, so they stay fresh (idle 6 weeks goes OLD).
+  const mk=at=>tasks.map((t,i)=>rankDueOf(t)?t:Object.assign({},t,{addedAt:new Date(Date.parse(at)-(30-i)*864e5).toISOString()}));
   for(const [at,late] of [['2027-09-30T21:00:00-04:00',15],['2027-10-31T21:00:00-04:00',46],['2027-11-26T21:00:00-05:00',72]]){
-    const c=app(hub(tasks),at),tax0=c.rankView().ranked.find(t=>t.id==='quarterly taxes');
+    const c=app(hub(mk(at)),at),tax0=c.rankView().ranked.find(t=>t.id==='quarterly taxes');
     assert.equal(c.rankIsOld(tax0,c.Date.now()),true,at+': it is OLD');
     // Round 21 (heavy C4): 3+ weeks late, one such row keeps its place and the list asks about the rest.
     if(late>=21){const v0=c.rankView();if(!v0.shown.some(t=>t.id==='quarterly taxes')){assert.ok(v0.deadHidden>=1);assert.match(c.rankListHtml(),/3\+ weeks late: still on\?/);}c.cockpitShowOld=true;}
@@ -1815,7 +1818,7 @@ test('V306 idle money hidden behind SHOW ALL is named under the list with its qu
   // Six money items with no day, typed May to September and never touched. Eight plain jobs fill the top of the list.
   const tasks=[M('$400 camera lens','2027-05-12T20:00:00-04:00'),M('$75 domain renewal','2027-07-15T20:00:00-04:00'),M('$600 launch ad budget','2027-08-02T20:00:00-04:00'),
     M('Collect $500 from the partner gym','2027-08-04T20:00:00-04:00'),M('$200 refund for the double charge','2027-08-05T20:00:00-04:00'),M('$150 tax estimate','2027-09-16T20:00:00-04:00')];
-  for(let i=0;i<8;i++)tasks.push(T('job '+i,{addedAt:'2027-10-0'+(i+1)+'T12:00:00-04:00'}));
+  for(let i=0;i<8;i++)tasks.push(T('job '+i,{addedAt:'2027-11-0'+(i+1)+'T12:00:00-05:00'}));
   const c=app(hub(tasks),'2027-12-01T21:00:00-05:00');
   const look=()=>{const v=c.rankView(),ids=Array.from(v.shown,t=>t.id),h=c.rankListHtml();
     return{v,ids,h,owed:(h.match(/<div class="input-sub ck-hidden-new" id="ck-owed-hidden">([\s\S]*?)<\/div>/)||[])[1]||'',nd:(h.match(/<div class="input-sub ck-hidden-new">([\s\S]*?)<\/div>/)||[])[1]||''};};

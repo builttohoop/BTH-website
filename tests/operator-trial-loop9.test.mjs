@@ -199,7 +199,7 @@ test('V60 retyping a LATE task moves it instead of adding a twin',()=>{
 // breaks C8 (round 9): a 10-task launch batch is on the first screen the next day, not under last winter's work.
 test('V61 a launch batch typed yesterday is on the first screen today',()=>{
   const tasks=[];
-  for(let i=0;i<9;i++)tasks.push({id:'o'+i,title:'Old no-day '+i,status:'open',addedAt:'2027-0'+(i+1)+'-05T10:00:00-04:00',fieldsAt:{}});
+  for(let i=0;i<9;i++)tasks.push({id:'o'+i,title:'Old no-day '+i,status:'open',addedAt:'2027-08-0'+(i+1)+'T10:00:00-04:00',fieldsAt:{}});
   for(let i=0;i<10;i++)tasks.push({id:'L'+i,title:'Launch task '+i,status:'open',addedAt:'2027-08-26T2'+i%4+':0'+i+':00-04:00',fieldsAt:{}});
   const c=app(hub(tasks),'2027-08-27T17:00:00-04:00'),v=c.rankView(),ids=Array.from(v.shown,t=>t.id);
   for(let i=0;i<10;i++)assert.ok(ids.includes('L'+i),'L'+i+' on the first screen: '+ids.join(','));

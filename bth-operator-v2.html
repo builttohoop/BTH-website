@@ -1389,7 +1389,7 @@ function hubMerge(data){
 // from today", so every dated row's key fell by 1 each midnight and walked past the pin. The due part is
 // now the due day itself (RANK_DAY_STEP per calendar day since RANK_REF), a number that never changes
 // with the clock. Only crossing the OLD line moves a task, and that is one jump, not a drift.
-var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD_AT=849.5,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_BATCH_DAYS=7,RANK_BATCH_MAX=10,RANK_MONEY_IDLE=30,RANK_FAR_DAYS=30,RANK_FAR=20000,RANK_DEAD_DAYS=21;
+var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD_AT=849.5,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_BATCH_DAYS=7,RANK_BATCH_MAX=10,RANK_MONEY_IDLE=30,RANK_FAR_DAYS=30,RANK_FAR=20000,RANK_DEAD_DAYS=21,RANK_IDLE_OLD_DAYS=42;
 function rankDays(a,b){return Math.round((Date.parse(a+'T12:00:00')-Date.parse(b+'T12:00:00'))/86400000);}
 function rankDue(t){return t.date||hubStartDay(t.when&&t.when.start,t.when&&t.when.end);}
 // How many days past due the task is beyond the old line, by the operator day `onDay`; <=0 = fresh.
@@ -1397,9 +1397,17 @@ function rankDue(t){return t.date||hubStartDay(t.when&&t.when.start,t.when&&t.wh
 // Round 27 (breaks C2): days late past the first week, money or not. rankOldBy keeps money out of OLD; the row
 // tag and the review's late count use this, so a late bill says how late and is counted like the row beside it.
 function rankLateBy(t,onDay){var due=rankDue(t);return due?-rankDays(due,onDay)-RANK_STALE_DAYS:0;}
-function rankOldBy(t,onDay){
+// Round 33 (quick C3 + heavy C1, major): "Film the drill" and six other no-day rows from December held rows 1-7 for a
+// year while work typed in April sat behind SHOW ALL. A no-day task nobody has touched for RANK_IDLE_OLD_DAYS (not
+// added, edited, dragged, placed or given a day: every fieldsAt stamp counts) goes OLD too, under the late dated rows,
+// and the OLD line names it. Round 3 dropped a 30-day idle rule because the screen never said so; this one is 6 weeks
+// and named on the toggle, the row tag and the help. Money never goes OLD. BRING ALL BACK stamps it, so it is new again.
+function rankTouched(t){var f=t.fieldsAt||{},last=Date.parse(t.addedAt||'')||0;for(var k in f)if(Object.prototype.hasOwnProperty.call(f,k)){var v=Date.parse(f[k]||'');if(!isNaN(v)&&v>last)last=v;}return last;}
+function rankIdleDays(t,now){var last=rankTouched(t);return last&&now>last?Math.floor((now-last)/864e5):0;}
+function rankOldBy(t,onDay,now){
   if(t.importance==='money')return 0;
-  var due=rankDue(t);return due?-rankDays(due,onDay)-RANK_STALE_DAYS:0;
+  var due=rankDue(t);if(due)return -rankDays(due,onDay)-RANK_STALE_DAYS;
+  if(now===undefined)return 0;var idle=rankIdleDays(t,now);return idle>=RANK_IDLE_OLD_DAYS?idle-RANK_IDLE_OLD_DAYS+1:0;
 }
 // Round 6 (TR-20261126-08 C14): after a year Ty's top 7 was money from January he had paid and not ticked.
 // Money with no day, or past its day, that nothing touched for RANK_MONEY_IDLE days (added, dragged,
@@ -1423,8 +1431,9 @@ function rankAuto(t,now){
   // Round 20 (change C2): "Sep 15: quarterly taxes", 14 days late, sat at #11 under no-day notes from last winter, and the
   // help text says no-day tasks rank under dated work. OLD work now ranks under fresh dated work (today's work stays on
   // top) but over work with no day, least late first: a key in (tier+RANK_OLD_AT, tier+RANK_OLD_AT+0.4].
-  var old=rankOldBy(t,today,now);if(old>0)return tier+RANK_OLD_AT+0.4*(RANK_NO_DAY-dueC)/RANK_NO_DAY;
   var added=Date.parse(t.addedAt||''),age=isNaN(added)?0:Math.max(0,Math.min(0.039,(added-RANK_REF)/864e9*0.039));
+  // Round 33: an idle no-day row sits at the bottom of OLD, (tier+RANK_OLD_AT+0.45, +0.489], still over fresh no-day work.
+  var old=rankOldBy(t,today,now);if(old>0)return tier+RANK_OLD_AT+(due?0.4*(RANK_NO_DAY-dueC)/RANK_NO_DAY:0.45+age);
   // Round 16 (nights C6): "Jun 30: renew the domain" typed in December sat at #2 above late work. Work due more
   // than RANK_FAR_DAYS out waits below everything, OLD included, in day order, and joins the list a month before.
   // Clock time stays within the day's 0.04 band; age only breaks equal times. Untimed keys stay as before.
@@ -2249,19 +2258,20 @@ function rankView(now){
   // With no fresh work the old rows show by themselves: the list never reads empty over hidden work.
   // Round 21 (heavy C4): "Email the Black Friday buyers · LATE · 76 DAYS" led his list in February, and by July the whole
   // list was dead work. Work RANK_DEAD_DAYS or more past its day stays off the first screen; one line asks if it is still on.
-  var dead=function(t){var d=rankDue(t);return !!d&&rankDays(today,d)>=RANK_DEAD_DAYS;},liveOld=old.filter(function(t){return !dead(t);});
+  // Round 33: an OLD row with no day is one nobody touched for 6 weeks; like dead work it waits behind the question.
+  var dead=function(t){var d=rankDue(t);return !d||rankDays(today,d)>=RANK_DEAD_DAYS;},liveOld=old.filter(function(t){return !dead(t);}),lateOf=function(t){var d=rankDue(t);return d?rankDays(today,d):1e6;};
   var oldOpen=cockpitShowOld||!fresh.length,fs=shown.length,oldKeep={};
   liveOld.slice().sort(function(a,b){return rankDays(rankDue(b),rankDue(a));}).slice(0,3).forEach(function(t){oldKeep[t.id]=1;});
   liveOld.slice(0,fresh.length?Math.max(0,7-fs):liveOld.length).forEach(function(t){oldKeep[t.id]=1;});
   // Round 24 (quick C1): the one dead row that kept a place sat at #1 all year ("Script hook G · LATE · 108 DAYS") over
   // this week's work. A dead row now keeps a place only when nothing else would show, so the list never reads empty;
   // with live work on screen every dead row waits behind the question.
-  var deadOld=old.filter(dead).sort(function(a,b){return rankDays(rankDue(b),rankDue(a));});if(deadOld.length&&!fs&&!liveOld.length)oldKeep[deadOld[0].id]=1;
-  var oldRows=cockpitShowOld?old:old.filter(function(t){return oldKeep[t.id]===1;}),oldShown=oldRows.length,deadHidden=cockpitShowOld?0:deadOld.filter(function(t){return oldKeep[t.id]!==1;}).length;
+  var deadOld=old.filter(dead).sort(function(a,b){return lateOf(a)-lateOf(b);});if(deadOld.length&&!fs&&!liveOld.length)oldKeep[deadOld[0].id]=1;
+  var oldRows=cockpitShowOld?old:old.filter(function(t){return oldKeep[t.id]===1;}),oldShown=oldRows.length,deadHidden=cockpitShowOld?0:deadOld.filter(function(t){return oldKeep[t.id]!==1&&!!rankDue(t);}).length,idleHidden=cockpitShowOld?0:deadOld.filter(function(t){return oldKeep[t.id]!==1&&!rankDue(t);}).length;
   // Round 16 (nights C6): far work keys sit below OLD, so it shows below the OLD rows too.
   // Round 20 (change C2): OLD rows sit in their ranked place, under dated work and over no-day work.
   var far=shown.filter(function(t){return rankFar(t,now);}),inV={};shown.concat(oldRows).forEach(function(t){if(!rankFar(t,now))inV[t.id]=1;});shown=ranked.filter(function(t){return inV[t.id]===1;}).concat(far);
-  return{s:s,ranked:ranked,fresh:fresh,old:old,shown:shown,oldOpen:oldOpen,oldHidden:old.length-oldShown,oldBehind:old.filter(function(t){return oldKeep[t.id]!==1;}),deadHidden:deadHidden,hidden:fresh.length-fs};
+  return{s:s,ranked:ranked,fresh:fresh,old:old,shown:shown,oldOpen:oldOpen,oldHidden:old.length-oldShown,oldBehind:old.filter(function(t){return oldKeep[t.id]!==1;}),deadHidden:deadHidden,idleHidden:idleHidden,hidden:fresh.length-fs};
 }
 // The list a move counts places in: the rows on screen when the task is one of them, else the whole ranked list.
 function rankListFor(id,v){v=v||rankView();return v.shown.some(function(t){return t.id===id;})?v.shown:v.ranked;}
@@ -2372,6 +2382,7 @@ function rankTagsHtml(t){
   var now=Date.now(),tags=[],due=rankDue(t),late=due?-rankDays(due,ckToday()):0;
   if(t.importance==='money')tags.push(rankMoneyIdle(t,now)?'STILL OWED?':'MONEY');if(rankPinned(t,now))tags.push('PINNED');
   if(t.status!=='done'&&late>=1&&!(t.when&&Date.parse(t.when.start)>now))tags.push(rankIsOld(t,now)||t.importance==='money'&&rankLateBy(t,ckToday())>0?'LATE · '+late+' DAYS':'LATE');else if(ckTimedLate(t,now))tags.push('LATE');
+  if(!due&&t.status!=='done'&&rankIsOld(t,now))tags.push('UNTOUCHED '+Math.floor(rankIdleDays(t,now)/7)+' WEEKS');
   if(t.needsPlace||t.date&&!(t.when&&t.when.start)&&!ckPersonal(t))tags.push('NEEDS A BLOCK');
   if(t.when&&t.when.start){var wdt=whenDayText(t);tags.push(wdt.d+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start))+wdt.n);}else if(t.date)tags.push(dayLabelFar(t.date));
   return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';
@@ -2390,8 +2401,8 @@ function rankBillsHtml(){var bills=rankBills(),today=ckToday(),h='';if(!bills.le
   return h+'</div>';}
 function rankListHtml(){
   var v=rankView(),s=v.s,ranked=v.ranked,fresh=v.fresh,vis=hubVisible(s).filter(function(t){return !ckPersonal(t);}),done=vis.length-ranked.length,shown=v.shown;
-  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+ranked.length+'</div>'+(ranked.length?'<details class="input-sub ck-list-note"'+(ckHelpOpen?' open':'')+' ontoggle="ckHelpOpen=this.open"><summary>How it ranks</summary><div style="margin-top:4px;">Ranked: money first, then due day and clock time, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD: under dated work, over no-day tasks. Money and no-day tasks never go OLD. Money untouched for 30 days asks STILL OWED? and waits with the rest. Work due over a month out waits at the bottom until a month before its day.</div></details>':'')+rankBillsHtml()+'<div id="ck-rank-list">';
-  if(!vis.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">No open tasks</div>';else if(!fresh.length)h+='<div class="no-data">Every task left is over a week past its day</div>';
+  var h='<div class="card ck-list" id="ck-list"><div class="card-title">RUNNING LIST · '+ranked.length+'</div>'+(ranked.length?'<details class="input-sub ck-list-note"'+(ckHelpOpen?' open':'')+' ontoggle="ckHelpOpen=this.open"><summary>How it ranks</summary><div style="margin-top:4px;">Ranked: money first, then due day and clock time, then age. Money due over 2 weeks out waits with the rest. A drag on ≡ holds 14 days. Over a week past its day, a task drops to OLD: under dated work, over no-day tasks. A no-day task nobody has edited, moved or dated for 6 weeks goes OLD too, at its bottom. Money never goes OLD. Money untouched for 30 days asks STILL OWED? and waits with the rest. Work due over a month out waits at the bottom until a month before its day.</div></details>':'')+rankBillsHtml()+'<div id="ck-rank-list">';
+  if(!vis.length)h+='<div class="no-data">No BTH tasks yet</div>';else if(!ranked.length)h+='<div class="no-data">No open tasks</div>';else if(!fresh.length)h+='<div class="no-data">'+(v.old.every(function(t){return !!rankDue(t);})?'Every task left is over a week past its day':'Every task left is late or untouched 6+ weeks')+'</div>';
   shown.forEach(function(t,i){
     var key='l:'+t.id,isOpen=cockpitOpenTask===key,isOld=v.old.indexOf(t)>=0;
     h+='<div class="ck-rank-row'+(isOld?' ck-rank-old':'')+'" data-id="'+t.id+'"><button class="ck-handle" data-rank-handle="'+t.id+'" aria-label="Reorder '+esc(t.title)+'. Arrow keys move it" onpointerdown="rankDragStart(event,\''+t.id+'\')" onpointermove="rankDragMove(event)" onpointerup="rankDragEnd(event)" onpointercancel="rankDragCancel(event)" onkeydown="rankKeyNav(event,\''+t.id+'\')">≡</button>'
@@ -2410,7 +2421,8 @@ function rankListHtml(){
     var nd=fresh.filter(function(t){return !inSh[t.id]&&!rankDue(t)&&!(t.when&&t.when.start)&&!rankMoneyIdle(t,nowL);}).sort(function(a,b){return (Date.parse(b.addedAt||'')||0)-(Date.parse(a.addedAt||'')||0);});
     if(nd.length)h+='<div class="input-sub ck-hidden-new">Also on your list, no day yet: '+nd.slice(0,2).map(btn).join(' · ')+(nd.length>2?' · +'+(nd.length-2)+' more':'')+'</div>';}
   if(cockpitShowAll?fresh.length>7:v.hidden>0)h+='<button class="tw-link" onclick="cockpitShowAll=!cockpitShowAll;renderToday()">'+(cockpitShowAll?'SHOW FEWER':'SHOW ALL · '+v.hidden+' more')+'</button>';
-  if((fresh.length||v.deadHidden)&&(cockpitShowOld?v.old.length:v.oldHidden))h+='<button class="tw-link ck-old-toggle" aria-expanded="'+cockpitShowOld+'" onclick="cockpitShowOld=!cockpitShowOld;renderToday()">'+(cockpitShowOld?'HIDE OLD':'OLD · '+v.oldHidden+' more'+(v.deadHidden?(v.deadHidden===v.oldHidden?', 3+ weeks late':', '+v.deadHidden+' of them 3+ weeks late')+': still on?':''))+'</button>';
+  var oldWhy=[];if(v.deadHidden)oldWhy.push(v.deadHidden===v.oldHidden?'3+ weeks late':v.deadHidden+' of them 3+ weeks late');if(v.idleHidden)oldWhy.push(v.idleHidden===v.oldHidden?'no day, untouched 6+ weeks':v.idleHidden+' with no day, untouched 6+ weeks');
+  if((fresh.length||v.deadHidden||v.idleHidden)&&(cockpitShowOld?v.old.length:v.oldHidden))h+='<button class="tw-link ck-old-toggle" aria-expanded="'+cockpitShowOld+'" onclick="cockpitShowOld=!cockpitShowOld;renderToday()">'+(cockpitShowOld?'HIDE OLD':'OLD · '+v.oldHidden+' more'+(oldWhy.length?', '+oldWhy.join(', ')+': still on?':''))+'</button>';
   if(v.old.length&&v.oldOpen)h+='<div class="ck-row ck-list-tools ck-old-tools"><button class="btn-secondary" onclick="rankBringAllBack()">BRING ALL BACK</button><button class="btn-secondary" onclick="rankRemoveAllOld()">REMOVE ALL OLD</button></div>';
   if(done)h+='<div class="input-sub">'+done+' done ·<button class="ck-inline" onclick="hubClearDone()">clear</button></div>';
   h+='<div class="ck-row ck-list-tools"><button class="btn-secondary" aria-expanded="'+(hubForm==='add')+'" onclick="hubOpenForm(\'add\')">+ DETAILS</button><button class="btn-secondary" aria-expanded="'+(hubForm==='paste')+'" onclick="hubOpenForm(\'paste\')">PASTE LINK</button></div>';
@@ -2932,7 +2944,7 @@ function gapGymDueLabel(k){var due=gapGymWeekDue(k);return due===todayKey()?'tod
 function renderWeekReview(){
   var pend=gapPending(),quietRv=gapQuietGraded(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||gradeHasData(d.log,d.key));});
   var loggedDays=logs.filter(function(d){return gradeHasData(d.log,d.key);}).length,offWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&!lg.offAuto;}).length,lapsedWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&lg.offAuto;}).length;
-  var listLate='';if(reviewOffset===0){var llv=rankView(),llToday=ckToday(),llOld=llv.ranked.filter(function(t){return rankLateBy(t,llToday)>0;}),llN=llOld.length,llB=llv.oldBehind.length,llDead=llOld.filter(function(t){var d=rankDue(t);return !!d&&rankDays(llToday,d)>=RANK_DEAD_DAYS;}).length;if(llN)listLate='<div class="input-sub" id="review-list-late" style="margin-top:6px;line-height:1.5;">'+(loggedDays<2?'Your list: ':'This grade is your habits, not your list. ')+llN+(llN===1?' task is':' tasks are')+(llDead===llN?' 3+ weeks late':' more than a week late'+(llDead?', '+llDead+' of them 3+ weeks':''))+'. '+(llB===llN?(llN===1?'It is':'They are')+' under OLD on Today.':llB?llB+(llB===1?' waits':' wait')+' under OLD on Today.':(llN===1?'It is':'They are')+' on your list on Today.')+'</div>';}
+  var listLate='';if(reviewOffset===0){var llv=rankView(),llToday=ckToday(),llOld=llv.ranked.filter(function(t){return rankLateBy(t,llToday)>0;}),llN=llOld.length,llB=llv.oldBehind.filter(function(t){return rankLateBy(t,llToday)>0;}).length,llDead=llOld.filter(function(t){var d=rankDue(t);return !!d&&rankDays(llToday,d)>=RANK_DEAD_DAYS;}).length;if(llN)listLate='<div class="input-sub" id="review-list-late" style="margin-top:6px;line-height:1.5;">'+(loggedDays<2?'Your list: ':'This grade is your habits, not your list. ')+llN+(llN===1?' task is':' tasks are')+(llDead===llN?' 3+ weeks late':' more than a week late'+(llDead?', '+llDead+' of them 3+ weeks':''))+'. '+(llB===llN?(llN===1?'It is':'They are')+' under OLD on Today.':llB?llB+(llB===1?' waits':' wait')+' under OLD on Today.':(llN===1?'It is':'They are')+' on your list on Today.')+'</div>';}
   var html='<div class="tw-weeknav review-weeknav"><button class="btn-secondary" onclick="reviewShift(-1)"'+(reviewAtFirst()?' disabled':'')+'>◀ LAST WEEK</button><span class="review-range" aria-label="'+esc(keys[0]+' to '+keys[6])+'"><span>'+esc(reviewDate(keys[0]))+'</span> – <span>'+esc(reviewDate(keys[6]))+'</span></span><button class="btn-secondary" onclick="reviewShift(1)"'+(reviewOffset===0?' disabled':'')+'>NEXT WEEK ▶</button></div><div class="card grade-card">';
   if(loggedDays<2){var lastWk=reviewOffset===0&&!reviewAtFirst()?weekGrade(weekKeys(-1),pend,quietRv,bthDone):null;html+='<div class="no-data"><div style="color:var(--ink);font-family:\'Oswald\',sans-serif;font-size:16px;font-weight:600;margin-bottom:4px;">'+(offWk>=5?'No grade this week':reviewOffset<0?'No grade for this week':'No grade yet')+'</div>'+(offWk>=5?offWk+' days off. A grade needs 2 logged days.':reviewOffset<0?(loggedDays?'Only 1 day logged. A grade needs 2.':'No days logged.'):'Log at least 2 days to see your weekly grade.')+(lastWk?'<div id="review-last" style="color:var(--ink);margin-top:10px;">Last week: '+lastWk.grade+' · '+lastWk.avg+'/100'+(lastWk.pendWk?' · '+lastWk.pendWk+' not answered yet':'')+'</div>':'')+'</div>'+listLate;}
   else{var wg=weekGrade(keys,pend,quietRv,bthDone),skipWk=wg.skipWk,missedWk=wg.missedWk,pendWk=wg.pendWk,avg=wg.avg;var grade=wg.grade;var col=avg>=70?'var(--gold-text)':'var(--ink)';var bthDays=keys.filter(function(k){return bthWorkDay(getLog(k),k,bthDone);}).length;var gymDays=logs.filter(function(d){return d.log.gym;}).length;var sleepVals=logs.map(function(d){return parseFloat(d.log.sleep);}).filter(function(v){return v>0;});var avgSleep=sleepVals.length?(sleepVals.reduce(function(a,b){return a+b;},0)/sleepVals.length).toFixed(1)+'h':'—';html+='<div class="grade-letter" style="color:'+col+'">'+grade+'</div><div class="grade-score">'+avg+'/100 AVG · '+loggedDays+' days logged'+(missedWk?' · '+missedWk+' missed':'')+(wg.gymWk?' · '+wg.gymWk+' gym day'+(wg.gymWk===1?'':'s')+' with no session':'')+(wg.gymNoWk?' · '+wg.gymNoWk+' gym day'+(wg.gymNoWk===1?'':'s')+' left blank, held, not graded':'')+(skipWk?' · '+skipWk+' usual skip'+(skipWk===1?'':'s')+', not graded':'')+(lapsedWk?' · '+lapsedWk+' left unanswered, counted as days off':'')+(pendWk?' · '+pendWk+' not answered yet':'')+'</div>'+(loggedDays<4?'<div class="input-sub" id="review-cover" style="margin-top:6px;line-height:1.5;">This grade covers the '+loggedDays+' days you logged, not the whole week.</div>':'')+(function(){if(!wg.open.length)return '';var w2=weekGrade(keys,pend,quietRv,bthDone,true);return w2.avg===avg?'':'<div class="input-sub" id="review-gym-open" style="margin-top:6px;line-height:1.5;">'+gymOpenNames(wg.open)+'\'s gym session'+(wg.open.length>1?'s are':' is')+' still open: train '+gapGymDueLabel(wg.open[0])+', or LOG IT if you did. If '+(wg.open.length>1?'they stay':'it stays')+' blank, this week drops to '+w2.grade+' · '+w2.avg+'/100.</div>';})()+listLate+'<div class="grade-breakdown">';[{label:'BTH',val:bthDays+(bthDays===1?' day':' days')},{label:'GYM',val:gymDays+(gymDays===1?' day':' days')},{label:'SLEEP',val:avgSleep}].forEach(function(b){html+='<div class="grade-item"><div class="grade-item-val">'+b.val+'</div><div class="grade-item-lbl">'+b.label+'</div></div>';});html+='</div>'+gradePointsHtml(logs,missedWk,wg.open,wg.gymWk);}

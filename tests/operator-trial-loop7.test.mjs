@@ -41,7 +41,7 @@ test('V2 a task due today or late is on the first screen, even behind seven mone
   tasks.push({id:'today',title:'Go live with the launch',status:'open',date:'2026-11-16',addedAt:'2026-08-01T10:00:00-04:00',fieldsAt:{}});
   tasks.push({id:'late',title:'Renew the domain',status:'open',date:'2026-11-13',addedAt:'2026-08-01T10:00:00-04:00',fieldsAt:{}});
   tasks.push({id:'later',title:'Next week thing',status:'open',date:'2026-11-20',addedAt:'2026-08-01T10:00:00-04:00',fieldsAt:{}});
-  tasks.push({id:'none',title:'No day thing',status:'open',addedAt:'2026-08-01T10:00:00-04:00',fieldsAt:{}});
+  tasks.push({id:'none',title:'No day thing',status:'open',addedAt:'2026-11-02T10:00:00-05:00',fieldsAt:{}});
   tasks.push({id:'gone',title:'Long gone',status:'open',date:'2026-11-01',addedAt:'2026-08-01T10:00:00-04:00',fieldsAt:{}});
   const c=app(hub(tasks)),v=c.rankView(),ids=Array.from(v.shown,t=>t.id);
   assert.deepEqual(ids.slice(0,7),['m0','m1','m2','m3','m4','m5','m6'],'the rank is unchanged: money first');
@@ -60,8 +60,8 @@ test('V3 a row moved between dated rows stays between them on the days after',()
     {id:'d1',title:'Due tomorrow',status:'open',date:'2026-11-17',addedAt:A,fieldsAt:{}},
     {id:'d2',title:'Due in three days',status:'open',date:'2026-11-19',addedAt:A,fieldsAt:{}},
     {id:'d3',title:'Due next week',status:'open',date:'2026-11-24',addedAt:A,fieldsAt:{}},
-    {id:'u1',title:'No day one',status:'open',addedAt:A,fieldsAt:{}},
-    {id:'u2',title:'No day two',status:'open',addedAt:'2026-08-02T10:00:00-04:00',fieldsAt:{}}];
+    {id:'u1',title:'No day one',status:'open',addedAt:'2026-11-01T10:00:00-05:00',fieldsAt:{}},
+    {id:'u2',title:'No day two',status:'open',addedAt:'2026-11-02T10:00:00-05:00',fieldsAt:{}}];
   const c=app(hub(tasks)),order=()=>Array.from(c.rankView().shown,t=>t.id);
   assert.deepEqual(order(),['d1','d2','d3','u1','u2']);
   assert.equal(c.rankStep('u2',-1),true);assert.equal(c.rankStep('u2',-1),true);assert.equal(c.rankStep('u2',-1),true);
@@ -137,7 +137,7 @@ test('V5 a typed task lands on the instant its row names, is not LATE before its
 
 test('V6 the three newest tasks stay on the first screen; money due far out waits with the rest',()=>{
   const tasks=[];
-  for(let i=0;i<9;i++)tasks.push({id:'o'+i,title:'Old no-day '+i,status:'open',addedAt:'2026-0'+(i+1)+'-05T10:00:00-04:00',fieldsAt:{}});
+  for(let i=0;i<9;i++)tasks.push({id:'o'+i,title:'Old no-day '+i,status:'open',addedAt:'2026-10-2'+i+'T10:00:00-04:00',fieldsAt:{}});
   tasks.push({id:'n1',title:'Reply to the gym owner',status:'open',addedAt:'2026-11-12T10:00:00-05:00',fieldsAt:{}});
   tasks.push({id:'n2',title:'Newer',status:'open',addedAt:'2026-11-13T10:00:00-05:00',fieldsAt:{}});
   tasks.push({id:'n3',title:'Newest',status:'open',addedAt:'2026-11-14T10:00:00-05:00',fieldsAt:{}});

@@ -87,7 +87,7 @@ test('V162 nights C8: a kept answer is dropped when the clock moves on, with not
 // The numbers under the list now say how many more rows each link opens, so they add up to the title.
 test('V163 nights C4: rows on screen plus the two "more" counts equal the list title',()=>{
   const tasks=[];
-  for(let i=0;i<15;i++)tasks.push({id:'f'+i,title:'Fresh job '+i,status:'open',importance:'normal',addedAt:'2026-10-'+String(1+i).padStart(2,'0')+'T10:00:00-04:00',fieldsAt:{}});
+  for(let i=0;i<15;i++)tasks.push({id:'f'+i,title:'Fresh job '+i,status:'open',importance:'normal',addedAt:'2026-11-'+String(1+i).padStart(2,'0')+'T10:00:00-05:00',fieldsAt:{}});
   for(let i=0;i<6;i++)tasks.push({id:'x'+i,title:'Old job '+i,status:'open',importance:'normal',date:'2026-11-0'+(1+i),addedAt:'2026-10-20T10:00:00-04:00',fieldsAt:{}});
   const c=app(hub(tasks),'2026-11-30T21:00:00-05:00');
   const v=c.rankView(),h=text(c.rankListHtml());

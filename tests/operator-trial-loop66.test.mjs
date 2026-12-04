@@ -29,12 +29,13 @@ test('V454 expired urgent pins stay visible and ask Keep on top until acted on',
   const a=add('urgent: resend the access emails'),b=add('urgent: reply to the press DM');
   const ordinary=add('Review the logo files'),personal=add('urgent: haircut');
   // Put enough older no-day work ahead of the urgent tasks' automatic keys to bury them on expiry.
-  const s=c.hubLoad();for(let i=0;i<18;i++)s.tasks.push(c.hubClean({id:'other-'+i,title:'Other BTH work '+i,addedAt:'2026-11-01T12:00:00Z'}));
-  s.tasks.forEach(t=>{t.date='';t.when={start:'',end:''};if(t.id.startsWith('other-'))t.addedAt='2026-11-01T12:00:00Z';});c.save(c.HUB_KEY,s);
+  // Round 33: typed Nov 28, so they stay fresh (not idle 6 weeks) through Jan 1 and still rank over the urgent tasks.
+  const s=c.hubLoad();for(let i=0;i<18;i++)s.tasks.push(c.hubClean({id:'other-'+i,title:'Other BTH work '+i,addedAt:'2026-11-28T12:00:00Z'}));
+  s.tasks.forEach(t=>{t.date='';t.when={start:'',end:''};if(t.id.startsWith('other-'))t.addedAt='2026-11-28T12:00:00Z';});c.save(c.HUB_KEY,s);
   assert.equal(c.RANK_PIN_DAYS,14);assert.equal(c.hubFind(a.id).urgentPin,true);
   go(c,'2026-12-15');assert.equal(c.rankPinned(c.hubFind(a.id),c.Date.now()),false,'expires at 14 days');
   go(c,'2026-12-16');
-  const rows=()=>c.rankListHtml().match(/<div id="ck-rank-list">([\s\S]*?)<\/div>(?=<div class="input-sub ck-hidden-new"|<button class="tw-link"|<div class="ck-row ck-list-tools")/)[1];
+  const rows=()=>c.rankListHtml().match(/<div id="ck-rank-list">([\s\S]*?)<\/div>(?=<div class="input-sub ck-hidden-new"|<button class="tw-link"|<button class="tw-link ck-old-toggle"|<div class="ck-row ck-list-tools")/)[1];
   const row=id=>{const h=rows(),start=h.indexOf('data-id="'+id+'"');return start<0?'':h.slice(start,h.indexOf('<div class="ck-rank-row',start+1)<0?undefined:h.indexOf('<div class="ck-rank-row',start+1));};
   for(const t of [a,b]){assert.ok(c.rankView().shown.some(x=>x.id===t.id));assert.match(row(t.id),/Urgent pin ran out/);assert.match(row(t.id),/Keep on top/);assert.match(row(t.id),new RegExp("qaPinTop\\('"+t.id+"'\\)"));}
   const tail=c.rankListHtml().split('Also on your list, no day yet:')[1]||'';
