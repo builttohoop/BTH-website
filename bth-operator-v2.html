@@ -3271,14 +3271,19 @@ function downloadICS(){
   // This Week goals with a time that no routine item already covers go in too (year trial, heavy C3).
   var names={};sched.forEach(function(i){names[String(i.label||'').trim().toLowerCase()]=1;});
   TW.goals.forEach(function(g){if(/^\d\d:\d\d$/.test(g.time||'')&&!names[String(g.label||'').trim().toLowerCase()]&&g.days.length)sched.push({id:'week-'+g.id,label:g.label,time:g.time,days:g.days.map(function(i){return(i+1)%7;})});});
-  var stamp=utc(new Date()),ids=[],sent=[];
+  var stamp=utc(new Date()),ids=[],sent=[],prev={};
+  (load('bth_ics_exported')||[]).forEach(function(e){if(e&&typeof e==='object'&&e.id)prev[e.id]=e;});
   sched.filter(function(item){return /^\d\d:\d\d$/.test(item.time||'');}).forEach(function(item){
     var p=item.time.split(':').map(Number),days=Array.isArray(item.days)&&item.days.length?item.days:[0,1,2,3,4,5,6],shift=timeMinutes(item.time)<cutoffMinutes()?1:0;
     var start=new Date(base);while(days.indexOf(start.getDay())===-1)start.setDate(start.getDate()+1);start.setDate(start.getDate()+shift);start.setHours(p[0],p[1],0,0);
     var byday=days.map(function(d){return ['SU','MO','TU','WE','TH','FR','SA'][(d+shift)%7];}).join(',');
     var until='';if(item.until){var u=operatorDate(item.until);u.setDate(u.getDate()+shift);u.setHours(23,59,0,0);if(start>u)return;until=';UNTIL='+icsDate(u);}
-    ids.push(item.id);sent.push({id:item.id,until:item.until||''});
-    body.push('BEGIN:VEVENT','UID:bth-schedule-'+item.id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+dateKey(start).replace(/-/g,'')+'T'+pad(p[0])+pad(p[1])+'00','DURATION:PT30M','RRULE:FREQ=WEEKLY;BYDAY='+byday+until,'SUMMARY:'+icsSafe(item.label),'DESCRIPTION:BTH Operator schedule','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(item.label),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
+    // Round 35 (heavy C10): DTSTART was the current week on every export, so each export changed the event and
+    // raised SEQUENCE. An unchanged item keeps the start it was first exported with.
+    var key=item.time+'|'+byday+'|'+until+'|'+item.label,dt=dateKey(start).replace(/-/g,'')+'T'+pad(p[0])+pad(p[1])+'00',was=prev[item.id];
+    if(was&&was.key===key&&/^\d{8}T\d{6}$/.test(was.start||'')&&was.start<dt)dt=was.start;
+    ids.push(item.id);sent.push({id:item.id,until:item.until||'',key:key,start:dt});
+    body.push('BEGIN:VEVENT','UID:bth-schedule-'+item.id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+dt,'DURATION:PT30M','RRULE:FREQ=WEEKLY;BYDAY='+byday+until,'SUMMARY:'+icsSafe(item.label),'DESCRIPTION:BTH Operator schedule','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(item.label),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
   });
   // Dated open hub tasks are one-off events, with the same alert as routine items.
   (hubLoad().tasks||[]).forEach(function(t){
@@ -3290,7 +3295,11 @@ function downloadICS(){
   });
   // Items exported before and gone now go out cancelled under the same id, so the calendar drops them.
   // An item that ended by its own end date is not "removed": the calendar's copy already stops there.
-  var gone=(load('bth_ics_exported')||[]).map(function(e){return typeof e==='string'?{id:e,until:''}:e;}).filter(function(e){return e&&e.id&&ids.indexOf(e.id)===-1&&!(e.until&&e.until<today);}).map(function(e){return e.id;}),gs=new Date(base);gs.setHours(9,0,0,0);
+  // Round 35 (heavy C3, major): a task leaves the export once its day has passed or it is done, and that was read as
+  // "removed", so last week's kid's game and still-open late tasks went out cancelled. Only a task he removed, or one
+  // whose time he took off, is cancelled; a past or finished one stays in the calendar as history.
+  var hist=function(id){if(!/^task-/.test(id))return false;var t=hubFind(id.slice(5));return !!(t&&t.status!=='removed'&&t.when&&t.when.start&&(t.status==='done'||t.date<today));};
+  var gone=(load('bth_ics_exported')||[]).map(function(e){return typeof e==='string'?{id:e,until:''}:e;}).filter(function(e){return e&&e.id&&ids.indexOf(e.id)===-1&&!(e.until&&e.until<today)&&!hist(e.id);}).map(function(e){return e.id;}),gs=new Date(base);gs.setHours(9,0,0,0);
   gone.forEach(function(id){body.push('BEGIN:VEVENT','UID:bth-schedule-'+id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+icsDate(gs),'DTEND:'+icsDate(new Date(gs.getTime()+30*60000)),'STATUS:CANCELLED','SUMMARY:Removed from BTH Operator','END:VEVENT');});
   save('bth_ics_exported',sent);
   // SEQUENCE rises only when what is exported changed, so a calendar app takes the newer copy of an edit.
