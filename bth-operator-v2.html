@@ -2204,7 +2204,7 @@ function taskDetailHtml(t,where){
   var id=t.id,placed=!!(t.when&&t.when.start),wid='ck-pd-'+where+'-'+id,done=t.status==='done';
   var line=placed?whenDayText(t).d+' · '+timeRange(t.when.start,t.when.end)+whenDayText(t).n:t.date?(t.needsPlace?'Its block was cancelled in Calendar. Pick a new day.':'Planned for '+dayLabelFar(t.date)+' · not in a block yet'):'On the running list';
   var h='<div class="ck-detail" id="ck-detail-'+where+'-'+id+'"><div class="input-sub ck-when">'+esc(line)+' · '+(t.estimateMin||30)+' min</div>';
-  var off=!ckPersonal(t)&&offRunFor(t.date);if(off)h+='<div class="input-sub">In your days off ('+esc(dayLabelFar(off.start))+' - '+esc(dayLabelFar(off.end))+').</div>';
+  var off=!ckPersonal(t)&&offRunLive(t.date);if(off)h+='<div class="input-sub">In your days off ('+esc(dayLabelFar(off.start))+' - '+esc(dayLabelFar(off.end))+').</div>';
   if(t.why)h+='<div class="input-sub ck-why"><strong>Why:</strong> '+esc(t.why)+'</div>';
   (t.steps||[]).forEach(function(st,i){h+='<div class="task-item"><div class="task-check '+(st.done?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!st.done+'" aria-label="Step '+(i+1)+'" onclick="hubStep(\''+id+'\','+i+')">'+(st.done?'✓':'')+'</div><div class="task-text '+(st.done?'done':'')+'" style="flex:1;">'+(i+1)+'. '+esc(st.text)+(st.min?'<div class="input-sub">'+st.min+' min</div>':'')+'</div></div>';});
   if(t.doneWhen)h+='<div class="input-sub ck-why"><strong>Done when:</strong> '+esc(t.doneWhen)+'</div>';
@@ -2443,7 +2443,7 @@ function rankTagsHtml(t){
   if(!due&&t.status!=='done'&&rankIsOld(t,now))tags.push('UNTOUCHED '+Math.floor(rankIdleDays(t,now)/7)+' WEEKS');
   // Round 35 (breaks, minor): a BTH task he chose to KEEP inside his days off said NEEDS A BLOCK for the whole break.
   // It now says IN DAYS OFF, so the chip matches the choice he made.
-  if(t.needsPlace||t.date&&!(t.when&&t.when.start)&&!ckPersonal(t))tags.push(t.status!=='done'&&t.date&&!(t.when&&t.when.start)&&!ckPersonal(t)&&offRunFor(t.date)?'IN DAYS OFF':'NEEDS A BLOCK');
+  if(t.needsPlace||t.date&&!(t.when&&t.when.start)&&!ckPersonal(t))tags.push(t.status!=='done'&&t.date&&!(t.when&&t.when.start)&&!ckPersonal(t)&&offRunLive(t.date)?'IN DAYS OFF':'NEEDS A BLOCK');
   if(t.when&&t.when.start){var wdt=whenDayText(t);tags.push(wdt.d+(/T00:00/.test(t.when.start)&&/T23:59/.test(t.when.end||'')?'':' '+timeLabelIso(t.when.start))+wdt.n);}else if(t.date)tags.push(dayLabelFar(t.date));
   return tags.length?'<span class="ck-tags">'+tags.map(function(x){return '<span class="ck-tag">'+esc(x)+'</span>';}).join('')+'</span>':'';
 }
@@ -2605,14 +2605,20 @@ function offPlanned(){var v=load('bth_off_planned');return Array.isArray(v)?v:[]
 // Booked breaks combine upcoming dates and explicit Off logs; automatic lapses are not bookings.
 function offRunFor(key){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(key||''))return null;
-  var booked={};offPlanned().forEach(function(k){booked[k]=true;});
-  OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id];if(d&&d.log&&d.log.off&&!d.log.offAuto)booked[canonicalDate(d.labelDate)]=true;});
-  if(!booked[key])return null;
-  var start=key,end=key,n=1;
-  while(booked[ckAddDays(start,-1)]){start=ckAddDays(start,-1);n++;}
-  while(booked[ckAddDays(end,1)]){end=ckAddDays(end,1);n++;}
+  var plan={};offPlanned().forEach(function(k){plan[k]=true;});
+  // Round 36 (nights C7): booked days he never opened were missed here, so the same break read as one day long on
+  // some days and whole on others. Each day is now read from its own log.
+  var is=function(k){if(plan[k])return true;var lg=getLog(k);return !!(lg&&lg.off&&!lg.offAuto);};
+  if(!is(key))return null;
+  var start=key,end=key,n=1,cap=400;
+  while(cap--&&is(ckAddDays(start,-1))){start=ckAddDays(start,-1);n++;}
+  while(cap--&&is(ckAddDays(end,1))){end=ckAddDays(end,1);n++;}
   return {start:start,end:end,n:n};
 }
+// Round 36 (nights C7, change C7): the IN DAYS OFF chip stayed on a task for months after the break ended, and
+// flipped with NEEDS A BLOCK from day to day. It now shows only until the last day of that break; after that the
+// task reads like any other late task.
+function offRunLive(key){var r=offRunFor(key);return r&&r.end>=ckToday()?r:null;}
 function offPlannedClear(){save('bth_off_planned',[]);renderToday();toast('Days off coming cleared');}
 function offRangeHtml(){
   var open=dayLabelOf(OPERATOR_STATE.activeDayId),hi=operatorDate(open),plan=offPlanned().filter(function(k){return k>open;}),row='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;',inp='flex:1 1 130px;min-width:0;';hi.setDate(hi.getDate()-1);
@@ -2751,7 +2757,11 @@ function habitsRedraw(){var hc=document.getElementById('ck-habits');if(!hc||type
 function habitsJumpHtml(log){if(!log||!habitsV2(log))return '';var ak=typeof activeLogKey==='undefined'?null:activeLogKey,list=dueHabits(log),n=list.filter(function(x){return habitCredit(log,x,ak);}).length;if(!list.length)return '';
   return '<button class="ck-inline" id="habits-jump" style="display:block;margin:6px 0 4px;text-align:left;" aria-label="Habits, '+n+' of '+list.length+' done. Go to habits" onclick="habitsJump()">Habits '+n+'/'+list.length+' ↓</button>';}
 function habitsJump(){var e=document.getElementById('ck-habits');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'start'});return !!e;}
-function schedSetEditing(on){if(!on)schedTimeFlush();var kept=getSchedule().filter(function(i){return i.paused;}).map(function(i){return i.label||'An item';});if(on&&!schedEditing){schedFrozenOrder=null;schedEditorOrder(getSchedule());}if(!on)schedFrozenOrder=null;schedEditing=!!on;if(!on)save('bth_schedule_mine',true);if(on)schedRerender();else renderToday();if(!on){var ea=schedEarlyAsk(),st=icsStale(),kt=(ea||'')+(kept.length?' · '+kept.join(', ')+(kept.length>1?' are':' is')+' paused: on no day until you pick one':'');toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
+// Round 36 (change C3): + ADD ITEM put a live "New item" at 09:00 on every day before he named it. A row he never
+// touched (still "New item", 09:00, every day) is dropped when he taps DONE, or the next time the app opens.
+function schedFreshIdle(i){return !!(i&&i.fresh)&&i.label==='New item'&&i.time==='09:00'&&!Array.isArray(i.days)&&!i.paused&&!i.until;}
+function schedDropFresh(){var s=load('bth_schedule');if(!Array.isArray(s))return 0;var had=s.some(function(i){return i&&i.fresh;});if(!had)return 0;var keep=s.filter(function(i){return !schedFreshIdle(i);}),n=s.length-keep.length;keep.forEach(function(i){if(i)delete i.fresh;});save('bth_schedule',keep);return n;}
+function schedSetEditing(on){if(!on)schedTimeFlush();var dropped=on?0:schedDropFresh();var kept=getSchedule().filter(function(i){return i.paused;}).map(function(i){return i.label||'An item';});if(on&&!schedEditing){schedFrozenOrder=null;schedEditorOrder(getSchedule());}if(!on)schedFrozenOrder=null;schedEditing=!!on;if(!on)save('bth_schedule_mine',true);if(on)schedRerender();else renderToday();if(!on){var ea=schedEarlyAsk(),st=icsStale(),kt=(ea||'')+(dropped?' · the unnamed new item was not kept':'')+(kept.length?' · '+kept.join(', ')+(kept.length>1?' are':' is')+' paused: on no day until you pick one':'');toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
 function schedPriorDays(label){var k=String(label||'').trim().toLowerCase(),ok=function(d){return Array.isArray(d)&&d.length>0&&d.length<7;};if(!k)return null;var g=load('bth_sched_gone')||{};if(g[k]&&ok(g[k].days))return g[k].days.slice();var h=load('bth_sched_hist')||[];for(var i=h.length-1;i>=0;i--){var sc=h[i]&&Array.isArray(h[i].sched)?h[i].sched:[];for(var j=0;j<sc.length;j++){if(sc[j]&&String(sc[j].label||'').trim().toLowerCase()===k&&ok(sc[j].days))return sc[j].days.slice();}}return null;}
 function schedRename(idx,val){var sched=getSchedule(),v=String(val).trim().slice(0,40);if(!v){toast('Name can\'t be empty');schedRerender();return;}var it=sched[idx],back=it.days===undefined?schedPriorDays(v):null;it.label=v;if(back)it.days=back;save('bth_schedule',sched);if(back){schedRerender();toast(v+' is back on '+schedDaysText(it)+', the days it had before. Tap a day to change it.',4200);}}
 // The Sunday a THIS WEEK ONLY item ends on. On a Sunday, or when the item has no day left this week,
@@ -2764,7 +2774,7 @@ function schedWeekEnd(item){
 function schedWeekOnly(idx){var sched=getSchedule();if(!sched[idx])return;if(sched[idx].until)delete sched[idx].until;else sched[idx].until=schedWeekEnd(sched[idx]);save('bth_schedule',sched);schedRerender();toast(sched[idx].until?'Ends after '+dayLabel(sched[idx].until):'Every week again');}
 // An item that ended over a week ago leaves the routine by itself (round 2: ended items sat in the editor all year).
 function schedPrune(){
-  var sched=load('bth_schedule');if(!Array.isArray(sched))return 0;var d=tyNow();d.setDate(d.getDate()-7);var line=dateKey(d);
+  if(!schedEditing)schedDropFresh();var sched=load('bth_schedule');if(!Array.isArray(sched))return 0;var d=tyNow();d.setDate(d.getDate()-7);var line=dateKey(d);
   var keep=sched.filter(function(i){return !i.until||i.until>=line;}),n=sched.length-keep.length;if(n)save('bth_schedule',keep);return n;
 }
 function schedRemove(idx){var sched=getSchedule();if(!confirm('Remove "'+sched[idx].label+'" from your schedule?'))return;try{var gi=sched[idx],gk=String(gi.label||'').trim().toLowerCase();if(gk&&Array.isArray(gi.days)){var g=load('bth_sched_gone')||{};delete g[gk];g[gk]={days:gi.days.slice(),at:new Date().toISOString()};var ks=Object.keys(g);if(ks.length>30)ks.slice(0,ks.length-30).forEach(function(x){delete g[x];});save('bth_sched_gone',g);}}catch(e){}sched.splice(idx,1);if(schedFrozenOrder)schedFrozenOrder=schedFrozenOrder.filter(function(i){return i!==idx;}).map(function(i){return i>idx?i-1:i;});save('bth_schedule',sched);renderToday();toast('Removed');}
@@ -2773,7 +2783,7 @@ function schedRemove(idx){var sched=getSchedule();if(!confirm('Remove "'+sched[i
 // so Friday stayed on quietly. Now the pills can go empty while he picks; DONE keeps the old days if he picks none.
 var schedNoDay={};function schedKeyOf(i){return i?String(i.id||i.label||''):'';}
 function schedToggleDay(idx,day){var sched=getSchedule(),it=sched[idx];if(!it)return false;var d;if(it.paused){delete it.paused;d=[day];}else{d=schedClockDays(it);if(!d.length)d=[0,1,2,3,4,5,6];var at=d.indexOf(day);if(at===-1)d.push(day);else d.splice(at,1);if(!d.length){it.paused=true;save('bth_schedule',sched);schedRerender();toast((it.label||'This item')+' is paused: on no day until you tap one.',3600);return true;}}schedSetClockDays(it,d);save('bth_schedule',sched);schedRerender();return true;}
-function schedAdd(){var sched=getSchedule();if(schedEditing)schedEditorOrder(sched).push(sched.length);sched.push({id:'c'+Date.now().toString(36),label:'New item',time:'09:00'});save('bth_schedule',sched);schedRerender();var input=document.querySelector('#sched-card .sched-name[data-sched-index="'+(sched.length-1)+'"]');if(input){input.focus();input.select();}}
+function schedAdd(){var sched=getSchedule();if(schedEditing)schedEditorOrder(sched).push(sched.length);sched.push({id:'c'+Date.now().toString(36),label:'New item',time:'09:00',fresh:true});save('bth_schedule',sched);schedRerender();var input=document.querySelector('#sched-card .sched-name[data-sched-index="'+(sched.length-1)+'"]');if(input){input.focus();input.select();}}
 function schedReset(){if(!confirm('Reset your schedule to the starting 8 items? Your edits will be lost.'))return;save('bth_schedule',DEFAULT_SCHEDULE.map(function(s){return Object.assign({},s);}));save('bth_schedule_mine',false);schedFrozenOrder=null;schedRerender();toast('Schedule reset');}
 function todayStreakText(sb){return 'Streaks · BTH '+sb.cur.bth+' · Gym '+sb.cur.gym+' · Read '+sb.cur.read+(sb.cur.gym?gymDueText():'')+(sb.cur.bth?bthOpenText():'')+(habitsV2(getLog(activeLogKey))?streakNeedText(getLog(activeLogKey),activeLogKey):sb.cur.bth===0?' · BTH needs all 6 boxes':'')+todayHoldText(sb);}
 function streakNeedText(l,k){return bthWorkDay(l,k,hubDoneDayMap())?'':' · BTH counts a day with BTH work done, BTH hours logged or a BTH task finished';}
