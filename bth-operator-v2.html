@@ -2761,7 +2761,19 @@ function habitsJump(){var e=document.getElementById('ck-habits');if(e&&e.scrollI
 // touched (still "New item", 09:00, every day) is dropped when he taps DONE, or the next time the app opens.
 function schedFreshIdle(i){return !!(i&&i.fresh)&&i.label==='New item'&&i.time==='09:00'&&!Array.isArray(i.days)&&!i.paused&&!i.until;}
 function schedDropFresh(){var s=load('bth_schedule');if(!Array.isArray(s))return 0;var had=s.some(function(i){return i&&i.fresh;});if(!had)return 0;var keep=s.filter(function(i){return !schedFreshIdle(i);}),n=s.length-keep.length;keep.forEach(function(i){if(i)delete i.fresh;});save('bth_schedule',keep);return n;}
-function schedSetEditing(on){if(!on)schedTimeFlush();var dropped=on?0:schedDropFresh();var kept=getSchedule().filter(function(i){return i.paused;}).map(function(i){return i.label||'An item';});if(on&&!schedEditing){schedFrozenOrder=null;schedEditorOrder(getSchedule());}if(!on)schedFrozenOrder=null;schedEditing=!!on;if(!on)save('bth_schedule_mine',true);if(on)schedRerender();else renderToday();if(!on){var ea=schedEarlyAsk(),st=icsStale(),kt=(ea||'')+(dropped?' · the unnamed new item was not kept':'')+(kept.length?' · '+kept.join(', ')+(kept.length>1?' are':' is')+' paused: on no day until you pick one':'');toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&s!==schedSig(getSchedule());}
+function schedSetEditing(on){if(!on)schedTimeFlush();var dropped=on?0:schedDropFresh();var kept=getSchedule().filter(function(i){return i.paused;}).map(function(i){return i.label||'An item';});if(on&&!schedEditing){schedFrozenOrder=null;schedEditorOrder(getSchedule());}if(!on)schedFrozenOrder=null;schedEditing=!!on;if(!on)save('bth_schedule_mine',true);if(on)schedRerender();else renderToday();if(!on){var ea=schedEarlyAsk(),st=icsStale(),kt=(ea||'')+(dropped?' · the unnamed new item was not kept':'')+(kept.length?' · '+kept.join(', ')+(kept.length>1?' are':' is')+' paused: on no day until you pick one':'');toast((st?'Schedule saved ✓ · your phone calendar still has the old routine. Tap CALENDAR (.ICS) on the Claude tab to update it':'Schedule saved ✓')+kt,st||kt?4200:undefined);}}
+// Round 36 (nights C6): calendar freshness includes booked breaks, except dates already past.
+function icsBookedDays(){
+  var booked={},today=todayKey();offPlanned().forEach(function(k){if(k>=today)booked[k]=true;});
+  OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id],k=d&&canonicalDate(d.labelDate);if(k>=today&&d.log&&d.log.off&&!d.log.offAuto)booked[k]=true;});
+  return Object.keys(booked).sort();
+}
+function icsSchedSig(saved){
+  var routine=schedSig(getSchedule()),off=icsBookedDays();
+  if(typeof saved==='string'){var v;try{v=JSON.parse(saved);}catch(e){}routine=v&&typeof v.routine==='string'?v.routine:saved;off=v&&Array.isArray(v.off)?v.off:[];}
+  return JSON.stringify({routine:routine,off:off.filter(function(k){return k>=todayKey();})});
+}
+function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&icsSchedSig(s)!==icsSchedSig();}
 function schedPriorDays(label){var k=String(label||'').trim().toLowerCase(),ok=function(d){return Array.isArray(d)&&d.length>0&&d.length<7;};if(!k)return null;var g=load('bth_sched_gone')||{};if(g[k]&&ok(g[k].days))return g[k].days.slice();var h=load('bth_sched_hist')||[];for(var i=h.length-1;i>=0;i--){var sc=h[i]&&Array.isArray(h[i].sched)?h[i].sched:[];for(var j=0;j<sc.length;j++){if(sc[j]&&String(sc[j].label||'').trim().toLowerCase()===k&&ok(sc[j].days))return sc[j].days.slice();}}return null;}
 function schedRename(idx,val){var sched=getSchedule(),v=String(val).trim().slice(0,40);if(!v){toast('Name can\'t be empty');schedRerender();return;}var it=sched[idx],back=it.days===undefined?schedPriorDays(v):null;it.label=v;if(back)it.days=back;save('bth_schedule',sched);if(back){schedRerender();toast(v+' is back on '+schedDaysText(it)+', the days it had before. Tap a day to change it.',4200);}}
 // The Sunday a THIS WEEK ONLY item ends on. On a Sunday, or when the item has no day left this week,
@@ -3247,7 +3259,7 @@ function renderClaude(){
   if(notes.length){html+='<div class="section-label">Saved for your next Claude handoff ('+notes.length+')</div>';[].concat(notes).reverse().forEach(function(n,i){var realIdx=notes.length-1-i;html+='<div class="note-item"><span class="note-delete" onclick="deleteClaudeNote('+realIdx+')">✕</span><div class="note-text">'+esc(n.text)+'</div><div class="note-ts">'+formatNoteTs(n.ts)+'</div></div>';});html+='<button class="btn-secondary" onclick="clearAllNotes()">Clear all notes</button>';}
   html+='<div class="divider"></div>';
   html+='<div class="card"><div class="card-title">EMAIL UPDATES</div><div class="input-row"><div class="input-label">Your email</div><input type="email" aria-label="Your email" id="bth-email-input" style="background:none;border:none;outline:none;font-family:\'DM Sans\',sans-serif;font-size:13px;font-weight:500;color:var(--gold-text);text-align:right;width:170px;" placeholder="your email" value="'+esc(email)+'" oninput="save(\'bth_email\',this.value)"></div><div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"><button class="btn-primary" onclick="sendDailyReport()">OPEN EMAIL DRAFT: TODAY\'S REPORT</button><button class="btn-secondary" onclick="sendCheckIn()">OPEN EMAIL DRAFT: CHECK-IN</button></div><div style="margin-top:10px;font-family:\'DM Sans\',sans-serif;font-size:11px;color:var(--muted);line-height:1.7;">Opens your mail app pre-filled. Hit send from there.</div></div>';
-  html+='<div class="card"><div class="card-title">OPERATOR TOOLS</div><div class="input-sub" id="pwa-status" style="line-height:1.6;margin-bottom:12px;">Installable PWA · active-day storage · offline shell</div><button class="btn-primary" onclick="enableNotifications()">ENABLE REMINDERS</button><div class="input-sub">Reminders fire while the app is open. For alerts with the app closed, tap CALENDAR (.ICS): every item carries its own alert in your calendar app.</div>'+(icsStale()?'<div class="input-sub" id="ics-stale" style="color:var(--gold-text);">Your routine changed since your last calendar file. Tap CALENDAR (.ICS) again so your phone has the new times.</div>':'')+'<button class="btn-secondary" onclick="downloadICS()">CALENDAR (.ICS)</button><button class="btn-secondary" onclick="exportCSV()">EXPORT ALL DATA (CSV)</button><button class="btn-secondary" onclick="downloadClaudeHandoff()">CLAUDE HANDOFF (JSON)</button><button class="btn-secondary" id="theme-toggle" onclick="toggleOperatorTheme()">'+(operatorAmber?'Classic look':'Amber look')+'</button></div>';
+  html+='<div class="card"><div class="card-title">OPERATOR TOOLS</div><div class="input-sub" id="pwa-status" style="line-height:1.6;margin-bottom:12px;">Installable PWA · active-day storage · offline shell</div><button class="btn-primary" onclick="enableNotifications()">ENABLE REMINDERS</button><div class="input-sub">Reminders fire while the app is open. For alerts with the app closed, tap CALENDAR (.ICS): every item carries its own alert in your calendar app.</div>'+(icsStale()?'<div class="input-sub" id="ics-stale" style="color:var(--gold-text);">Your routine changed since your last calendar file. This includes booked days off. Tap CALENDAR (.ICS) again so your phone has the new schedule.</div>':'')+'<button class="btn-secondary" onclick="downloadICS()">CALENDAR (.ICS)</button><button class="btn-secondary" onclick="exportCSV()">EXPORT ALL DATA (CSV)</button><button class="btn-secondary" onclick="downloadClaudeHandoff()">CLAUDE HANDOFF (JSON)</button><button class="btn-secondary" id="theme-toggle" onclick="toggleOperatorTheme()">'+(operatorAmber?'Classic look':'Amber look')+'</button></div>';
   document.getElementById('tab-claude').innerHTML=html;
   renderPwaStatus();
 }
@@ -3308,7 +3320,7 @@ function downloadICS(){
   // This Week goals with a time that no routine item already covers go in too (year trial, heavy C3).
   var names={};sched.forEach(function(i){names[String(i.label||'').trim().toLowerCase()]=1;});
   TW.goals.forEach(function(g){if(/^\d\d:\d\d$/.test(g.time||'')&&!names[String(g.label||'').trim().toLowerCase()]&&g.days.length)sched.push({id:'week-'+g.id,label:g.label,time:g.time,days:g.days.map(function(i){return(i+1)%7;})});});
-  var stamp=utc(new Date()),ids=[],sent=[],prev={};
+  var stamp=utc(new Date()),ids=[],sent=[],prev={},off=icsBookedDays(),offEnd=ckAddDays(today,120);
   (load('bth_ics_exported')||[]).forEach(function(e){if(e&&typeof e==='object'&&e.id)prev[e.id]=e;});
   sched.filter(function(item){return /^\d\d:\d\d$/.test(item.time||'');}).forEach(function(item){
     var p=item.time.split(':').map(Number),days=Array.isArray(item.days)&&item.days.length?item.days:[0,1,2,3,4,5,6],shift=timeMinutes(item.time)<cutoffMinutes()?1:0;
@@ -3320,7 +3332,11 @@ function downloadICS(){
     var key=item.time+'|'+byday+'|'+until+'|'+item.label,dt=dateKey(start).replace(/-/g,'')+'T'+pad(p[0])+pad(p[1])+'00',was=prev[item.id];
     if(was&&was.key===key&&/^\d{8}T\d{6}$/.test(was.start||'')&&was.start<dt)dt=was.start;
     ids.push(item.id);sent.push({id:item.id,until:item.until||'',key:key,start:dt});
-    body.push('BEGIN:VEVENT','UID:bth-schedule-'+item.id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+dt,'DURATION:PT30M','RRULE:FREQ=WEEKLY;BYDAY='+byday+until,'SUMMARY:'+icsSafe(item.label),'DESCRIPTION:BTH Operator schedule','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(item.label),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
+    body.push('BEGIN:VEVENT','UID:bth-schedule-'+item.id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+dt,'DURATION:PT30M','RRULE:FREQ=WEEKLY;BYDAY='+byday+until);
+    // Round 36 (nights C6): a before-cutoff item falls the day after its booked operator day.
+    // Match DTSTART's floating local time, and only exclude occurrences inside this export window.
+    off.forEach(function(k){var d=operatorDate(k);if(days.indexOf(d.getDay())===-1||item.until&&k>item.until)return;d.setDate(d.getDate()+shift);var x=dateKey(d).replace(/-/g,'')+'T'+pad(p[0])+pad(p[1])+'00';if(dateKey(d)<=offEnd&&x>=dt)body.push('EXDATE:'+x);});
+    body.push('SUMMARY:'+icsSafe(item.label),'DESCRIPTION:BTH Operator schedule','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(item.label),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
   });
   // Dated open hub tasks are one-off events, with the same alert as routine items.
   (hubLoad().tasks||[]).forEach(function(t){
@@ -3336,13 +3352,21 @@ function downloadICS(){
   // "removed", so last week's kid's game and still-open late tasks went out cancelled. Only a task he removed, or one
   // whose time he took off, is cancelled; a past or finished one stays in the calendar as history.
   var hist=function(id){if(!/^task-/.test(id))return false;var t=hubFind(id.slice(5));return !!(t&&t.status!=='removed'&&t.when&&t.when.start&&(t.status==='done'||t.date<today));};
-  var gone=(load('bth_ics_exported')||[]).map(function(e){return typeof e==='string'?{id:e,until:''}:e;}).filter(function(e){return e&&e.id&&ids.indexOf(e.id)===-1&&!(e.until&&e.until<today)&&!hist(e.id);}).map(function(e){return e.id;}),gs=new Date(base);gs.setHours(9,0,0,0);
-  gone.forEach(function(id){body.push('BEGIN:VEVENT','UID:bth-schedule-'+id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+icsDate(gs),'DTEND:'+icsDate(new Date(gs.getTime()+30*60000)),'STATUS:CANCELLED','SUMMARY:Removed from BTH Operator','END:VEVENT');});
+  // Round 36 (change C1): keep removals for 60 days from their first cancellation file.
+  // Keep their cancellation start fixed too, so another unchanged export keeps its SEQUENCE.
+  var gone=(load('bth_ics_exported')||[]).map(function(e){return typeof e==='string'?{id:e,until:''}:e;}).filter(function(e){return e&&e.id&&ids.indexOf(e.id)===-1&&!(e.until&&e.until<today)&&!hist(e.id)&&(!e.cancelledOn||today<ckAddDays(e.cancelledOn,60));}),gs=new Date(base);gs.setHours(9,0,0,0);
+  // The toast names only what is newly cancelled in this file, so an old removal is not announced for two months.
+  var fresh=0;
+  gone.forEach(function(e){
+    if(!e.cancelledOn){e.cancelledOn=today;fresh++;}if(!e.cancelStart)e.cancelStart=icsDate(gs);sent.push(e);
+    var end=e.cancelStart.slice(0,9)+'093000';
+    body.push('BEGIN:VEVENT','UID:bth-schedule-'+e.id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+e.cancelStart,'DTEND:'+end,'STATUS:CANCELLED','SUMMARY:Removed from BTH Operator','END:VEVENT');
+  });
   save('bth_ics_exported',sent);
   // SEQUENCE rises only when what is exported changed, so a calendar app takes the newer copy of an edit.
   var sig=body.filter(function(l){return !/^DTSTAMP:/.test(l);}).join('|'),seq=load('bth_ics_seq')||0;if(sig!==load('bth_ics_sig')){seq++;save('bth_ics_seq',seq);save('bth_ics_sig',sig);}
   body=body.map(function(l){return l==='SEQUENCE:@SEQ@'?'SEQUENCE:'+seq:l;});
-  body.push('END:VCALENDAR');save('bth_ics_sched',schedSig(getSchedule()));var stl=document.getElementById('ics-stale');if(stl&&stl.parentNode)stl.parentNode.removeChild(stl);downloadFile('bth-operator-schedule.ics',body.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');toast(gone.length?'Calendar ready · '+gone.length+' removed item'+(gone.length===1?'':'s')+' marked cancelled. If one stays, delete it in your calendar app':'Calendar ready',gone.length?4200:undefined);return true;
+  body.push('END:VCALENDAR');save('bth_ics_sched',icsSchedSig());var stl=document.getElementById('ics-stale');if(stl&&stl.parentNode)stl.parentNode.removeChild(stl);downloadFile('bth-operator-schedule.ics',body.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');toast(fresh?'Calendar ready · '+fresh+' removed item'+(fresh===1?'':'s')+' marked cancelled. If one stays, delete it in your calendar app':'Calendar ready',fresh?4200:undefined);return true;
 }
 // The running list for the handoff: open tasks in list order, then the last 30 finished.
 function handoffList(){
