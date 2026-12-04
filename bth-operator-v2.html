@@ -2002,6 +2002,23 @@ var CK_PERSONAL_SPEND=/^(?!.*\b(?:DMs?|inbox|comments?|replies|customers?|subscr
 // Round 21 (heavy C3): car registration, physio, parent night and a holiday party are personal too.
 var CK_PERSONAL_BILL=/\b(gym membership|pay(?:ing)? (?:the |my )?rent|rent (?:payment|due|check)|mortgage|(?:electric|power|water|gas|phone|cell|internet|cable) bill|utilities|car (?:payment|note|insurance|registration|inspection|tags)|(?:driver'?s )?license renewal|daycare|tuition|child ?care)\b/i;
 function ckPersonal(t){var over=keep('personalOver',function(){return load('bth_personal_over');});if(t&&over&&Object.prototype.hasOwnProperty.call(over,t.id)&&typeof over[t.id]==='boolean')return over[t.id];var s=t&&t.title||'';return !!(t&&!/\bbth\b/i.test(s)&&(CK_PERSONAL_BILL.test(s)||CK_PERSONAL_SPEND.test(s)||t.importance!=='money'&&(CK_PERSONAL.test(s)||CK_PERSONAL_START.test(s))));}
+// Keep a quick add on its named day, but ask before putting BTH work into a booked break.
+function qaOffWarning(t,p){
+  var run=!ckPersonal(t)&&offRunFor(t.date);if(!run)return false;
+  // A task retyped into the break that already held a Calendar block gives the block up first, or the old block
+  // stays on his calendar with nothing behind it. The Worker's /unplace sends it back to the list, so the day is
+  // re-stamped after it answers (only if MOVE has not already changed the day).
+  var had=!!(t.blockEventId||t.calEventId)&&!!hubSyncKey(),day=t.date;
+  hubEdit(t.id,function(s,k){var x=s.tasks[k];x.blockEventId='';x.calEventId='';x.needsPlace=false;});
+  if(!had){hubPush([t.id]);}
+  else hubApi('POST','/unplace',{id:t.id}).then(function(r){
+    if(!r){outboxAdd('unplace',{id:t.id,keepDay:day});return;}
+    hubEdit(t.id,function(s,k){var x=s.tasks[k];if(x.date!==day)return;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=new Date().toISOString();});hubPush([t.id]);
+  });
+  var move=ckAddDays(run.start,-1);if(move<ckToday())move=ckAddDays(run.end,1);
+  ckShowSheet({id:t.id,reason:'days_off',date:t.date,run:run,move:move,time:p.time||'',blockHint:p.blockHint||undefined,typed:true});
+  return true;
+}
 function quickAdd(){
   var el=document.getElementById('qa-input'),text=el&&typeof el.value==='string'?el.value:qaText,p=parseQuickAdd(text);
   if(!p.title){toast('Type the task first');return null;}
@@ -2015,7 +2032,7 @@ function quickAdd(){
   var nw=p.time?qaWhen(date,p.time,30):null,newTime=function(x){return !!nw&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start));};
   var tk=ckToday(),nextWk=p.dayWk&&!p.time&&date===ckAddDays(tk,7),wkAsk=p.dayWk&&date===ckAddDays(tk,7),resolved=qaResolve(p,date);
   var twin=resolved.act==='move'?resolved.task:null;
-  if(twin){if(wkAsk)nextWkNote(twin.id);var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});var tp=!!p.urgent&&!ckPersonal(twin)&&qaPinTop(twin.id,true);hubPush([twin.id]);var tw=hubFind(twin.id);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(tp?' · on top for '+RANK_PIN_DAYS+' days':'')+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);
+  if(twin){if(wkAsk)nextWkNote(twin.id);var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});var tp=!!p.urgent&&!ckPersonal(twin)&&qaPinTop(twin.id,true);var tw=hubFind(twin.id);if(qaOffWarning(tw,p))return hubFind(twin.id);hubPush([twin.id]);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(tp?' · on top for '+RANK_PIN_DAYS+' days':'')+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);
     // Round 31 (heavy C1, major): "Thu: outline the newsletter" moved a LATE task to Thursday but never placed it, so it
     // sat under PLANNED, NOT PLACED while a task typed three days later took Thursday's half-empty block. A BTH task
     // moved to a day with no time (a typed time keeps its time) goes through the same placement a fresh add gets.
@@ -2031,6 +2048,7 @@ function quickAdd(){
   var keptNotice=resolved.kept?'Added for '+dayLabelFar(date)+' · '+dayLabelFar(resolved.kept.date)+' is still on your list':'';
   if(ckPersonal(t)&&keptNotice){hubPush([t.id]);toast(keptNotice,4600);return t;}
   if(ckPersonal(t)){hubPush([t.id]);var pw=p.time?whenDayText(t):null;toast(nextWk?'On next '+dayLabelFar(date)+' · Personal. Meant today? Type today: ...':'On '+(pw?pw.d+' '+timeLabelIso(t.when.start)+pw.n:dayLabelFar(date))+(t.importance==='money'&&!CK_PERSONAL_SPEND.test(t.title||'')?'. Personal bill: it stays out of your BTH blocks and shows on top of your list on its day':'. Personal, so it stays out of your BTH blocks'),nextWk?4600:t.importance==='money'?4600:3200);return t;}
+  if(qaOffWarning(t,p))return hubFind(t.id);
   var placing=placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date,nextWk:nextWk});
   // Round 24 (heavy C1, major): "Tue: email leads" typed on a Tuesday is next Tuesday (round 9 ruling), but it never said so and it
   // took today's task with it. A task already on today stays; anything that lands a week out says "next" and how to get today.
@@ -2170,6 +2188,7 @@ function taskDetailHtml(t,where){
   var id=t.id,placed=!!(t.when&&t.when.start),wid='ck-pd-'+where+'-'+id,done=t.status==='done';
   var line=placed?whenDayText(t).d+' · '+timeRange(t.when.start,t.when.end)+whenDayText(t).n:t.date?(t.needsPlace?'Its block was cancelled in Calendar. Pick a new day.':'Planned for '+dayLabelFar(t.date)+' · not in a block yet'):'On the running list';
   var h='<div class="ck-detail" id="ck-detail-'+where+'-'+id+'"><div class="input-sub ck-when">'+esc(line)+' · '+(t.estimateMin||30)+' min</div>';
+  var off=!ckPersonal(t)&&offRunFor(t.date);if(off)h+='<div class="input-sub">In your days off ('+esc(dayLabelFar(off.start))+' - '+esc(dayLabelFar(off.end))+').</div>';
   if(t.why)h+='<div class="input-sub ck-why"><strong>Why:</strong> '+esc(t.why)+'</div>';
   (t.steps||[]).forEach(function(st,i){h+='<div class="task-item"><div class="task-check '+(st.done?'done':'')+'" role="button" tabindex="0" aria-pressed="'+!!st.done+'" aria-label="Step '+(i+1)+'" onclick="hubStep(\''+id+'\','+i+')">'+(st.done?'✓':'')+'</div><div class="task-text '+(st.done?'done':'')+'" style="flex:1;">'+(i+1)+'. '+esc(st.text)+(st.min?'<div class="input-sub">'+st.min+' min</div>':'')+'</div></div>';});
   if(t.doneWhen)h+='<div class="input-sub ck-why"><strong>Done when:</strong> '+esc(t.doneWhen)+'</div>';
@@ -2216,6 +2235,7 @@ function ckUnplace(id,keepDay){
 }
 function placeSheetHtml(){
   var c=cockpitSheet;if(!c)return '';var t=hubFind(c.id);if(!t||t.status==='done'){cockpitSheet=null;return '';}
+  if(c.reason==='days_off')return '<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+esc(dayLabelFar(c.date))+' is in your days off ('+esc(dayLabelFar(c.run.start))+' - '+esc(dayLabelFar(c.run.end))+').</div><div class="input-sub">'+esc(t.title)+'</div><button class="btn-secondary" onclick="placeSheetClose()">KEEP IT THERE</button><button class="btn-primary" onclick="placeSheetAccept()">MOVE TO '+esc(dayLabelFar(c.move).toUpperCase())+'</button></div>';
   var head=c.reason==='slot_taken'?'That time was just taken':c.reason==='no_block'?(c.date===ckToday()?'No BTH block left today':'No BTH block that day'):'Not enough room in that block',sg=c.suggestion;
   var h='<div class="card ck-sheet" id="ck-sheet" role="dialog" aria-labelledby="ck-sheet-title"><div class="card-title" id="ck-sheet-title">'+head+'</div><div class="input-sub">'+esc(t.title)+(c.date?' · '+(c.nextWk?'next ':'')+esc(dayLabel(c.date)):'')+'</div>'+(c.nextWk?'<div class="input-sub">Meant today? Type today: ...</div>':'');
   var keepFor=t.date&&(t.date>ckToday()||c.typed&&t.date===ckToday())&&!(t.when&&t.when.start),keepFirst=!!(c.typed&&keepFor&&sg&&sg.start&&sg.date>t.date);
@@ -2226,11 +2246,21 @@ function placeSheetHtml(){
   return h+(keepFirst?'':keepBtn)+'</div>';
 }
 function placeSheetAccept(){
-  var c=cockpitSheet;if(!c||!c.suggestion)return null;cockpitSheet=null;var sg=c.suggestion,t=hubFind(c.id);if(!t){renderToday();return null;}
+  var c=cockpitSheet;
+  if(c&&c.reason==='days_off'){
+    cockpitSheet=null;var task=hubFind(c.id);if(!task){renderToday();return null;}
+    // Re-evaluate the destination if the sheet stayed open across an operator-day rollover.
+    var target=ckAddDays(c.run.start,-1);if(target<ckToday())target=ckAddDays(c.run.end,1);
+    ckClearPlace(c.id,target);
+    if(c.time)hubEdit(c.id,function(s,k){s.tasks[k].when=qaWhen(target,c.time,task.estimateMin||30);});
+    renderToday();
+    return placeTask(c.id,{date:target,time:c.time||undefined,blockHint:c.blockHint,estimateMin:task.estimateMin||30},{upsert:true,typedDay:true});
+  }
+  if(!c||!c.suggestion)return null;cockpitSheet=null;var sg=c.suggestion,t=hubFind(c.id);if(!t){renderToday();return null;}
   var at=new Date().toISOString();hubEdit(c.id,function(s,k){s.tasks[k].date=sg.date;s.tasks[k].needsPlace=false;s.tasks[k].fieldsAt.place=at;});
   return placeTask(c.id,{date:sg.date,slot:{blockId:sg.blockId,start:sg.start},estimateMin:t.estimateMin||30});
 }
-function placeSheetKeep(c,replaced){var t=c&&hubFind(c.id);if(!t)return '';var keepFor=t.date&&(t.date>ckToday()||c.typed&&t.date===ckToday())&&!(t.when&&t.when.start),msg=(replaced?t.title+': kept':'Kept')+(keepFor?' for '+(t.date===ckToday()?'today':dayLabel(t.date)):' on your list')+'.';if(t.date&&t.date<=ckToday()&&!(c.typed&&t.date===ckToday())){if(!replaced)placeUndate(t.id);else if(!(t.when&&t.when.start)){var s=hubLoad(),x=s.tasks.filter(function(x){return x.id===t.id;})[0],prev=Date.parse(x.fieldsAt&&x.fieldsAt.place||'');x.date='';x.needsPlace=false;x.fieldsAt.place=new Date(Math.max(Date.now(),isNaN(prev)?0:prev+1)).toISOString();save(HUB_KEY,s);if(hubSyncKey())hubPush([t.id]);}}return msg;}
+function placeSheetKeep(c,replaced){var t=c&&hubFind(c.id);if(!t)return '';if(c.reason==='days_off')return (replaced?t.title+': kept':'Kept')+' for '+dayLabelFar(t.date)+'.';var keepFor=t.date&&(t.date>ckToday()||c.typed&&t.date===ckToday())&&!(t.when&&t.when.start),msg=(replaced?t.title+': kept':'Kept')+(keepFor?' for '+(t.date===ckToday()?'today':dayLabel(t.date)):' on your list')+'.';if(t.date&&t.date<=ckToday()&&!(c.typed&&t.date===ckToday())){if(!replaced)placeUndate(t.id);else if(!(t.when&&t.when.start)){var s=hubLoad(),x=s.tasks.filter(function(x){return x.id===t.id;})[0],prev=Date.parse(x.fieldsAt&&x.fieldsAt.place||'');x.date='';x.needsPlace=false;x.fieldsAt.place=new Date(Math.max(Date.now(),isNaN(prev)?0:prev+1)).toISOString();save(HUB_KEY,s);if(hubSyncKey())hubPush([t.id]);}}return msg;}
 function placeSheetClose(){var msg=placeSheetKeep(cockpitSheet,false);cockpitSheet=null;renderToday();if(msg)toast(msg);}
 // Ranking: Ty's drag (or MOVE TO TOP, or the arrow keys on the handle) stores rankOverride.
 function rankSend(id,body){
@@ -2550,6 +2580,17 @@ function toggleOffDay(){
   var log=getLog(key);log.off=!log.off;delete log.offAfter;setLog(key,log);renderToday();
 }
 function offPlanned(){var v=load('bth_off_planned');return Array.isArray(v)?v:[];}
+// Booked breaks combine upcoming dates and explicit Off logs; automatic lapses are not bookings.
+function offRunFor(key){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(key||''))return null;
+  var booked={};offPlanned().forEach(function(k){booked[k]=true;});
+  OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id];if(d&&d.log&&d.log.off&&!d.log.offAuto)booked[canonicalDate(d.labelDate)]=true;});
+  if(!booked[key])return null;
+  var start=key,end=key,n=1;
+  while(booked[ckAddDays(start,-1)]){start=ckAddDays(start,-1);n++;}
+  while(booked[ckAddDays(end,1)]){end=ckAddDays(end,1);n++;}
+  return {start:start,end:end,n:n};
+}
 function offPlannedClear(){save('bth_off_planned',[]);renderToday();toast('Days off coming cleared');}
 function offRangeHtml(){
   var open=dayLabelOf(OPERATOR_STATE.activeDayId),hi=operatorDate(open),plan=offPlanned().filter(function(k){return k>open;}),row='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;',inp='flex:1 1 130px;min-width:0;';hi.setDate(hi.getDate()-1);
