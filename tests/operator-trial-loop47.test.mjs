@@ -75,8 +75,9 @@ test('V350 done and personal work stay out of suggestions; placed chips and non-
   for(const h of [placed.ckNowHtml(),placed.ckDayHtml(date,placed.hubLoad().tasks)]){assert.match(h,/class="ck-chip/);assert.match(h,/BTH placed work/);assert.doesNotMatch(h,/Nothing placed|Start with:|On now:/);}
   const later=live([mk('work','BTH film drill')],'14:00');
   assert.equal(later.ckNowHtml(),'');
-  assert.match(lines(later)[1],/Nothing in this block yet\. Add a task below and name the day\./);
-  assert.doesNotMatch(lines(later)[1],/Start with:|On now:/);
+  // Round 33 breaks C1: a block later today names the first list row (was "Nothing in this block yet"), never "On now".
+  assert.match(lines(later)[1],/Nothing placed here\. Start with: BTH film drill\./);
+  assert.doesNotMatch(lines(later)[1],/On now:|Nothing in this block yet/);
 });
 
 // Controls for two cases the mutation run showed untested: a finished or a personal task that is "on now" by

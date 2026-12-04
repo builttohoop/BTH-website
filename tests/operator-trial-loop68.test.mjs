@@ -50,3 +50,21 @@ test('V456 NOW card shows the live row and the next two; the rest fold behind +N
  const fh=few.ckNowHtml();for(const t of tasks.slice(2,5))assert.ok(fh.includes(t.id));assert.doesNotMatch(fh,/ck-now-more/);
  few.ckNowToggle();assert.doesNotMatch(few.ckNowHtml(),/ck-now-more/,'opened with three rows: no Show fewer');
 });
+
+test('V458 an empty BTH block later today names the first late row; ended and other-day blocks stay plain',()=>{
+ const late=task('late1',{title:'Edit the warmup clip',date:'2026-12-01',addedAt:'2026-11-30T12:00:00-05:00'});
+ const running=task('run1',{title:'Call the camp',date:'2026-12-04',estimateMin:30,when:{start:'2026-12-04T14:50:00-05:00'}});
+ const c=app(hub([late,running]),'2026-12-04T15:00:00-05:00'),day=c.ckToday();assert.equal(day,'2026-12-04');
+ const blk={id:'blk2',title:'BTH deep work · Content',start:day+'T16:00:00-05:00',end:day+'T19:00:00-05:00'};
+ c.calCache=()=>({events:[blk]});c.cockpitOpenBlock='blk2';
+ const first=c.rankView().shown.filter(t=>t.status!=='done')[0];assert.ok(first,'a running-list row exists');
+ const h=c.ckDayHtml(day,c.hubLoad().tasks);
+ assert.ok(h.includes('Nothing placed here. Start with: '+c.esc(first.title)+'.'),'upcoming block names the first row');
+ assert.doesNotMatch(h,/Nothing in this block yet/);assert.doesNotMatch(h,/On now:/,'a block not yet live never offers the task on now');
+ c.clock(day+'T19:30:00-05:00');
+ assert.match(c.ckDayHtml(day,c.hubLoad().tasks),/Nothing in this block yet\. Add a task below and name the day\./,'an ended block stays plain');
+ c.clock(day+'T15:00:00-05:00');
+ const tomorrow={id:'blk3',title:'BTH deep work',start:'2026-12-05T16:00:00-05:00',end:'2026-12-05T19:00:00-05:00'};
+ c.calCache=()=>({events:[tomorrow]});c.cockpitOpenBlock='blk3';
+ assert.match(c.ckDayHtml('2026-12-05',c.hubLoad().tasks),/Nothing in this block yet\./,'a block on another day stays plain');
+});

@@ -2062,9 +2062,12 @@ function ckChipHtml(t,where,lead){
   return '<button class="ck-chip'+(done?' done':'')+'" aria-expanded="'+isOpen+'" onclick="ckTask(\''+where+'\',\''+t.id+'\')"><span class="ck-time">'+esc(lead===undefined?(st?timeLabelIso(st):'Any time'):lead)+'</span><span class="ck-chip-title">'+(done?'✓ ':'')+esc(t.title)+'</span>'+(t.importance==='money'&&!done?'<span class="ck-tag">MONEY</span>':'')+'</button>'+(isOpen?taskDetailHtml(t,where):'');
 }
 // A live block is a separate shortcut card; the running list keeps its ranked places.
-function ckEmptyLead(ag,now){
+// Round 33 (breaks C1, major): a BTH block later today read "Nothing in this block yet" while six late tasks waited
+// above it, so the block he set aside told him there was nothing to do. An empty block that has not ended today now
+// names the first running-list row too; only a live block also offers the task on now.
+function ckEmptyLead(ag,now,live){
   var eligible=function(t){return t.status!=='done'&&!ckPersonal(t)&&!ag.clash[t.id];},on=ag.loose.filter(function(t){var start=Date.parse(t.when&&t.when.start),end=Date.parse(t.when&&t.when.end);if(!(end>start))end=start+(t.estimateMin||30)*60000;return eligible(t)&&start<=now&&now<end;}).sort(function(a,b){return Date.parse(a.when.start)-Date.parse(b.when.start);})[0];
-  if(on)return 'On now: '+esc(on.title)+'.';
+  if(on&&live)return 'On now: '+esc(on.title)+'.';
   var ranked=rankView().shown.filter(eligible),first=ranked.filter(function(t){return t.date===ckToday()&&(t.needsPlace||t.date&&!(t.when&&t.when.start));})[0]||ranked[0];
   return first?'Start with: '+esc(first.title)+'.':'';
 }
@@ -2079,7 +2082,7 @@ function ckNowHtml(){
     var b=x.block,bs=Date.parse(b.start),be=Date.parse(b.end);if(h||now<bs||now>=be)return;
     var placed=x.tasks.filter(function(t){var start=Date.parse(t.when&&t.when.start);return start>=bs&&start<be;});
     h+='<div class="card" id="ck-now"><div class="card-title">NOW · '+esc(b.title)+'</div>';
-    if(!placed.length){var lead=ckEmptyLead(ag,now);h+='<div class="input-sub">'+(lead?'Nothing placed. '+lead:'Nothing placed in this block yet.')+'</div>';}
+    if(!placed.length){var lead=ckEmptyLead(ag,now,true);h+='<div class="input-sub">'+(lead?'Nothing placed. '+lead:'Nothing placed in this block yet.')+'</div>';}
     else{var endOf=function(t){var st=Date.parse(t.when.start),en=Date.parse(t.when&&t.when.end);return en>st?en:st+(t.estimateMin||30)*60000;};
       placed=placed.slice().sort(function(a,b){var ao=endOf(a)<=now?1:0,bo=endOf(b)<=now?1:0;return ao-bo;});// dayAgenda already gives time order; the sort is stable
       var rows=ckNowAll?placed:placed.slice(0,CK_NOW_ROWS),more=placed.length-rows.length;rows.forEach(function(t){h+=ckChipHtml(t,'now');});
@@ -2112,7 +2115,7 @@ function ckDayHtml(date,tasks){
     x.tasks.forEach(function(t){if(t.status!=='done'){n++;used+=t.estimateMin||30;}});
     h+='<button class="ck-block'+(live?' live':'')+'" aria-expanded="'+isOpen+'" onclick="ckBlock(\''+id+'\')"><span class="ck-time">'+esc(timeRange(b.start,b.end))+'</span><span class="ck-block-title">'+esc(b.title)+(live?'<span class="ck-now">NOW</span>':'')+'</span><span class="input-sub">'+n+(n===1?' task':' tasks')+' · '+used+' of '+total+' min</span></button>';
     if(!isOpen)return;
-    var lead=live&&!x.tasks.length?ckEmptyLead(ag,now):'';
+    var lead=!x.tasks.length&&date===ckToday()&&Date.parse(b.end)>now?ckEmptyLead(ag,now,live):'';
     h+='<div class="ck-block-body">'+(x.tasks.length?'':'<div class="input-sub ck-pad">'+(lead?'Nothing placed here. '+lead:'Nothing in this block yet. Add a task below and name the day.')+'</div>');
     x.tasks.forEach(function(t){h+=ckChipHtml(t,'d');});
     h+='</div>';
