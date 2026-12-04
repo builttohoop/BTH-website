@@ -45,10 +45,11 @@ test('V339 heavy C6 the gym points line counts the gym days he never opened',()=
   assert.match(points(w),/Gym 0\/20 on gym days \(0 of 3 trained\)/);
   assert.doesNotMatch(w,/no gym days|Gym —\/20/);
   // he trained Monday and left Wed and Fri blank: a session within six days holds an unopened gym day (round 21),
-  // so those two are usual skips, not graded, and the points line counts only the day he trained. Nothing is added.
+  // so those two are not graded, and the points line counts only the day he trained. Nothing is added. Round 32
+  // (heavy C1): Wed and Fri are planned gym days he left blank, not his usual skips, so the review names them so.
   const one=gymWeek({rest:REST44},{...REST44,gym:true});
   assert.doesNotMatch(one,/gym days? with no session/);
-  assert.match(one,/· 2 usual skips, not graded/);
+  assert.match(one,/· 2 gym days left blank, held, not graded/);assert.doesNotMatch(one,/usual skips?, not graded/);
   assert.match(points(one),/Gym 20\/20 on gym days \(1 of 1 trained\)/);
   // he logged Monday without training and never opened Wed or Fri: the logged day's 10 is averaged over all three
   const mix=gymWeek({rest:REST44},REST44);
