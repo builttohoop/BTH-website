@@ -45,7 +45,7 @@ test('V330 refused typed time stays outside the full block, NOW and day count st
   assert.match(c.ckNowHtml(),/BTH placed-4/);assert.match(text(c.ckWeekHtml(c.hubLoad().tasks)),/7 tasks/);
   assert.match(c.originalToday(),/Call the editor/,'running list retains the task');
   c.reminderTick();assert.match(c.lastToast,/Call the editor/,'reminder uses the typed time');
-  c.downloadICS();assert.match(c.download.body,/SUMMARY:Call the editor/);assert.match(c.download.body.split('UID:bth-schedule-task-call@built-to-hoop.com')[1].split('END:VEVENT')[0],/DTSTART:20261204T170000/);
+  c.downloadICS();assert.match(c.download.body,/SUMMARY:Call the editor/);assert.match(c.download.body.split('UID:bth-schedule-task-call@built-to-hoop.com')[1].split('END:VEVENT')[0],/DTSTART:20261204T220000Z/);
   assert.equal(JSON.stringify(c.hubLoad().tasks),before,'agenda and renders do not mutate tasks');
 });
 

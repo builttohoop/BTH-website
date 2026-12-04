@@ -30,8 +30,8 @@ test('V80 ICS exports dated timed open tasks with individual alarms',()=>{
  const when={start:'2026-11-17T10:00:00-05:00',end:'2026-11-17T10:45:00-05:00'};
  const c=app(hub([task('dentist',{title:'Dentist',date:'2026-11-17',when}),task('accountant',{date:'2026-11-17',when:{start:'2026-11-17T16:00:00-05:00'},estimateMin:20}),task('untimed',{date:'2026-11-17'}),task('done',{date:'2026-11-17',when,status:'done'}),task('undated',{when}),task('lastweek',{date:'2026-11-09',when:{start:'2026-11-09T10:00:00-05:00'}})]));
  c.downloadICS();const events=c.download.body.split('BEGIN:VEVENT').slice(1),e=events.find(e=>e.includes('SUMMARY:Dentist'));
- assert.ok(e,'dated dentist must be exported');assert.match(e,/DTSTART:20261117T100000/);assert.match(e,/DTEND:20261117T104500/);assert.match(e,/BEGIN:VALARM[\s\S]*TRIGGER:PT0M/);assert.doesNotMatch(e,/RRULE/);
- const a=events.find(e=>e.includes('SUMMARY:accountant'));assert.ok(a);assert.match(a,/DTEND:20261117T162000/);
+ assert.ok(e,'dated dentist must be exported');assert.match(e,/DTSTART:20261117T150000Z/);assert.match(e,/DTEND:20261117T154500Z/);assert.match(e,/BEGIN:VALARM[\s\S]*TRIGGER:PT0M/);assert.doesNotMatch(e,/RRULE/);
+ const a=events.find(e=>e.includes('SUMMARY:accountant'));assert.ok(a);assert.match(a,/DTEND:20261117T212000Z/);
  for(const title of ['untimed','done','undated','lastweek'])assert.ok(!events.some(e=>e.includes('SUMMARY:'+title+'\r\n')),title);
  const uid=e.match(/UID:(.+)/)[1];c.downloadICS();assert.ok(c.download.body.includes('UID:'+uid),'stable UID');
 });

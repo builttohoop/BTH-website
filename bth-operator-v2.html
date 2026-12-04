@@ -2992,7 +2992,7 @@ function twMoneyHtml(){
   html+='<div class="card"><div class="card-title">LOG MONEY</div><div style="display:flex;gap:6px;margin-bottom:12px;"><input class="tw-input sm" id="tw-amt" type="number" inputmode="decimal" step="any" placeholder="$" aria-label="Amount in dollars" enterkeyhint="done" onkeydown="if(event.key===\'Enter\'){event.preventDefault();twAddMoney();}"><input class="tw-input" id="tw-note" placeholder="What for (optional)" aria-label="What it was for" enterkeyhint="done" onkeydown="if(event.key===\'Enter\'){event.preventDefault();twAddMoney();}"></div><button class="btn-primary" onclick="twAddMoney()">ADD ENTRY</button></div>';
   html+='<div class="card"><div class="card-title">'+(twOffset===0?'THIS WEEK':'THAT WEEK')+'</div>';
   if(!w.money.length)html+='<div class="tw-note" style="margin:0;">Nothing logged yet.</div>';
-  [].concat(w.money).reverse().forEach(function(e){html+='<div class="tw-row"><div style="flex:1;min-width:0;"><div class="input-label">'+esc(e.note||'Entry')+'</div><div class="input-sub">'+(e.opDate?formatDate(operatorDate(e.opDate)):twEntryDate(e.ts))+'</div></div><div class="tw-amt">'+twFmt(e.amt,true)+'</div><button class="tw-del" aria-label="Delete '+esc(e.note||'entry')+'" onclick="twDelMoney(\''+e.id+'\')">✕</button></div>';});
+  [].concat(w.money).reverse().forEach(function(e){var day=e.opDate?operatorDate(e.opDate):opDate(new Date(e.ts)),key=dateKey(day),outside=key<twWeekKey(twOffset)||key>dateKey(twDayDate(twOffset,6));html+='<div class="tw-row"><div style="flex:1;min-width:0;"><div class="input-label">'+esc(e.note||'Entry')+'</div><div class="input-sub">'+(outside?'Added ':'')+(e.opDate?formatDate(day):twEntryDate(e.ts))+'</div></div><div class="tw-amt">'+twFmt(e.amt,true)+'</div><button class="tw-del" aria-label="Delete '+esc(e.note||'entry')+'" onclick="twDelMoney(\''+e.id+'\')">✕</button></div>';});
   return html+'</div>';
 }
 function twMoneyEdit(on){twMoneyEditing=!!on;renderWeek();}
@@ -3043,11 +3043,13 @@ function sendCheckIn(){
 function downloadFile(name,content,type){var blob=new Blob([content],{type:type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);}
 function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function exportCSV(){
+  // Keep spreadsheet text inert, while numeric cells (including refunds) stay numeric.
+  function csvCell(v){var text=String(v==null?'':v);if(typeof v==='string'&&/^\s*[=+@-]/.test(text)&&!/^-[0-9]+(?:\.[0-9]+)?$/.test(text))text="'"+text;return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;}
   var cols=['operator_day_id','label_date','created_at','submitted_at','sleep','energy','water','protein','carbs','fat','calories','gym','reading','working','posted','filmed','edited','engaged','planned','recovery','off','bth_hours','bth_work_done'];
   var rows=[cols.join(',')],bthDone=hubDoneDayMap();OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id];if(!d)return;var l=d.log||{};rows.push([id,canonicalDate(d.labelDate),d.createdAt,d.submittedAt||'',l.sleep,l.energy,l.water,l.protein,l.carbs,l.fat,l.cals,l.gym,l.reading,l.working,l.posted,l.filmed,l.edited,l.engaged,l.planned,l.recovery,!!l.off,l.bthHrs,bthWorkDay(l,dateKey(operatorDate(id)),bthDone)?1:0].map(csvCell).join(','));});
   var weekKeysTW=Object.keys(TW.weeks).sort(function(a,b){return twKeyTime(a)-twKeyTime(b);});
   rows.push('');rows.push(['ty_week_of','day','type','item','time','done','target','unit'].join(','));
-  weekKeysTW.forEach(function(k){var w=TW.weeks[k];w.checks=w.checks||{};for(var i=0;i<7;i++){twGoalsFor(i,w).forEach(function(g){rows.push([canonicalDate(k),TW_DAYS[i],'goal',g.label,g.time||'',twChecked(w,i,g.id)?1:0,'',''].map(csvCell).join(','));});}var off=Math.round((twKeyTime(k)-twKeyTime(twWeekKey(0)))/(7*864e5));w.hours=w.hours||{};twConfig(w).minimums.forEach(function(m){rows.push([canonicalDate(k),'','minimum',m.label,'',twMinValue(w,m),twMinTarget(m,off),m.unit==='hrs'?'hrs':'times'].map(csvCell).join(','));});});
+  weekKeysTW.forEach(function(k){var off=Math.round((twKeyTime(k)-twKeyTime(twWeekKey(0)))/(7*864e5)),w=twWeek(off,false)===TW.weeks[k]?twRead(off):TW.weeks[k];w.checks=w.checks||{};for(var i=0;i<7;i++){twGoalsFor(i,w).forEach(function(g){rows.push([canonicalDate(k),TW_DAYS[i],'goal',g.label,twGoalTime(g),twChecked(w,i,g.id)?1:0,'',''].map(csvCell).join(','));});}w.hours=w.hours||{};twConfig(w).minimums.forEach(function(m){rows.push([canonicalDate(k),'','minimum',m.label,'',twMinValue(w,m),twMinTarget(m,off),m.unit==='hrs'?'hrs':'times'].map(csvCell).join(','));});});
   rows.push('');rows.push(['money_week_of','logged_at','amount','note','weekly_goal'].join(','));
   weekKeysTW.forEach(function(k){(TW.weeks[k].money||[]).forEach(function(e){rows.push([canonicalDate(k),e.ts,e.amt,e.note||'',twConfig(TW.weeks[k]).moneyGoal===null?'':twConfig(TW.weeks[k]).moneyGoal].map(csvCell).join(','));});});
   rows.push('');rows.push(['task_id','title','status','importance','day','starts','ends','added_at','done_at','personal'].join(','));
@@ -3060,19 +3062,23 @@ function pad(n){return String(n).padStart(2,'0');}
 function icsDate(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';}
 function icsSafe(v){return String(v).replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');}
 function downloadICS(){
+  function utc(d){return d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');}
+  function icsSafe(v){return String(v).replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');}
+  // Fold by UTF-8 octets, keeping Unicode code points intact (RFC 5545).
+  function fold(line){var out='',used=0;Array.from(line).forEach(function(ch){var n=ch.codePointAt(0),bytes=n<128?1:n<2048?2:n<65536?3:4;if(used+bytes>75){out+='\r\n ';used=1;}out+=ch;used+=bytes;});return out;}
   if(scheduleIsSample()&&!confirm('Your routine is still the sample (Wake 5:30, Gym, Work...). Put it in your calendar anyway?'))return false;
   var base=operatorDate(OPERATOR_STATE.activeDayId),today=todayKey(),sched=getSchedule().filter(function(i){return !i.paused&&(!i.until||i.until>=today);}),body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Built to Hoop//BTH Operator//EN','CALSCALE:GREGORIAN'];
   // This Week goals with a time that no routine item already covers go in too (year trial, heavy C3).
   var names={};sched.forEach(function(i){names[String(i.label||'').trim().toLowerCase()]=1;});
   TW.goals.forEach(function(g){if(/^\d\d:\d\d$/.test(g.time||'')&&!names[String(g.label||'').trim().toLowerCase()]&&g.days.length)sched.push({id:'week-'+g.id,label:g.label,time:g.time,days:g.days.map(function(i){return(i+1)%7;})});});
-  var stamp=icsDate(new Date()),ids=[],sent=[];
+  var stamp=utc(new Date()),ids=[],sent=[];
   sched.filter(function(item){return /^\d\d:\d\d$/.test(item.time||'');}).forEach(function(item){
     var p=item.time.split(':').map(Number),days=Array.isArray(item.days)&&item.days.length?item.days:[0,1,2,3,4,5,6],shift=timeMinutes(item.time)<cutoffMinutes()?1:0;
-    var start=new Date(base);while(days.indexOf(start.getDay())===-1)start.setDate(start.getDate()+1);start.setDate(start.getDate()+shift);start.setHours(p[0],p[1],0,0);var end=new Date(start.getTime()+30*60000);
+    var start=new Date(base);while(days.indexOf(start.getDay())===-1)start.setDate(start.getDate()+1);start.setDate(start.getDate()+shift);start.setHours(p[0],p[1],0,0);
     var byday=days.map(function(d){return ['SU','MO','TU','WE','TH','FR','SA'][(d+shift)%7];}).join(',');
     var until='';if(item.until){var u=operatorDate(item.until);u.setDate(u.getDate()+shift);u.setHours(23,59,0,0);if(start>u)return;until=';UNTIL='+icsDate(u);}
     ids.push(item.id);sent.push({id:item.id,until:item.until||''});
-    body.push('BEGIN:VEVENT','UID:bth-schedule-'+item.id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+icsDate(start),'DTEND:'+icsDate(end),'RRULE:FREQ=WEEKLY;BYDAY='+byday+until,'SUMMARY:'+icsSafe(item.label),'DESCRIPTION:BTH Operator schedule','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(item.label),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
+    body.push('BEGIN:VEVENT','UID:bth-schedule-'+item.id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+dateKey(start).replace(/-/g,'')+'T'+pad(p[0])+pad(p[1])+'00','DURATION:PT30M','RRULE:FREQ=WEEKLY;BYDAY='+byday+until,'SUMMARY:'+icsSafe(item.label),'DESCRIPTION:BTH Operator schedule','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(item.label),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
   });
   // Dated open hub tasks are one-off events, with the same alert as routine items.
   (hubLoad().tasks||[]).forEach(function(t){
@@ -3080,7 +3086,7 @@ function downloadICS(){
     var start=new Date(t.when.start);if(isNaN(start.getTime()))return;
     var end=new Date(t.when.end);if(isNaN(end.getTime())||end<=start)end=new Date(start.getTime()+(t.estimateMin||30)*60000);
     var id='task-'+t.id;ids.push(id);sent.push({id:id,until:''});
-    body.push('BEGIN:VEVENT','UID:bth-schedule-'+id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+icsDate(start),'DTEND:'+icsDate(end),'SUMMARY:'+icsSafe(t.title),'DESCRIPTION:BTH Operator task','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(t.title),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
+    body.push('BEGIN:VEVENT','UID:bth-schedule-'+id+'@built-to-hoop.com','SEQUENCE:@SEQ@','DTSTAMP:'+stamp,'DTSTART:'+utc(start),'DTEND:'+utc(end),'SUMMARY:'+icsSafe(t.title),'DESCRIPTION:BTH Operator task','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(t.title),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
   });
   // Items exported before and gone now go out cancelled under the same id, so the calendar drops them.
   // An item that ended by its own end date is not "removed": the calendar's copy already stops there.
@@ -3090,7 +3096,7 @@ function downloadICS(){
   // SEQUENCE rises only when what is exported changed, so a calendar app takes the newer copy of an edit.
   var sig=body.filter(function(l){return !/^DTSTAMP:/.test(l);}).join('|'),seq=load('bth_ics_seq')||0;if(sig!==load('bth_ics_sig')){seq++;save('bth_ics_seq',seq);save('bth_ics_sig',sig);}
   body=body.map(function(l){return l==='SEQUENCE:@SEQ@'?'SEQUENCE:'+seq:l;});
-  body.push('END:VCALENDAR');save('bth_ics_sched',schedSig(getSchedule()));var stl=document.getElementById('ics-stale');if(stl&&stl.parentNode)stl.parentNode.removeChild(stl);downloadFile('bth-operator-schedule.ics',body.join('\r\n'),'text/calendar;charset=utf-8');toast(gone.length?'Calendar ready · '+gone.length+' removed item'+(gone.length===1?'':'s')+' marked cancelled. If one stays, delete it in your calendar app':'Calendar ready',gone.length?4200:undefined);return true;
+  body.push('END:VCALENDAR');save('bth_ics_sched',schedSig(getSchedule()));var stl=document.getElementById('ics-stale');if(stl&&stl.parentNode)stl.parentNode.removeChild(stl);downloadFile('bth-operator-schedule.ics',body.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');toast(gone.length?'Calendar ready · '+gone.length+' removed item'+(gone.length===1?'':'s')+' marked cancelled. If one stays, delete it in your calendar app':'Calendar ready',gone.length?4200:undefined);return true;
 }
 // The running list for the handoff: open tasks in list order, then the last 30 finished.
 function handoffList(){
