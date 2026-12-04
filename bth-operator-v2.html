@@ -282,7 +282,8 @@
     .ck-list-note summary::-webkit-details-marker{display:none;}
     .ck-rank-old .ck-rank-title{opacity:.75;}
     .ck-rank-row:not(.ck-rank-old)+.ck-rank-old{margin-top:14px;}
-    .ck-rank-row{display:flex;gap:6px;align-items:stretch;margin-top:6px;}
+    .ck-rank-row{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin-top:6px;}
+    .ck-rank-row>.input-sub{flex-basis:100%;margin-left:38px;}
     .ck-rank-row.dragging{position:relative;z-index:2;box-shadow:0 10px 24px rgba(0,0,0,.45);}
     .ck-rank-row.dragging .ck-handle,.ck-rank-row.dragging .ck-rank-main{border-color:var(--gold);background:var(--mid);}
     .ck-rank-row.dragging .ck-handle{color:var(--gold-text);cursor:grabbing;}
@@ -1160,7 +1161,7 @@ function hubClean(t){
 // The cockpit fields. The Worker's hubCleanTask keeps the same list (parity test).
 //   date: the operator day the task is for ('' = the running list) · blockEventId / calEventId: the
 //   Calendar block it sits in and its own event · estimateMin · importance money|normal|low (Claude
-//   sets it) · rankOverride: Ty's drag, never written by Claude · fieldsAt: when rank / place last
+//   sets it) · urgentPin: this rank came from an urgent add · rankOverride: Ty's drag, never written by Claude · fieldsAt: when rank / place last
 //   changed on this side, so the newer side wins per field group in hubMerge · needsPlace: its block
 //   was cancelled in Calendar.
 var HUB_SOURCES=['app','voice','claude','day','link'],HUB_IMPORTANCE=['money','normal','low'];
@@ -1181,7 +1182,7 @@ function hubV2(t,raw){
   t.estimateMin=hubNum(raw.estimateMin,5,480)||Math.min(480,hubStepsMin(t))||30;
   t.doneAt=hubIso(raw.doneAt);t.source=HUB_SOURCES.indexOf(raw.source)>=0?raw.source:(HUB_SOURCES.indexOf(t.source)>=0?t.source:'link');
   t.importance=HUB_IMPORTANCE.indexOf(raw.importance)>=0?raw.importance:'normal';
-  t.rankOverride=hubRank(raw.rankOverride);t.fieldsAt=hubFieldsAt(raw.fieldsAt);t.needsPlace=raw.needsPlace===true;
+  t.urgentPin=raw.urgentPin===true;t.rankOverride=hubRank(raw.rankOverride);t.fieldsAt=hubFieldsAt(raw.fieldsAt);t.needsPlace=raw.needsPlace===true;
   return t;
 }
 function hubDecode(b){b=b.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';var bin=atob(b);return new TextDecoder().decode(Uint8Array.from(bin,function(ch){return ch.charCodeAt(0);}));}
@@ -1270,7 +1271,7 @@ function hubStep(id,i){hubEdit(id,function(s,k){var st=s.tasks[k].steps[i];if(st
 function hubTwin(t){var nt=function(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();};return t?(hubLoad().tasks||[]).filter(function(x){return x&&x.id!==t.id&&x.status!=='done'&&nt(x.title)===nt(t.title);}).sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''));})[0]||null:null;}
 // The 375px render showed the twin was not open on the running list (rows open through cockpitOpenTask), so it is
 // opened there, and the toast says "open below" only when the row is on screen to be opened.
-function hubDone(id){var t0=hubFind(id),pt=ckPersonal(t0),tw=hubTwin(t0),shown=false;hubOpenId=tw?tw.id:null;hubEdit(id,function(s,k){s.tasks[k].status='done';s.tasks[k].doneAt=new Date().toISOString();});if(tw&&!ckPersonal(tw)){try{shown=rankView().shown.some(function(x){return x.id===tw.id;});}catch(e){}if(shown){cockpitOpenTask='l:'+tw.id;renderToday();}}hubSendState(id);try{bthAutoSync(todayKey());}catch(e){}toast((pt?'Done':'BTH task done')+(tw?' · the same task is still open'+(tw.date?' for '+dayLabelFar(tw.date):'')+(shown?'. It is open below: MARK DONE if it was this one':''):''),tw?4200:undefined);}
+function hubDone(id){var t0=hubFind(id),pt=ckPersonal(t0),tw=hubTwin(t0),shown=false;hubOpenId=tw?tw.id:null;hubEdit(id,function(s,k){s.tasks[k].status='done';s.tasks[k].urgentPin=false;s.tasks[k].doneAt=new Date().toISOString();});if(tw&&!ckPersonal(tw)){try{shown=rankView().shown.some(function(x){return x.id===tw.id;});}catch(e){}if(shown){cockpitOpenTask='l:'+tw.id;renderToday();}}hubSendState(id);try{bthAutoSync(todayKey());}catch(e){}toast((pt?'Done':'BTH task done')+(tw?' · the same task is still open'+(tw.date?' for '+dayLabelFar(tw.date):'')+(shown?'. It is open below: MARK DONE if it was this one':''):''),tw?4200:undefined);}
 function hubRemove(id){if(!confirm('Remove this BTH task?'))return;var led=load(DONE_LEDGER_KEY);if(led&&led[id]){delete led[id];save(DONE_LEDGER_KEY,led);}hubEdit(id,function(s,k){s.tasks.splice(k,1);});hubSendState(id,'removed');}
 // "clear" tidies the count under the list. It asks first and it never wipes history: a finished task stays
 // in the store, so DONE THIS DAY keeps its record, and leaves by itself 90 days after it was finished
@@ -1342,7 +1343,7 @@ function hubFetch(method,path,body){
 // Importance is content: Claude sets it on the server and it always comes down. Ty's drag
 // (rankOverride) is its own group, so a Claude re-rank can never undo an offline drag.
 // Returns the local tasks the server does not have yet or holds older, so they can be sent up.
-var HUB_GROUPS={rank:['rankOverride'],owed:[],place:['date','blockEventId','calEventId','when','needsPlace','estimateMin']};
+var HUB_GROUPS={rank:['rankOverride','urgentPin'],owed:[],place:['date','blockEventId','calEventId','when','needsPlace','estimateMin']};
 function hubNewer(a,b){return !!a&&(!b||Date.parse(a)>Date.parse(b));}
 function hubMerge(data){
   hubDoneDayMap();var s=hubLoad(),seen=Object.create(null),removed=Object.create(null),changed=false,newer=Object.create(null),pending=hubGoneAll();
@@ -1354,7 +1355,7 @@ function hubMerge(data){
     (raw.steps||[]).forEach(function(st,i){if(st&&st.done===true&&t.steps[i])t.steps[i].done=true;});
     var old=null;for(var i=0;i<keep.length;i++)if(keep[i].id===t.id)old=i;
     if(old===null){keep.push(t);changed=true;return;}
-    var prev=keep[old];t.addedAt=prev.addedAt||t.addedAt;if(prev.status==='done'){t.status='done';t.doneAt=prev.doneAt||t.doneAt;}
+    var prev=keep[old];if(!Object.prototype.hasOwnProperty.call(raw,'urgentPin')&&prev.rankOverride===t.rankOverride&&(!hubNewer(t.fieldsAt.rank,prev.fieldsAt&&prev.fieldsAt.rank)))t.urgentPin=prev.urgentPin===true;t.addedAt=prev.addedAt||t.addedAt;if(prev.status==='done'){t.status='done';t.doneAt=prev.doneAt||t.doneAt;}
     t.steps.forEach(function(st){(prev.steps||[]).forEach(function(p){if(p.text===st.text&&p.done)st.done=true;});});
     var pf=prev.fieldsAt||{};Object.keys(HUB_GROUPS).forEach(function(g){if(!hubNewer(pf[g],t.fieldsAt[g]))return;HUB_GROUPS[g].forEach(function(k){t[k]=k==='when'?{start:prev.when.start,end:prev.when.end}:prev[k];});t.fieldsAt[g]=pf[g];newer[t.id]=1;});
     if(JSON.stringify(prev)!==JSON.stringify(t))changed=true;keep[old]=t;
@@ -1436,14 +1437,16 @@ function rankPinned(t,now){
   if(typeof t.rankOverride!=='number'||!isFinite(t.rankOverride))return false;
   var at=Date.parse(t.fieldsAt&&t.fieldsAt.rank||'');return !isNaN(at)&&now-at<RANK_PIN_DAYS*86400000;
 }
+// Urgent provenance (urgentPin) belongs to the rank group; a new drag or re-pin clears it.
+function rankUrgentExpired(t,now){var at=Date.parse(t.fieldsAt&&t.fieldsAt.rank||'');return t.urgentPin===true&&t.status!=='done'&&t.status!=='removed'&&!ckPersonal(t)&&typeof t.rankOverride==='number'&&isFinite(t.rankOverride)&&!isNaN(at)&&now-at>=RANK_PIN_DAYS*86400000;}
 function rankKey(t,now){return rankPinned(t,now)?t.rankOverride:rankAuto(t,now);}
 // Round 16 (nights C6): due more than RANK_FAR_DAYS out and not pinned: its key is RANK_FAR+, below OLD.
-function rankFar(t,now){if(rankPinned(t,now)||rankMoneyIdle(t,now))return false;var due=rankDue(t);return !!due&&rankDays(due,dateKey(opDate(new Date(now))))>RANK_FAR_DAYS;}
-function rankIsOld(t,now){return !rankPinned(t,now)&&rankOldBy(t,dateKey(opDate(new Date(now))),now)>0;}
+function rankFar(t,now){if(rankPinned(t,now)||rankMoneyIdle(t,now))return false;var due=rankDue(t);return !rankUrgentExpired(t,now)&&!!due&&rankDays(due,dateKey(opDate(new Date(now))))>RANK_FAR_DAYS;}
+function rankIsOld(t,now){return !rankPinned(t,now)&&!rankUrgentExpired(t,now)&&rankOldBy(t,dateKey(opDate(new Date(now))),now)>0;}
 function rankTasks(tasks,now){
-  now=now===undefined?Date.now():now;
-  return (tasks||[]).filter(function(t){return t&&t.status!=='done';}).map(function(t){return{t:t,k:rankKey(t,now)};})
-    .sort(function(a,b){return a.k-b.k||(a.t.id<b.t.id?-1:a.t.id>b.t.id?1:0);}).map(function(x){return x.t;});
+  now=now===undefined?Date.now():now;var expired=(tasks||[]).some(function(t){return t&&rankUrgentExpired(t,now);});
+  return (tasks||[]).filter(function(t){return t&&t.status!=='done'&&t.status!=='removed';}).map(function(t){return{t:t,k:rankKey(t,now)};})
+    .sort(function(a,b){if(expired){var group=function(t){return rankPinned(t,now)?0:rankUrgentExpired(t,now)?1:2;},d=group(a.t)-group(b.t);if(d)return d;}return a.k-b.k||(a.t.id<b.t.id?-1:a.t.id>b.t.id?1:0);}).map(function(x){return x.t;});
 }
 // The rankOverride for dropping task `id` at position `to` of the ranked list. To the top = above
 // every automatic key (they start at 0); to the bottom = below every one.
@@ -1731,7 +1734,7 @@ function hubApi(method,path,body){
 // dropped first, so the server's place and rank win over what this phone guessed.
 function hubAdopt(t){
   if(!t||typeof t!=='object'||typeof t.id!=='string')return false;
-  var s=hubLoad(),hit=false;s.tasks.forEach(function(x){if(x.id===t.id&&x.fieldsAt){Object.keys(t.fieldsAt||{}).forEach(function(g){delete x.fieldsAt[g];});hit=true;}});
+  var s=hubLoad(),hit=false;s.tasks.forEach(function(x){if(x.id===t.id&&x.fieldsAt){if(!Object.prototype.hasOwnProperty.call(t,'urgentPin')&&x.rankOverride===hubRank(t.rankOverride))t.urgentPin=x.urgentPin===true;Object.keys(t.fieldsAt||{}).forEach(function(g){delete x.fieldsAt[g];});hit=true;}});
   if(hit)save(HUB_KEY,s);
   return hubMerge({tasks:[t],removed:[]}).changed;
 }
@@ -1924,7 +1927,7 @@ function qaResolve(p,date){
 function rankTopKey(id,now){var first=rankTasks((hubLoad().tasks||[]).filter(function(t){return t&&t.id!==id&&!ckPersonal(t);}),now)[0];return hubRank(first?Math.min(rankKey(first,now)-1,-1):-1);}
 // Pins a task that is already on the list. rankMove does it when there is another task to move past; the only
 // open BTH task gets the pin directly, so a task added later does not go above it for those days.
-function qaPinTop(id){if(rankMove(id,0))return true;var k=rankTopKey(id,Date.now()),at=new Date().toISOString();if(!hubEdit(id,function(s,i){s.tasks[i].rankOverride=k;s.tasks[i].fieldsAt=s.tasks[i].fieldsAt||{};s.tasks[i].fieldsAt.rank=at;}))return false;rankSend(id,{id:id,rankOverride:k});return true;}
+function qaPinTop(id,urgent){if(rankMove(id,0,urgent))return true;var k=rankTopKey(id,Date.now()),at=new Date().toISOString();if(!hubEdit(id,function(s,i){s.tasks[i].rankOverride=k;s.tasks[i].urgentPin=urgent===true;s.tasks[i].fieldsAt=s.tasks[i].fieldsAt||{};s.tasks[i].fieldsAt.rank=at;}))return false;rankSend(id,{id:id,rankOverride:k,urgentPin:urgent===true});return true;}
 // Round 32 (quick C2, major): the preview said "next free BTH block" for "buy the last gifts" and ADD then saved it as
 // Personal. The preview asks the same personal rule ADD uses, so an untimed personal task reads "personal, not in a
 // BTH block" before he presses ADD. A typed time still shows the time.
@@ -1986,18 +1989,18 @@ function quickAdd(){
   var nw=p.time?qaWhen(date,p.time,30):null,newTime=function(x){return !!nw&&(!x.when||!x.when.start||+new Date(x.when.start)!==+new Date(nw.start));};
   var tk=ckToday(),nextWk=p.dayWk&&!p.time&&date===ckAddDays(tk,7),wkAsk=p.dayWk&&date===ckAddDays(tk,7),resolved=qaResolve(p,date);
   var twin=resolved.act==='move'?resolved.task:null;
-  if(twin){if(wkAsk)nextWkNote(twin.id);var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});var tp=!!p.urgent&&!ckPersonal(twin)&&qaPinTop(twin.id);hubPush([twin.id]);var tw=hubFind(twin.id);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(tp?' · on top for '+RANK_PIN_DAYS+' days':'')+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);
+  if(twin){if(wkAsk)nextWkNote(twin.id);var tat=new Date().toISOString(),od=twin.date||'';qaText='';qaVoice=false;if(el)el.value='';hubEdit(twin.id,function(s,k){var x=s.tasks[k];x.date=date;if(p.time)x.when=qaWhen(date,p.time,x.estimateMin||30);else if(x.when&&String(x.when.start||'').slice(0,10)!==date)delete x.when;x.fieldsAt=x.fieldsAt||{};x.fieldsAt.place=tat;});var tp=!!p.urgent&&!ckPersonal(twin)&&qaPinTop(twin.id,true);hubPush([twin.id]);var tw=hubFind(twin.id);toast((ckPersonal(tw)?'Already saved as personal':'Already on your list')+' · now set for '+(p.time&&tw.when&&tw.when.start?whenDayText(tw).d+' '+timeLabelIso(tw.when.start)+whenDayText(tw).n:(nextWk?'next ':'')+dayLabelFar(date))+(tp?' · on top for '+RANK_PIN_DAYS+' days':'')+(od&&od!==date&&od>=tk?' (was '+dayLabelFar(od)+'). Need both? Give the second one its own name.':''),od&&od!==date&&od>=tk?4600:3200);
     // Round 31 (heavy C1, major): "Thu: outline the newsletter" moved a LATE task to Thursday but never placed it, so it
     // sat under PLANNED, NOT PLACED while a task typed three days later took Thursday's half-empty block. A BTH task
     // moved to a day with no time (a typed time keeps its time) goes through the same placement a fresh add gets.
     if(!ckPersonal(tw)&&!(tw.when&&tw.when.start)&&hubSyncKey())placeTask(tw.id,{date:date,blockHint:p.blockHint||undefined,estimateMin:tw.estimateMin||30},{upsert:true,typedDay:!!p.date,nextWk:nextWk});
     return tw;}
-  if(resolved.act==='repeat'){var ud=p.urgent&&!ckPersonal(resolved.task)?resolved.task:null;if(ud&&qaPinTop(ud.id)){qaText='';qaVoice=false;if(el)el.value='';toast('Already on your list · now on top for '+RANK_PIN_DAYS+' days',3200);return hubFind(ud.id);}toast(qaDupWord(p,resolved.task));return null;}
+  if(resolved.act==='repeat'){var ud=p.urgent&&!ckPersonal(resolved.task)?resolved.task:null;if(ud&&qaPinTop(ud.id,true)){qaText='';qaVoice=false;if(el)el.value='';toast('Already on your list · now on top for '+RANK_PIN_DAYS+' days',3200);return hubFind(ud.id);}toast(qaDupWord(p,resolved.task));return null;}
   var t=hubClean({id:'hub-'+date.replace(/-/g,'')+'-'+hubSlug(p.title)+'-'+Math.random().toString(36).slice(2,6),title:p.title,date:date,when:p.time?qaWhen(date,p.time,p.estimateMin||30):undefined,importance:p.importance,estimateMin:p.estimateMin||30,source:qaVoice?'voice':'app'});
   if(!t){toast('Could not save that task');return null;}
   t.fieldsAt.place=new Date().toISOString();
   // Round 27 (breaks C1): an urgent BTH task starts pinned on top, set here so the first upload carries it. Personal items are not ranked.
-  if(p.urgent&&!ckPersonal(t)){t.rankOverride=rankTopKey(t.id,Date.now());t.fieldsAt.rank=t.fieldsAt.place;}
+  if(p.urgent&&!ckPersonal(t)){t.urgentPin=true;t.rankOverride=rankTopKey(t.id,Date.now());t.fieldsAt.rank=t.fieldsAt.place;}
   if(wkAsk)nextWkNote(t.id);var s=hubLoad();s.tasks.push(t);save(HUB_KEY,s);qaText='';qaVoice=false;if(el)el.value='';renderToday();
   var keptNotice=resolved.kept?'Added for '+dayLabelFar(date)+' · '+dayLabelFar(resolved.kept.date)+' is still on your list':'';
   if(ckPersonal(t)&&keptNotice){hubPush([t.id]);toast(keptNotice,4600);return t;}
@@ -2224,7 +2227,7 @@ function rankView(now){
   var later=fresh.filter(function(t){var a=Date.parse(t.addedAt||''),due=rankDue(t);return !!due&&due>tomorrow&&win[t.id]!==1&&!mf(t)&&idle[t.id]!==1&&!rankPinned(t,now)&&!(!isNaN(a)&&dateKey(opDate(new Date(a)))===today);});
   var places=later.filter(function(t){return recent[t.id]===1;}).length,byDay=later.slice().sort(function(x,y){var p=rankDue(x),q=rankDue(y);return p<q?-1:p>q?1:0;});
   later.forEach(function(t){delete recent[t.id];});byDay.forEach(function(t,i){if(i<places||places&&rankDue(t)===rankDue(byDay[places-1]))recent[t.id]=1;});
-  var shown=cockpitShowAll?fresh.slice():fresh.filter(function(t){var a=Date.parse(t.addedAt||''),due=rankDue(t);return !!due&&(due===today||due===tomorrow)||win[t.id]===1||mf(t)||idle[t.id]===1||recent[t.id]===1||!isNaN(a)&&dateKey(opDate(new Date(a)))===today||!!due&&due<=today&&!rankMoneyIdle(t,now);});
+  var shown=cockpitShowAll?fresh.slice():fresh.filter(function(t){var a=Date.parse(t.addedAt||''),due=rankDue(t);return rankUrgentExpired(t,now)||!!due&&(due===today||due===tomorrow)||win[t.id]===1||mf(t)||idle[t.id]===1||recent[t.id]===1||!isNaN(a)&&dateKey(opDate(new Date(a)))===today||!!due&&due<=today&&!rankMoneyIdle(t,now);});
   // With no fresh work the old rows show by themselves: the list never reads empty over hidden work.
   // Round 21 (heavy C4): "Email the Black Friday buyers · LATE · 76 DAYS" led his list in February, and by July the whole
   // list was dead work. Work RANK_DEAD_DAYS or more past its day stays off the first screen; one line asks if it is still on.
@@ -2244,13 +2247,13 @@ function rankView(now){
 }
 // The list a move counts places in: the rows on screen when the task is one of them, else the whole ranked list.
 function rankListFor(id,v){v=v||rankView();return v.shown.some(function(t){return t.id===id;})?v.shown:v.ranked;}
-function rankMove(id,to){
+function rankMove(id,to,urgent){
   var now=Date.now(),v=rankView(now),sets=rankDropSets(rankListFor(id,v),id,to,now,v.ranked);if(!sets)return false;var at=new Date().toISOString();
-  hubEdit(id,function(s){sets.forEach(function(x){s.tasks.forEach(function(t){if(t.id===x.id){t.rankOverride=x.k;t.fieldsAt=t.fieldsAt||{};t.fieldsAt.rank=at;}});});});
-  sets.forEach(function(x){rankSend(x.id,{id:x.id,rankOverride:x.k});});if(to===0)toast('On top for '+RANK_PIN_DAYS+' days.');return true;
+  hubEdit(id,function(s){sets.forEach(function(x){s.tasks.forEach(function(t){if(t.id===x.id){t.rankOverride=x.k;if(t.id===id)t.urgentPin=urgent===true;t.fieldsAt=t.fieldsAt||{};t.fieldsAt.rank=at;}});});});
+  sets.forEach(function(x){rankSend(x.id,{id:x.id,rankOverride:x.k,urgentPin:hubFind(x.id).urgentPin===true});});if(to===0)toast('On top for '+RANK_PIN_DAYS+' days.');return true;
 }
 function rankOwed(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].fieldsAt=s.tasks[i].fieldsAt||{};s.tasks[i].fieldsAt.owed=at;});rankSend(id,{id:id,owed:true});toast('Back with money for '+RANK_MONEY_IDLE+' days');return true;}
-function rankClear(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].rankOverride=null;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:null});toast('Back to auto rank');return true;}
+function rankClear(id){var at=new Date().toISOString();hubEdit(id,function(s,i){s.tasks[i].rankOverride=null;s.tasks[i].urgentPin=false;s.tasks[i].fieldsAt.rank=at;});rankSend(id,{id:id,rankOverride:null,urgentPin:false});toast('Back to auto rank');return true;}
 // One drag, two inputs. A phone drives it with touch events: preventDefault on a non-passive
 // touchstart stops the page scroll and the long-press callout before either starts (round 1: holding
 // ≡ scrolled the page). A mouse or pen drives it with pointer events. While a drag is on, .tab is
@@ -2374,7 +2377,7 @@ function rankListHtml(){
   shown.forEach(function(t,i){
     var key='l:'+t.id,isOpen=cockpitOpenTask===key,isOld=v.old.indexOf(t)>=0;
     h+='<div class="ck-rank-row'+(isOld?' ck-rank-old':'')+'" data-id="'+t.id+'"><button class="ck-handle" data-rank-handle="'+t.id+'" aria-label="Reorder '+esc(t.title)+'. Arrow keys move it" onpointerdown="rankDragStart(event,\''+t.id+'\')" onpointermove="rankDragMove(event)" onpointerup="rankDragEnd(event)" onpointercancel="rankDragCancel(event)" onkeydown="rankKeyNav(event,\''+t.id+'\')">≡</button>'
-      +'<button class="ck-rank-main" aria-expanded="'+isOpen+'" onclick="ckListTask(\''+t.id+'\')"><span class="ck-rank-n">'+(i+1)+'</span><span class="ck-rank-title">'+esc(t.title)+'</span>'+rankTagsHtml(t)+'</button></div>'+(isOpen?taskDetailHtml(t,'l'):'');
+      +'<button class="ck-rank-main" aria-expanded="'+isOpen+'" onclick="ckListTask(\''+t.id+'\')"><span class="ck-rank-n">'+(i+1)+'</span><span class="ck-rank-title">'+esc(t.title)+'</span>'+rankTagsHtml(t)+'</button>'+(rankUrgentExpired(t,Date.now())?'<div class="input-sub">Urgent pin ran out <button class="ck-inline" onclick="qaPinTop(\''+t.id+'\')">Keep on top</button></div>':'')+'</div>'+(isOpen?taskDetailHtml(t,'l'):'');
   });
   h+='</div>';
   // Round 20 (nights C1): "load the launch emails" left the first screen the night six launch tasks came in and was
