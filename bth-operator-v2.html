@@ -2480,7 +2480,8 @@ function rankBills(){var today=ckToday(),day=function(t){return t.when&&t.when.s
   return (hubLoad().tasks||[]).filter(function(t){var d=t&&day(t);return !!t&&t.status!=='done'&&t.status!=='removed'&&t.importance==='money'&&!!d&&d<=today&&ckPersonal(t)&&!CK_PERSONAL_SPEND.test(t.title||'');}).sort(function(a,b){var p=day(a),q=day(b);return p<q?-1:p>q?1:0;});}
 function rankBillsHtml(){var bills=rankBills(),today=ckToday(),h='';if(!bills.length)return h;
   h+='<div id="ck-bills"><div class="ck-sub ck-bills-sub">Personal '+(bills.length>1?'bills':'bill')+' due · not BTH work</div>';
-  bills.slice(0,3).forEach(function(t){var d=t.when&&t.when.start?whenDay(t):t.date;h+=ckChipHtml(t,'b',d<today?'LATE · '+dayLabel(d):'DUE TODAY');});
+  // Round 37 (breaks C3): a bill untouched for RANK_MONEY_IDLE days asks STILL OWED? and says how late it is; it stays on top until paid.
+  bills.slice(0,3).forEach(function(t){var d=t.when&&t.when.start?whenDay(t):t.date,days=rankDays(today,d);h+=ckChipHtml(t,'b',d<today?(rankMoneyIdle(t,Date.now())?'STILL OWED? · '+days+' '+(days===1?'day':'days')+' late':'LATE · '+dayLabel(d)):'DUE TODAY');});
   if(bills.length>3)h+='<div class="input-sub">+'+(bills.length-3)+' more under Personal, still open</div>';
   return h+'</div>';}
 function rankListHtml(){

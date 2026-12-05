@@ -1701,8 +1701,8 @@ test('V302 a personal bill with an amount shows on top of the list from its day 
   assert.equal(c.rankView().ranked.map(x=>x.id).join(' '),'edit','the bill is not ranked with BTH work');
   // A tap opens it in place, with the usual task buttons.
   c.ckTask('b',t.id);assert.match(c.rankListHtml(),new RegExp('id="ck-detail-b-'+t.id+'"'));c.ckTask('b',t.id);
-  // Seven months on it still shows, marked late with its day.
-  to('2027-12-02T10:00:00-05:00');assert.match(list(c),/Personal bill due · not BTH work LATE · Sat, May 1 pay the gym membership \$45 MONEY/i);
+  // Seven months on it still shows, asking STILL OWED? with its days late.
+  to('2027-12-02T10:00:00-05:00');assert.match(list(c),/Personal bill due · not BTH work STILL OWED\? · 215 days late pay the gym membership \$45 MONEY/i);
   // A retype says where it is, and never "on your list".
   add(c,'pay the gym membership $45 Dec 6');assert.match(c.lastToast,/^Already saved as personal · now set for Mon, Dec 6/);assert.equal(c.rankBills().length,0,'moved ahead: it waits for its new day');
   add(c,'pay the gym membership $45 Dec 6');assert.equal(c.lastToast,'Already saved as personal');assert.equal(c.qaSummary(c.parseQuickAdd('pay the gym membership $45 Dec 6')),'Already saved as personal');
