@@ -105,17 +105,18 @@ test('V559 booked days still pause an unanswered blank gym day with no MISSED an
   assert.equal(c.gapFloor(),'');assert.equal(c.gapGymWeekPaused('2026-12-19'),true);
   assert.equal(c.gymStreak(),8,'the existing pause exemption is unchanged for days never answered');
 });
-test('V560 a missed day with task activity on it stays missed too',()=>{
+test('V560 a task day is answered; a MISSED answer on the blank day after it is still final',()=>{
   const c=app(ROUTINE,'2026-12-03T21:00:00-05:00');
   logRun(c,'2026-12-03','2026-12-16');
-  // Thu Dec 17 (a gym day): no log, but he finished a task that day. The card still asks about it.
+  // Thu Dec 17 (a gym day): no log, but he finished a task that day. Round 37 (quick C2): that answers the day,
+  // so the card asks only about Sat Dec 19. Dec 17 still has no gym logged, so it still ends the Gym run.
   go(c,'2026-12-17');c.save('bth_hub_tasks_v1',{version:1,schema:2,tasks:[{id:'t17',title:'Film the drill',status:'done',importance:'normal',date:'2026-12-17',addedAt:'2026-12-17T15:00:00-05:00',doneAt:'2026-12-17T15:00:00-05:00',fieldsAt:{}}]});
   go(c,'2026-12-18');c.setLog('2026-12-18',plain(WORK));c.updateBests();c.setOffRange('2026-12-24','2026-12-26');
   go(c,'2026-12-20');assert.equal(c.gapTaskActive()['2026-12-17'],true);
-  assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),['2026-12-17','2026-12-19']);
+  assert.deepEqual(Object.keys(plain(c.gapPending())).sort(),['2026-12-19']);
   c.confirm=()=>true;assert.equal(c.gapMissed('2026-12-19'),true);
-  assert.equal(c.lastToast,'2 days counted as missed. BTH 0 · Gym 0 · Read 0.');
-  // He corrects Saturday only. Thursday was answered MISSED, so the run before it does not come back.
+  assert.equal(c.lastToast,'1 day counted as missed. BTH 0 · Gym 0 · Read 0.');
+  // He corrects Saturday. Thursday had no gym, so the run before it does not come back.
   assert.equal(c.catchUpDay('2026-12-19'),true);c.setLog(c.activeLogKey,{...plain(WORK),gym:true});
   assert.equal(c.gymStreak(),1);
   go(c,'2026-12-25');assert.equal(c.gymStreak(),1,'a booked day off in that week does not bring Thursday back');

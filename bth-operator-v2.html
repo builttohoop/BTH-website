@@ -1048,10 +1048,11 @@ function gapQuietMake(){var act=gapActive(),ta=gapTaskActive(),memo={},open=date
     for(i=0;i<60;i++){b.setDate(b.getDate()-1);x=dateKey(b);s=state(x);if(s==='off')break;if(s!==true)break;run.unshift(x);}
     for(i=0;i<60;i++){f.setDate(f.getDate()+1);x=dateKey(f);if(x>=open)break;s=state(x);if(s==='off')break;if(s!==true)break;run.push(x);}
     var runs=gapRuns(run[0],act),q=runs.length>=5&&run.length<=runs[1]+gapSlack(runs[1]);run.forEach(function(y){memo[y]=q;});return q;};}
+// Round 37 (quick C2): finished BTH task days are answered, even with no log.
 // Not-logged days in the last n before the open day, wherever they sit (the Off card's "mark them off").
 function unloggedDays(n){
   var d=operatorDate(OPERATOR_STATE.activeDayId),keys=[],act=gapActive();d.setHours(12);
-  for(var i=0;i<n;i++){d.setDate(d.getDate()-1);var k=dateKey(d),day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(day&&day.id===OPERATOR_STATE.activeDayId)continue;if(!lg||lg.off||hasLogData(lg)||!day&&!lg.stub||act[k]&&!gapPlanDay(k))continue;keys.unshift(k);}
+  for(var i=0;i<n;i++){d.setDate(d.getDate()-1);var k=dateKey(d),day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(day&&day.id===OPERATOR_STATE.activeDayId)continue;if(!lg||lg.off||hasLogData(lg)||hubDoneDayMap()[k]||!day&&!lg.stub||act[k]&&!gapPlanDay(k))continue;keys.unshift(k);}
   return keys;
 }
 function dayOffHtml(){return '<div class="card" id="day-off" style="border-left-color:var(--gold);"><div class="card-title">DAY OFF</div><div class="input-sub" style="line-height:1.6;">No grade today and no streak lost. What you tick still counts. Untick Off below to undo.</div></div>';}
@@ -1061,7 +1062,7 @@ function gapFloor(){var f=load('bth_gap_floor')||'',d=load('bth_gap_dismiss');if
 // gets at least one day of slack; a daily logger's usual gap of 1 gets none, so two days in a row are still asked about.
 function gapSlack(u){return Math.max(u>1?1:0,Math.floor(u/4));}
 function gapLongRun(run,act){if(!run||run.length<3)return false;var u=gapUsual(run[0],act);return run.length>u+gapSlack(u);}
-function awayGap(act){var d=operatorDate(OPERATOR_STATE.activeDayId),keys=[],wide=[],seen=false,ta=null,floor=gapFloor();act=act||gapActive();d.setHours(12);for(var n=0;n<366;n++){d.setDate(d.getDate()-1);var k=dateKey(d);if(floor&&k<=floor)break;var day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(day&&day.id===OPERATOR_STATE.activeDayId)break;if(!lg)break;if(lg.off)continue;if(hasLogData(lg)||!day&&!lg.stub)break;if(act[k]){ta=ta||gapTaskActive();if(ta[k])break;seen=true;wide.unshift(k);continue;}if(!seen)keys.unshift(k);wide.unshift(k);}return seen&&gapLongRun(wide,act)?wide:keys;}
+function awayGap(act){var d=operatorDate(OPERATOR_STATE.activeDayId),keys=[],wide=[],seen=false,ta=null,floor=gapFloor();act=act||gapActive();d.setHours(12);for(var n=0;n<366;n++){d.setDate(d.getDate()-1);var k=dateKey(d);if(floor&&k<=floor)break;var day=findOperatorDay(k),lg=day?(day.log||{}):legacyLoad('bth_d_',k);if(day&&day.id===OPERATOR_STATE.activeDayId)break;if(!lg)break;if(lg.off)continue;if(hasLogData(lg)||hubDoneDayMap()[k]||!day&&!lg.stub)break;if(act[k]){ta=ta||gapTaskActive();if(ta[k])break;seen=true;wide.unshift(k);continue;}if(!seen)keys.unshift(k);wide.unshift(k);}return seen&&gapLongRun(wide,act)?wide:keys;}
 // "Ask me first, then count" (year trial round 4, breaks C2): days he has not answered for yet do not break a
 // streak and do not read Missed. They count once he says NO, MISSED, or logs the open day without marking them.
 // Round 5 (breaks C2, quick C2/C3, change C4/C8): logging today no longer turns them Missed. A day stays "not
@@ -1085,8 +1086,9 @@ function gapOpens(){return load('bth_gap_opens')||[];}
 function gapNoteOpen(open){var o=gapOpens();if(o.indexOf(open)<0){o.push(open);o.sort();if(o.length>400)o=o.slice(-400);save('bth_gap_opens',o);}return o;}
 function gapAskSpent(at,open){return open>gapDue(at);}
 function gapAsk(keys){if(!keys||!keys.length)return;var at=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),o=gapNoteOpen(at);gapSweep(o,at);var a=load('bth_gap_asked')||{},ch=false;keys.forEach(function(k){if(!a[k]){a[k]=at;ch=true;}});if(ch)save('bth_gap_asked',a);}
-function gapHeld(){var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),o=gapNoteOpen(open);gapSweep(o,open);var a=load('bth_gap_asked');if(!a||!Object.keys(a).length)return [];var fl=gapFloor(),act=gapTaskActive();return Object.keys(a).filter(function(k){if(gapAskSpent(a[k],open)||k>=open||fl&&k<=fl||act[k]&&!gapPlanDay(k,act))return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}).sort();}
-function gapUnanswered(k,fl,act,open){if(k>=open||fl&&k<=fl||act[k]&&!gapPlanDay(k,act))return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}
+function gapHeld(){var open=dateKey(operatorDate(OPERATOR_STATE.activeDayId)),o=gapNoteOpen(open);gapSweep(o,open);var a=load('bth_gap_asked');if(!a||!Object.keys(a).length)return [];var fl=gapFloor(),act=gapTaskActive();return Object.keys(a).filter(function(k){return !gapAskSpent(a[k],open)&&gapUnanswered(k,fl,act,open);}).sort();}
+// Round 37 (quick C2): an old ask must not turn finished work into a day off.
+function gapUnanswered(k,fl,act,open){if(hubDoneDayMap()[k]||k>=open||fl&&k<=fl||act[k]&&!gapPlanDay(k,act))return false;var lg=getLog(k);return !(lg&&(lg.off||hasLogData(lg)));}
 // An ask that ran out (7 opens) is moved to bth_gap_lapsed so Today can say it now counts as missed.
 // Round 19 (nights C2, quick C4, heavy C3): the notice kept adding each new batch to the days already shown and
 // restarted its count, so it sat on Today for months with a growing range. Days that lapse while it shows join it
@@ -2655,8 +2657,9 @@ function offRangeHtml(){
     +'<div class="input-sub" style="margin-top:12px;">Log a missed day, last 7 days</div><div style="'+row+'"><input type="date" id="catch-up-date" class="tw-input" aria-label="Missed day" min="'+catchUpMin()+'" max="'+dateKey(hi)+'" style="'+inp+'"><button class="btn-secondary" onclick="catchUpDay()">LOG IT</button></div></details>';
 }
 // Marks a list of days Off: the not-logged days the card or the Off card names. sure = no confirm.
+// Round 37 (quick C2): gap off taps skip finished work; the day log still allows Off.
 function setOffDays(keys,sure){
-  keys=Array.prototype.filter.call(keys||[],function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k);});if(!keys.length){toast('No days to mark');return 0;}
+  keys=Array.prototype.filter.call(keys||[],function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)&&!hubDoneDayMap()[k];});if(!keys.length){toast('No days to mark');return 0;}
   if(!sure&&!confirm('Mark '+keys.length+' day'+(keys.length===1?'':'s')+' off? No grade for them and no streak lost. What you logged on them still counts.'))return 0;
   keys.forEach(function(k){var day=findOperatorDay(k);if(!day){day=ensureOperatorDay(k);if(day.id!==OPERATOR_STATE.activeDayId)day.submitted=true;}day.log=day.log||{};day.log.off=true;day.log.offAfter=true;delete day.log.offAuto;});
   var lapsed=(load('bth_gap_lapsed')||[]).filter(function(k){return keys.indexOf(k)<0;});save('bth_gap_lapsed',lapsed);if(!lapsed.length)save('bth_gap_lapsed_seen',[]);

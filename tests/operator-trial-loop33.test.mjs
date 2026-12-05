@@ -496,9 +496,9 @@ test("V255 an opened task-only gym day shares blank-day week coverage",()=>{
   assert.equal(c.gymCutKey(),null,"and Today does not say Gym restarted");
   log(c,"2027-05-11",REST);go(c,"2027-05-12");assert.equal(c.gymStreak(),before,"Wed: still held");
   log(c,"2027-05-12",REST);go(c,"2027-05-13");
-  // Round 29 (heavy C2): Mon followed logged days and he only used the list, so it is asked about like a day opened with
-  // nothing logged, and Gym holds until he answers instead of restarting when the two-day window shuts.
-  assert.ok(Object.keys(c.gapPending()).includes("2027-05-10"),"Thu: Mon is not answered");
+  // Round 29 (heavy C2): Gym holds instead of restarting when the two-day window shuts.
+  // Round 37 (quick C2): Mon has finished BTH work, so it is answered: it is no longer asked about.
+  assert.ok(!Object.keys(c.gapPending()).includes("2027-05-10"),"Thu: Mon is answered by its finished task");
   assert.equal(c.gymStreak(),before,"Thu: Gym still holds");assert.equal(c.gymCutKey(),null);
 });
 
