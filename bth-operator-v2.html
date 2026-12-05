@@ -1416,7 +1416,7 @@ function hubMerge(data){
 // from today", so every dated row's key fell by 1 each midnight and walked past the pin. The due part is
 // now the due day itself (RANK_DAY_STEP per calendar day since RANK_REF), a number that never changes
 // with the clock. Only crossing the OLD line moves a task, and that is one jump, not a drift.
-var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_OLD_AT=849.5,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_BATCH_DAYS=7,RANK_BATCH_MAX=10,RANK_MONEY_IDLE=30,RANK_FAR_DAYS=30,RANK_FAR=20000,RANK_DEAD_DAYS=21,RANK_IDLE_OLD_DAYS=42;
+var RANK_TIER={money:0,normal:1000,low:2000},RANK_STALE_DAYS=7,RANK_PIN_DAYS=14,RANK_URGENT_ASK_DAYS=30,RANK_OLD_AT=849.5,RANK_REF=Date.UTC(2020,0,1),RANK_DAY_STEP=0.04,RANK_NO_DAY=850,RANK_MONEY_AHEAD=14,RANK_RECENT_DAYS=14,RANK_BATCH_DAYS=7,RANK_BATCH_MAX=10,RANK_MONEY_IDLE=30,RANK_FAR_DAYS=30,RANK_FAR=20000,RANK_DEAD_DAYS=21,RANK_IDLE_OLD_DAYS=42;
 function rankDays(a,b){return Math.round((Date.parse(a+'T12:00:00')-Date.parse(b+'T12:00:00'))/86400000);}
 function rankDue(t){return t.date||hubStartDay(t.when&&t.when.start,t.when&&t.when.end);}
 // How many days past due the task is beyond the old line, by the operator day `onDay`; <=0 = fresh.
@@ -1479,7 +1479,7 @@ function rankPinned(t,now){
   var at=Date.parse(t.fieldsAt&&t.fieldsAt.rank||'');return !isNaN(at)&&now-at<RANK_PIN_DAYS*86400000;
 }
 // Urgent provenance (urgentPin) belongs to the rank group; a new drag or re-pin clears it.
-function rankUrgentExpired(t,now){var at=Date.parse(t.fieldsAt&&t.fieldsAt.rank||'');return t.urgentPin===true&&t.status!=='done'&&t.status!=='removed'&&!ckPersonal(t)&&typeof t.rankOverride==='number'&&isFinite(t.rankOverride)&&!isNaN(at)&&now-at>=RANK_PIN_DAYS*86400000;}
+function rankUrgentExpired(t,now){var at=Date.parse(t.fieldsAt&&t.fieldsAt.rank||'');return t.urgentPin===true&&t.status!=='done'&&t.status!=='removed'&&!ckPersonal(t)&&typeof t.rankOverride==='number'&&isFinite(t.rankOverride)&&!isNaN(at)&&now-at>=RANK_PIN_DAYS*86400000&&now-at<(RANK_PIN_DAYS+RANK_URGENT_ASK_DAYS)*86400000;} // Round 37 (change C1): the ask lasts 30 days, then the row ranks like any other
 function rankKey(t,now){return rankPinned(t,now)?t.rankOverride:rankAuto(t,now);}
 // Round 16 (nights C6): due more than RANK_FAR_DAYS out and not pinned: its key is RANK_FAR+, below OLD.
 function rankFar(t,now){if(rankPinned(t,now)||rankMoneyIdle(t,now))return false;var due=rankDue(t);return !rankUrgentExpired(t,now)&&!!due&&rankDays(due,dateKey(opDate(new Date(now))))>RANK_FAR_DAYS;}
