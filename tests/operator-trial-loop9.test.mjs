@@ -433,8 +433,10 @@ test('V78 money does not use up the first screen and oldest STILL OWED? rows sta
   const c=app(hub(tasks),'2027-09-06T21:00:00-04:00'),v=c.rankView(),ids=Array.from(v.shown,t=>t.id);
   for(let i=0;i<7;i++)assert.ok(ids.includes('L'+i),'L'+i+' on the first screen: '+ids.join(','));
   for(let i=0;i<9;i++)assert.ok(ids.includes('m'+i),'money due now still shows');
-  assert.ok(ids.includes('i1')&&ids.includes('i2'),'oldest STILL OWED? questions stay on screen: '+ids.join(','));
-  assert.equal(v.hidden,0);assert.doesNotMatch(c.rankListHtml(),/SHOW ALL 18/);
+  // Round 38 (change C1): questions idle for nine months asked their month long ago; they wait on the line under the list.
+  assert.ok(!ids.includes('i1')&&!ids.includes('i2'),'year-old STILL OWED? questions leave the first screen: '+ids.join(','));
+  assert.match(c.rankListHtml().replace(/<[^>]+>/g,' '),/Still owed\? Money untouched 30 days: +Order the banner \$120 +· +Fix the checkout link/);
+  assert.equal(v.hidden,2);assert.doesNotMatch(c.rankListHtml(),/SHOW ALL 18/);
 });
 
 // heavy C1 (round 11): his own gym sessions asked for a BTH block and a done one counted as BTH work.

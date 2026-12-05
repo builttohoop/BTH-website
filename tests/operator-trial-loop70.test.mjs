@@ -34,7 +34,7 @@ function pile(){
   t.push(T('Late A',{date:'2027-04-05',addedAt:'2027-04-01T12:00:00-04:00'}));
   t.push(T('Dead B',{date:'2027-03-20',addedAt:'2027-03-15T12:00:00-04:00'}));
   for(let i=0;i<8;i++)t.push(T('April job '+i,{addedAt:'2027-04-1'+i+'T12:00:00-04:00'}));
-  t.push(T('Collect the partner fee',{importance:'money',addedAt:'2026-12-01T12:00:00-05:00'}));
+  t.push(T('Collect the partner fee',{importance:'money',addedAt:'2027-03-01T12:00:00-05:00'}));
   t.push(T('Touched in April',{addedAt:'2026-12-01T12:00:00-05:00',fieldsAt:{title:'2027-04-01T12:00:00-04:00'}}));
   return t;
 }

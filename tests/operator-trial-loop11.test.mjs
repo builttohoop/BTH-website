@@ -73,7 +73,7 @@ test('V88 live BTH card is absent outside block and names empty live blocks',()=
 });
 
 test('V89 three oldest idle money rows show at ranked places with correct hidden count',()=>{
- const normal=Array.from({length:10},(_,i)=>task('normal'+i)),money=['01','02','03','04','05'].map(d=>task('money'+d,{importance:'money',addedAt:'2026-09-'+d+'T12:00:00-04:00'}));
+ const normal=Array.from({length:10},(_,i)=>task('normal'+i)),money=['01','02','03','04','05'].map(d=>task('money'+d,{importance:'money',addedAt:'2026-10-'+d+'T12:00:00-04:00'}));
  const c=app(hub([...normal,...money])),v=c.rankView();
  assert.deepEqual(plain(v.shown.filter(t=>t.importance==='money').map(t=>t.id)),['money01','money02','money03']);
  assert.deepEqual(plain(v.shown.map(t=>t.id)),plain(v.ranked.filter(t=>v.shown.includes(t)).map(t=>t.id)));

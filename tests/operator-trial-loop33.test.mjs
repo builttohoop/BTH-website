@@ -1811,9 +1811,10 @@ test('V305 a typed time inside a full block says the block is full, not that no 
 test('V306 idle money hidden behind SHOW ALL is named under the list with its question (round 26 nights C1)',()=>{
   const T=(id,o)=>Object.assign({id,title:id,status:'open',importance:'normal',date:'',addedAt:'2027-10-01T12:00:00-04:00',fieldsAt:{}},o);
   const M=(id,at)=>T(id,{importance:'money',addedAt:at});
-  // Six money items with no day, typed May to September and never touched. Eight plain jobs fill the top of the list.
-  const tasks=[M('$400 camera lens','2027-05-12T20:00:00-04:00'),M('$75 domain renewal','2027-07-15T20:00:00-04:00'),M('$600 launch ad budget','2027-08-02T20:00:00-04:00'),
-    M('Collect $500 from the partner gym','2027-08-04T20:00:00-04:00'),M('$200 refund for the double charge','2027-08-05T20:00:00-04:00'),M('$150 tax estimate','2027-09-16T20:00:00-04:00')];
+  // Six money items with no day, typed in October and never touched. Eight plain jobs fill the top of the list.
+  // Round 38: idle money asks on the first screen for a month (V619), so these went idle in November.
+  const tasks=[M('$400 camera lens','2027-10-10T20:00:00-04:00'),M('$75 domain renewal','2027-10-11T20:00:00-04:00'),M('$600 launch ad budget','2027-10-12T20:00:00-04:00'),
+    M('Collect $500 from the partner gym','2027-10-13T20:00:00-04:00'),M('$200 refund for the double charge','2027-10-14T20:00:00-04:00'),M('$150 tax estimate','2027-10-15T20:00:00-04:00')];
   for(let i=0;i<8;i++)tasks.push(T('job '+i,{addedAt:'2027-11-0'+(i+1)+'T12:00:00-05:00'}));
   const c=app(hub(tasks),'2027-12-01T21:00:00-05:00');
   const look=()=>{const v=c.rankView(),ids=Array.from(v.shown,t=>t.id),h=c.rankListHtml();
