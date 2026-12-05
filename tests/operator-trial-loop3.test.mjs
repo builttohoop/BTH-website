@@ -31,7 +31,7 @@ test('L3-O1 ADD ITEM focuses its stored row index, even when time sorting puts i
 
 test('L3-O2 audit: editor offers weekdays only, with no single-date / one-off option (SKIPPED fix)',()=>{
   const c=app();c.schedEditing=true;const h=c.renderScheduleHtml();
-  assert.match(h,/no days picked = every day/);assert.doesNotMatch(h,/type="date"|one.off|single.date/i);
+  assert.match(h,/all seven lit = every day/);assert.doesNotMatch(h,/type="date"|one.off|single.date/i);
   const item={id:'dentist',label:'Dentist (one-off)',time:'10:00',days:[2]};
   assert.equal(c.schedOnDay(item,2),true,'a label does not change recurrence');
 });
@@ -61,13 +61,13 @@ test('L3-O5 every BTH tick refreshes streak text and best; zero explains the all
   }
   assert.equal(c.load('bth_best_bth'),1);assert.doesNotMatch(c.el('today-streaks').textContent,/needs all/);
   c.toggleBTH(c.BTH_ITEMS[0].key);assert.match(c.el('today-streaks').textContent,/BTH 0.*BTH needs all 6 boxes/);assert.equal(c.load('bth_best_bth'),1);
-  assert.equal(c.todayStreakText({cur:{bth:1,gym:2,read:3}}),'Streaks · BTH 1 · Gym 2 · Read 3');
+  assert.match(c.todayStreakText({cur:{bth:1,gym:2,read:3}}),/^Streaks · BTH 1 · Gym 2 · Read 3( · Gym holds if you train (today|by \w+))?$/);
 });
 
 test('L3-O6 reminder toasts and notifications use item-specific copy; move is reserved for training',()=>{
   for(const [label,action] of [['Lights out','wind down'],['Reading','read'],['Wake up','get up'],['Kid bedtime','wind down'],['Gym','move'],['Mobility','move'],['Plan next week',null],['Prep lunch',null]]){
     const c=app({bth_schedule:[{id:'custom',label,time:'21:00'}]});c.reminderTick();
-    const expected=label+' — '+(action?'time to '+action:'time for this item')+'.';assert.equal(c.lastToast,expected);
+    const expected=label+' — '+(action?'time to '+action:'starts now')+'.';assert.equal(c.lastToast,expected);
     let body;c.notify=(_title,msg)=>{body=msg;return true;};c.reminderTick();assert.equal(body,expected);
   }
 });

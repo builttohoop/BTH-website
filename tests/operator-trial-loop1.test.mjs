@@ -32,7 +32,7 @@ test('O1 100 consecutive full-BTH days with today empty: bthStreak is 100 (no 90
   assert.equal(c.bthStreak(),100);
   c.setLog(c.activeLogKey,FULL);assert.equal(c.bthStreak(),101,'an in-progress day that qualifies adds');
 });
-test('O1 streak still breaks on a past empty day',()=>{const c=app();seedDays(c,5,FULL);c.setLog(c.ensureOperatorDay(back(c,3)).id,{});assert.equal(c.bthStreak(),2);});
+test('O1 streak still breaks on a past empty day once he says missed',()=>{const c=app();seedDays(c,5,FULL);c.setLog(c.ensureOperatorDay(back(c,3)).id,{});assert.equal(c.bthStreak(),4,'round 5: not answered yet, so held');c.holdMissed();assert.equal(c.bthStreak(),2);});
 test('O1 gym scheduled Mon/Wed/Fri and ticked on those days: gymStreak counts them',()=>{
   const c=app({bth_schedule:[{id:'gym',label:'Gym',time:'06:00',days:[1,3,5]}]});
   for(let i=1;i<=28;i++){const k=back(c,i),dow=new c.Date(k+'T12:00:00').getDay();const day=c.ensureOperatorDay(k);day.submitted=true;c.setLog(day.id,[1,3,5].includes(dow)?{gym:true}:{});}
@@ -54,8 +54,8 @@ test('O1 scoreParts add up to scoreDay and the grade card shows the points',()=>
   const c=app({},'2026-11-21T21:00:00-05:00');const log={sleep:'6',energy:'5',posted:true,gym:false,working:true,protein:'120',water:'4'};const p=c.scoreParts(log);
   assert.equal(Math.round(p.sleep+p.energy+p.bth+p.gym+p.protein+p.water),c.scoreDay(log));
   for(const k of ['2026-11-16','2026-11-17','2026-11-18']){const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,{...log});}
-  // Loop 2 (ISS-0546): Tue Nov 17 is a rest day on the starter schedule, so it earns full gym points: (0+20+0)/3 = 7.
-  assert.match(c.renderWeekReview(),/Avg points: Sleep 15\/20 · Energy 7\/10 · BTH 5\/30 · Gym 7\/20 · Protein 9\/15 · Water 3\/5/);
+  // Round 21 (change C3): Tue Nov 17 is a rest day, so Gym averages over Mon and Wed only, with the sessions counted.
+  assert.match(c.renderWeekReview(),/Avg points per logged day: Sleep 15\/20 · Energy 7\/10 · Habits 5\/30 · Gym 0\/20 on gym days \(0 of 2 trained\) · Protein 9\/15 · Water 3\/5/);
 });
 test('O1 isGymDay matches id gym or a Gym/Lift label',()=>{
   const c=app({bth_schedule:[{id:'c1',label:'Lift legs',time:'21:00',days:[2]}]});
@@ -82,14 +82,17 @@ test('O1 Off works on a viewed past day and the Off box stays enabled there',()=
   c.originalToday();const h=c.el('tab-today').innerHTML;assert.match(h,/<input type="checkbox" data-keep checked onchange="toggleOffDay\(\)">/);assert.match(h,/<input disabled/);
   assert.notEqual(c.OPERATOR_STATE.activeDayId,c.findOperatorDay(y).id);
 });
-test('O1 off-range setter marks past days off, keeps their data, and stops at the open day',()=>{
+test('O1 off-range setter marks past days off, keeps their data, and keeps the coming ones for later',()=>{
   const c=app();const kept=c.ensureOperatorDay('2026-11-11');kept.submitted=true;c.setLog(kept.id,{sleep:'7'});
-  assert.equal(c.setOffRange('2026-11-10','2026-11-20'),7);
+  assert.equal(c.setOffRange('2026-11-10','2026-11-20'),11);
+  assert.deepEqual([...c.offPlanned()],['2026-11-17','2026-11-18','2026-11-19','2026-11-20'],'coming days wait for their day');
   for(const k of ['2026-11-10','2026-11-11','2026-11-12','2026-11-13','2026-11-14','2026-11-15','2026-11-16'])assert.equal(c.getLog(k).off,true,k);
   assert.equal(c.getLog('2026-11-11').sleep,'7');assert.equal(c.findOperatorDay('2026-11-17'),null);
   c.confirm=()=>false;assert.equal(c.setOffRange('2026-11-01','2026-11-02'),0);assert.equal(c.findOperatorDay('2026-11-01'),null);
 });
-test('O1 off days bridge a streak',()=>{const c=app();seedDays(c,6,FULL);c.setOffRange(back(c,4),back(c,3));assert.equal(c.bthStreak(),4);});
+test('O1 off days bridge a streak',()=>{const c=app();seedDays(c,6,FULL);c.setOffRange(back(c,4),back(c,3));
+  assert.equal(c.bthStreak(),6,'round 26: BTH work logged on a day later marked off still counts');
+  c.setLog(back(c,4),{off:true});c.setLog(back(c,3),{off:true});assert.equal(c.bthStreak(),4,'two off days with nothing done are bridged, not counted');});
 
 // ── O2 task carry-forward ────────────────────────────────────────────────
 test('O2 duplicates collapse on carry: [A,A,B] submitted 10 times leaves exactly [A]',()=>{
