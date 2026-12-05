@@ -2772,10 +2772,16 @@ function icsBookedDays(){
   OPERATOR_STATE.order.forEach(function(id){var d=OPERATOR_STATE.days[id],k=d&&canonicalDate(d.labelDate);if(k>=today&&d.log&&d.log.off&&!d.log.offAuto)booked[k]=true;});
   return Object.keys(booked).sort();
 }
+// Round 36 (heavy C3): a one-week item that ran out is dropped from the routine a week later. His calendar already
+// ended it on its last day, so an item past its last day counts on neither side: running out is not an edit.
+function icsRoutineLive(sig){
+  var a;try{a=JSON.parse(sig);}catch(e){}if(!Array.isArray(a))return sig;var today=todayKey();
+  return JSON.stringify(a.filter(function(r){return !(Array.isArray(r)&&r[3]&&r[3]<today);}));
+}
 function icsSchedSig(saved){
   var routine=schedSig(getSchedule()),off=icsBookedDays();
   if(typeof saved==='string'){var v;try{v=JSON.parse(saved);}catch(e){}routine=v&&typeof v.routine==='string'?v.routine:saved;off=v&&Array.isArray(v.off)?v.off:[];}
-  return JSON.stringify({routine:routine,off:off.filter(function(k){return k>=todayKey();})});
+  return JSON.stringify({routine:icsRoutineLive(routine),off:off.filter(function(k){return k>=todayKey();})});
 }
 function icsStale(){var e=load('bth_ics_exported'),s=load('bth_ics_sched');return !!(e&&e.length)&&typeof s==='string'&&icsSchedSig(s)!==icsSchedSig();}
 function schedPriorDays(label){var k=String(label||'').trim().toLowerCase(),ok=function(d){return Array.isArray(d)&&d.length>0&&d.length<7;};if(!k)return null;var g=load('bth_sched_gone')||{};if(g[k]&&ok(g[k].days))return g[k].days.slice();var h=load('bth_sched_hist')||[];for(var i=h.length-1;i>=0;i--){var sc=h[i]&&Array.isArray(h[i].sched)?h[i].sched:[];for(var j=0;j<sc.length;j++){if(sc[j]&&String(sc[j].label||'').trim().toLowerCase()===k&&ok(sc[j].days))return sc[j].days.slice();}}return null;}
@@ -3343,7 +3349,11 @@ function downloadICS(){
     body.push('SUMMARY:'+icsSafe(item.label),'DESCRIPTION:BTH Operator schedule','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsSafe(item.label),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
   });
   // Dated open hub tasks are one-off events, with the same alert as routine items.
+  // Round 36 (heavy C4): a task with a day but no clock time cannot be a calendar event. It is counted so the toast
+  // says how many were left out, instead of him finding out by counting events on his phone.
+  var noTime=0;
   (hubLoad().tasks||[]).forEach(function(t){
+    if(t&&t.status!=='done'&&t.status!=='removed'&&t.date&&t.date>=today&&!(t.when&&t.when.start))noTime++;
     if(!t||t.status==='done'||t.status==='removed'||!t.date||t.date<today||!t.when||!t.when.start)return;
     var start=new Date(t.when.start);if(isNaN(start.getTime()))return;
     var end=new Date(t.when.end);if(isNaN(end.getTime())||end<=start)end=new Date(start.getTime()+(t.estimateMin||30)*60000);
@@ -3370,7 +3380,9 @@ function downloadICS(){
   // SEQUENCE rises only when what is exported changed, so a calendar app takes the newer copy of an edit.
   var sig=body.filter(function(l){return !/^DTSTAMP:/.test(l);}).join('|'),seq=load('bth_ics_seq')||0;if(sig!==load('bth_ics_sig')){seq++;save('bth_ics_seq',seq);save('bth_ics_sig',sig);}
   body=body.map(function(l){return l==='SEQUENCE:@SEQ@'?'SEQUENCE:'+seq:l;});
-  body.push('END:VCALENDAR');save('bth_ics_sched',icsSchedSig());var stl=document.getElementById('ics-stale');if(stl&&stl.parentNode)stl.parentNode.removeChild(stl);downloadFile('bth-operator-schedule.ics',body.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');toast(fresh?'Calendar ready · '+fresh+' removed item'+(fresh===1?'':'s')+' marked cancelled. If one stays, delete it in your calendar app':'Calendar ready',fresh?4200:undefined);return true;
+  body.push('END:VCALENDAR');save('bth_ics_sched',icsSchedSig());var stl=document.getElementById('ics-stale');if(stl&&stl.parentNode)stl.parentNode.removeChild(stl);downloadFile('bth-operator-schedule.ics',body.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');var msg='Calendar ready';if(fresh)msg+=' · '+fresh+' removed item'+(fresh===1?'':'s')+' marked cancelled. If one stays, delete it in your calendar app';
+  if(noTime)msg+=(fresh?'. ':' · ')+noTime+' task'+(noTime===1?'':'s')+' with a day but no time '+(noTime===1?'is':'are')+' not in the file';
+  toast(msg,fresh||noTime?4200:undefined);return true;
 }
 // The running list for the handoff: open tasks in list order, then the last 30 finished.
 function handoffList(){

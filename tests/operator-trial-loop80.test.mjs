@@ -101,3 +101,27 @@ test('V594 the toast names a removal once; later files still cancel it without s
   go(c,'2027-05-27');c.save('bth_schedule',[routine[0]]);c.downloadICS();
   assert.match(c.lastToast,/^Calendar ready · 1 removed item marked cancelled/);assert.equal(cancelled(c).length,3);
 });
+const week=[...routine,{id:'orient',label:'School orientation',time:'17:30',until:'2027-08-15'}];
+test('V595 a one-week item running out, then being dropped, never reads as a routine change',()=>{
+  const c=app(seed(week),'2027-08-12T12:00:00-04:00');c.downloadICS();assert.equal(c.icsStale(),false);
+  for(const k of ['2027-08-15','2027-08-16','2027-08-22']){go(c,k);assert.equal(c.icsStale(),false,k);}
+  go(c,'2027-08-23');c.schedPrune();assert.equal(c.getSchedule().some(i=>i.id==='orient'),false,'dropped a week after its last day');
+  assert.equal(c.icsStale(),false,'dropped item');go(c,'2027-09-05');assert.equal(c.icsStale(),false,'three weeks on');
+  assert.doesNotMatch((c.renderClaude(),c.el('tab-claude').innerHTML),/id="ics-stale"/);
+});
+test('V596 a real edit still reads as a change: removed early, extended, or re-timed',()=>{
+  const a=app(seed(week),'2027-08-12T12:00:00-04:00');a.downloadICS();a.save('bth_schedule',routine);assert.equal(a.icsStale(),true,'removed before its last day');
+  const l=app(seed(week),'2027-08-12T12:00:00-04:00');l.downloadICS();go(l,'2027-08-15');l.save('bth_schedule',routine);assert.equal(l.icsStale(),true,'removed on its last day');
+  const b=app(seed(week),'2027-08-12T12:00:00-04:00');b.downloadICS();go(b,'2027-08-17');b.save('bth_schedule',[...routine,{...week[2],until:'2027-08-29'}]);assert.equal(b.icsStale(),true,'extended after it ended');
+  const d=app(seed(week),'2027-08-12T12:00:00-04:00');d.downloadICS();go(d,'2027-08-17');d.save('bth_schedule',[{...routine[0],time:'09:00'},routine[1],week[2]]);assert.equal(d.icsStale(),true,'another item re-timed');
+  const e=app(seed(week),'2027-08-12T12:00:00-04:00');e.downloadICS();e.save('bth_ics_sched',e.schedSig(e.getSchedule()));go(e,'2027-08-23');e.schedPrune();assert.equal(e.icsStale(),false,'old saved shape');
+});
+test('V597 the toast counts open tasks with a day but no time; timed, done, past and no-day tasks are not counted',()=>{
+  const T=(id,o)=>({id,title:id,status:'open',importance:'normal',addedAt:'2027-05-01T12:00:00-04:00',fieldsAt:{},...o});
+  const tasks=[T('timed',{date:'2027-05-10',when:{start:'2027-05-10T18:00:00-04:00',end:'2027-05-10T18:30:00-04:00'}}),T('dayonly',{date:'2027-05-11'}),T('today',{date:'2027-05-08'}),
+    T('done',{date:'2027-05-12',status:'done'}),T('past',{date:'2027-05-02'}),T('noday',{date:''}),T('gone',{date:'2027-05-12',status:'removed'})];
+  const c=app({...seed(routine),bth_hub_tasks_v1:{version:1,schema:2,tasks}},'2027-05-08T12:00:00-04:00');c.downloadICS();
+  assert.equal(c.lastToast,'Calendar ready · 2 tasks with a day but no time are not in the file');assert.ok(event(c,'wake'));assert.equal(events(c.download.body).filter(e=>/task-timed/.test(e)).length,1);
+  const s=c.hubLoad();s.tasks=s.tasks.filter(t=>t.id!=='today');c.save('bth_hub_tasks_v1',s);c.downloadICS();assert.equal(c.lastToast,'Calendar ready · 1 task with a day but no time is not in the file');
+  c.save('bth_schedule',[routine[0]]);c.downloadICS();assert.match(c.lastToast,/^Calendar ready · 1 removed item marked cancelled\. If one stays, delete it in your calendar app\. 1 task with a day but no time is not in the file$/);
+});
