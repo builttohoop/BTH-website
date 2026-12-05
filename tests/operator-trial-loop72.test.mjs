@@ -107,8 +107,8 @@ test('V470m a personal twin moved into the break is not warned',()=>{
   const c=setup();c.save(c.HUB_KEY,{version:1,schema:2,tasks:[c.hubClean({id:'beach',title:'Family beach day',date:'2027-04-04',status:'open'})]});
   const t=add(c,'Apr 12: family beach day');assert.equal(t.id,'beach');assert.equal(c.ckPersonal(t),true);assert.equal(c.hubFind('beach').date,'2027-04-12');assert.equal(c.cockpitSheet,null);
 });
-test('V470i no day means today and explicitly off today is warned; replacement keeps it dated',()=>{
-  const c=setup();c.setOffDays(['2027-04-05'],true);const t=add(c,'Send launch email 2');
+test('V470i today: typed on a day he marked off is warned; replacement keeps it dated',()=>{
+  const c=setup();c.setOffDays(['2027-04-05'],true);const t=add(c,'today: Send launch email 2');
   assert.equal(t.date,'2027-04-05');assert.match(warning(c),/Mon, Apr 5 is in your days off/);assert.match(warning(c),/MOVE TO TUE, APR 6/);
   add(c,'Apr 12: draft BTH newsletter');unplaced(c,t.id,'2027-04-05');assert.match(c.lastToast,/kept for Mon, Apr 5/);
 });

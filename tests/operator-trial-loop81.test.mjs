@@ -94,3 +94,15 @@ test('V586 an older saved row called New item (no fresh mark) is never removed',
   c.schedSetEditing(true);c.schedAdd();c.schedSetEditing(false);assert.deepEqual(labels(c),['Wake up','Gym','New item']);
   assert.match(c.lastToast,/not kept/);
 });
+test('V587 a thought typed with no day on a day off waits on the list with no day and never reads late',()=>{
+  const c=setup('2027-04-12'),n=c.placements.length,t=add(c,'idea: 12 days of handles series');
+  assert.equal(t.date,'');assert.equal(c.hubFind(t.id).date,'');assert.equal(c.cockpitSheet,null);assert.equal(c.placements.length,n,'nothing is placed on a day off');
+  assert.match(c.lastToast,/^On your list with no day · today is a day off/);
+  for(const k of ['2027-04-14','2027-04-19','2027-06-01']){go(c,k);assert.doesNotMatch(tags(c,t.id),/LATE|IN DAYS OFF|OLD/,k);}
+});
+test('V588 on a day off, today: or a time still asks KEEP or MOVE; a personal item and a normal day are unchanged',()=>{
+  const c=setup('2027-04-12'),t=add(c,'today: send launch email 2');assert.equal(t.date,'2027-04-12');assert.match(text(c.placeSheetHtml()),/KEEP IT THERE/);c.placeSheetClose();
+  const u=add(c,'call the sponsor at 9pm');assert.match(c.hubFind(u.id).date,/^2027-04-1[23]$/,'a typed time keeps its day');assert.match(text(c.placeSheetHtml()),/KEEP IT THERE/);c.placeSheetClose();
+  const p=add(c,'family beach day');assert.equal(c.ckPersonal(p),true);assert.equal(c.hubFind(p.id).date,'2027-04-12','a personal item keeps today');assert.equal(c.cockpitSheet,null);
+  const d=setup('2027-04-05'),m=d.placements.length,v=add(d,'film the drill');assert.equal(v.date,'2027-04-05');assert.equal(d.placements.length,m+1,'a normal day still places it today');
+});

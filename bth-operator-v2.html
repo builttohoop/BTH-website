@@ -2064,6 +2064,10 @@ function quickAdd(){
   var keptNotice=resolved.kept?'Added for '+dayLabelFar(date)+' · '+dayLabelFar(resolved.kept.date)+' is still on your list':'';
   if(ckPersonal(t)&&keptNotice){hubPush([t.id]);toast(keptNotice,4600);return t;}
   if(ckPersonal(t)){hubPush([t.id]);var pw=p.time?whenDayText(t):null;toast(nextWk?'On next '+dayLabelFar(date)+' · Personal. Meant today? Type today: ...':'On '+(pw?pw.d+' '+timeLabelIso(t.when.start)+pw.n:dayLabelFar(date))+(t.importance==='money'&&!CK_PERSONAL_SPEND.test(t.title||'')?'. Personal bill: it stays out of your BTH blocks and shows on top of your list on its day':'. Personal, so it stays out of your BTH blocks'),nextWk?4600:t.importance==='money'?4600:3200);return t;}
+  // Round 36 (breaks C4): a thought typed with no day on a day off was stamped with that day and read LATE two days
+  // later. With no day and no time typed, a day off gives it no day: it waits on the list, the same as a normal day
+  // with no open block. "today: ..." or a time still asks KEEP or MOVE. A personal item keeps today, as before.
+  if(!p.date&&!p.time&&!ckPersonal(t)&&offRunFor(t.date)&&placeUndate(t.id)){if(!hubSyncKey())hubPush([t.id]);toast('On your list with no day · today is a day off. Doing it today? Type today: ...',4200);return hubFind(t.id);}
   if(qaOffWarning(t,p))return hubFind(t.id);
   var placing=placeTask(t.id,{date:date,time:p.time||undefined,blockHint:p.blockHint||undefined,estimateMin:t.estimateMin},{upsert:true,autoDay:!p.date&&!p.time,typedDay:!!p.date,nextWk:nextWk});
   // Round 24 (heavy C1, major): "Tue: email leads" typed on a Tuesday is next Tuesday (round 9 ruling), but it never said so and it
