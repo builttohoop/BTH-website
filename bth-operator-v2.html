@@ -462,7 +462,7 @@ function save(k,v){KEEP_V++;if(k==='bth_schedule')schedStampPast(v);try{localSto
 function load(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}}
 // Round 17 (heavy C1): the day end is the time the next day starts, midnight to noon (the Worker caps it at
 // 12:00 too). A later time is a bedtime: the day turns over at midnight, so 07:00 Monday is Monday.
-function cutoffTime(){var t=load('bth_opday_cutoff');return /^([01]\d|2[0-3]):[0-5]\d$/.test(t||'')?(cutoffIsBed(t)?'00:00':t):'06:00';}
+function cutoffTime(){var c=OPERATOR_LOOKUP;if(c&&c.cutoffVersion===KEEP_V)return c.cutoff;var t=load('bth_opday_cutoff'),v=/^([01]\d|2[0-3]):[0-5]\d$/.test(t||'')?(cutoffIsBed(t)?'00:00':t):'06:00';if(c){c.cutoffVersion=KEEP_V;c.cutoff=v;}return v;}
 function cutoffIsBed(t){return timeMinutes(t)>720;}
 // Round 21 (change C2, major): Ty sleeps 08:00-15:00 and typed 14:00; it became midnight without asking, and three
 // weeks of Tuesday night shifts filed under Wednesday. A night worker (wakes after noon, or sleeps in the morning)
@@ -525,7 +525,7 @@ function cutoffReopen(prev){
   OPERATOR_STATE.activeDayId=prev.id;activeLogKey=prev.id;lateLog=false;catchUp='';catchUpWalk=[];OPERATOR_STATE.lastSubmit=null;persistOperator();
   toast('Back on '+formatDate(operatorDate(prev.id)),3200);
 }
-function canonicalDate(k){var p=String(k).split('-');return p.length===3?p[0]+'-'+pad(p[1])+ '-'+pad(p[2]):k;}
+function canonicalDate(k){if(typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k))return k;var p=String(k).split('-');return p.length===3?p[0]+'-'+pad(p[1])+ '-'+pad(p[2]):k;}
 function legacyDate(k){return String(k).split('-').map(Number).join('-');}
 function legacyLoad(prefix,key){return load(prefix+key)||load(prefix+legacyDate(key));}
 // Round 22 (heavy C1/C2, major): "Kid gymnastics class" made Saturday a gym day and "post office run" made Tuesday a
@@ -604,11 +604,11 @@ var OPERATOR_STATE_KEY='bth_operator_state_v3';
 function operatorDayId(){return'op-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);}
 // Import legacy dated records without deleting the original keys or replacing existing values.
 function migrateOperatorStorage(state){
+  var labels=Object.create(null);state.order.forEach(function(id){var d=state.days[id];if(d)labels[canonicalDate(d.labelDate)]=d;});
   for(var i=0;i<localStorage.length;i++){
     var key=localStorage.key(i),m=/^bth_([dt])_(\d{4}-\d{1,2}-\d{1,2})$/.exec(key||'');if(!m)continue;
-    var value=load(key);if(!value)continue;var label=canonicalDate(m[2]),day=null;
-    for(var j=state.order.length-1;j>=0;j--){var candidate=state.days[state.order[j]];if(candidate&&canonicalDate(candidate.labelDate)===label){day=candidate;break;}}
-    if(!day){var id='legacy-'+label;day={id:id,labelDate:label,createdAt:null,submitted:true,submittedAt:null,log:{},tasks:null};state.days[id]=day;state.order.push(id);}
+    var value=load(key);if(!value)continue;var label=canonicalDate(m[2]),day=labels[label];
+    if(!day){var id='legacy-'+label;day={id:id,labelDate:label,createdAt:null,submitted:true,submittedAt:null,log:{},tasks:null};state.days[id]=day;state.order.push(id);labels[label]=day;}
     if(m[1]==='d')day.log=Object.assign({},value,day.log||{});else if(!day.tasks)day.tasks=value;
   }
   save(OPERATOR_STATE_KEY,state);return state;
@@ -628,8 +628,23 @@ function initOperatorState(){
 }
 var OPERATOR_STATE=initOperatorState();
 function persistOperator(){save(OPERATOR_STATE_KEY,OPERATOR_STATE);}
+// A Today draw asks for past dates hundreds of times. Index once for this synchronous draw;
+// keep the direct id lookup and the last matching label, just like the reverse scan below.
+// Outside a draw retain live lookups, including callers editing state before persisting it.
+var OPERATOR_LOOKUP=null;
+function operatorReadPass(fn){var previous=OPERATOR_LOOKUP;if(!previous){delete KEEP.bthRun;delete KEEP.bthRunFirm;}OPERATOR_LOOKUP=previous||{};try{return fn();}finally{OPERATOR_LOOKUP=previous;}}
+function operatorLookup(){
+  if(!OPERATOR_LOOKUP)return null;
+  var s=OPERATOR_STATE,c=OPERATOR_LOOKUP;
+  if(c.state!==s||c.days!==s.days||c.order!==s.order||c.length!==s.order.length||c.version!==KEEP_V){
+    c.state=s;c.days=s.days;c.order=s.order;c.length=s.order.length;c.version=KEEP_V;c.labels=Object.create(null);c.first=null;c.walkMin=null;
+    s.order.forEach(function(id){var d=s.days[id];if(!d)return;var k=canonicalDate(d.labelDate);c.labels[k]=d;if(k&&(c.first===null||k<c.first))c.first=k;if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&(c.walkMin===null||k<c.walkMin))c.walkMin=k;});
+  }
+  return c.labels;
+}
 function findOperatorDay(ref){
   if(OPERATOR_STATE.days[ref])return OPERATOR_STATE.days[ref];
+  var labels=operatorLookup();if(labels)return labels[canonicalDate(ref)]||null;
   for(var i=OPERATOR_STATE.order.length-1;i>=0;i--){var d=OPERATOR_STATE.days[OPERATOR_STATE.order[i]];if(d&&canonicalDate(d.labelDate)===canonicalDate(ref))return d;}
   return null;
 }
@@ -692,8 +707,8 @@ function scoreToGrade(s){if(s===null)return null;if(s>=93)return'A+';if(s>=90)re
 // Streaks walk back from the newest operator day to the oldest one on record (no 90-day cap,
 // ISS-0437). A day still in progress never breaks a streak; it only adds once it qualifies (ISS-0412).
 function walkOperatorDays(visit){
-  var map={},min=null,today=todayKey();
-  OPERATOR_STATE.order.forEach(function(id){var day=OPERATOR_STATE.days[id];if(!day)return;var k=canonicalDate(day.labelDate);if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;map[k]=day;if(min===null||k<min)min=k;});
+  var map=operatorLookup(),min=map?OPERATOR_LOOKUP.walkMin:null,today=todayKey();
+  if(!map){map={};OPERATOR_STATE.order.forEach(function(id){var day=OPERATOR_STATE.days[id];if(!day)return;var k=canonicalDate(day.labelDate);if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;map[k]=day;if(min===null||k<min)min=k;});}
   if(min===null)return;
   var start=tyNow(),active=OPERATOR_STATE.days[OPERATOR_STATE.activeDayId];if(active&&canonicalDate(active.labelDate)>dateKey(start))start=operatorDate(active.id);
   var d=new Date(start.getFullYear(),start.getMonth(),start.getDate(),12);
@@ -759,7 +774,8 @@ function bthOpenHtml(sb){if(!sb||!sb.cur||!sb.cur.bth)return '';var o=bthOpenDay
   if(o.length>3)html+='<div class="input-sub" style="margin-top:6px;">'+(o.length-3)+' more '+(o.length-3===1?'day':'days')+' to answer after these.</div>';return html;}
 function bthAnswer(k,a){if(!/^\d{4}-\d{2}-\d{2}$/.test(k||''))return false;if(a==='off')return setOffDays([k],true)>0;var l=getLog(k)||{};l.habits=l.habits&&typeof l.habits==='object'?l.habits:{};l.habits.bthBlock=a==='yes';l.habitsV=2;setLog(k,l);persistOperator();renderToday();toast(dayLabelFar(k)+(a==='yes'?': BTH done':': no BTH work'));return true;}
 function bthOpenText(){var o=bthOpenDays();if(!o.length)return '';return ' · BTH holds: '+o.map(formatDayLabel).join(', ')+(o.length===1?' has':' have')+' no BTH answer yet';}
-function bthRun(){var done=hubDoneDayMap(),n=0,first='',hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(lg.off){if(bthDid(lg,k,done)){n++;first=k;}return;}if(bthWorkDay(lg,k,done)){n++;first=k;return;}if(inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done)||bthLapsedOff(lg,k,done)||bthNeverAnswered(lg,k,done)||bthRest(k,done))return;return false;});return{n:n,first:first};}
+function bthRun(){return OPERATOR_LOOKUP?keep(STREAK_FIRM?'bthRunFirm':'bthRun',bthRunContent):bthRunContent();}
+function bthRunContent(){var done=hubDoneDayMap(),n=0,first='',hold=STREAK_FIRM?{}:streakHold(),quiet=gapQuietFn();walkOperatorDays(function(lg,inProgress,d){var k=dateKey(d);if(lg.off){if(bthDid(lg,k,done)){n++;first=k;}return;}if(bthWorkDay(lg,k,done)){n++;first=k;return;}if(inProgress||hold[k]||quiet(k)||bthOpen(lg,k,done)||bthLapsedOff(lg,k,done)||bthNeverAnswered(lg,k,done)||bthRest(k,done))return;return false;});return{n:n,first:first};}
 function bthStreak(){return bthRun().n;}
 // Round 28 (nights C2 "52 straight? I barely touched this all summer. If the number can't go down, it's not telling me
 // anything"; change C3 "a streak means days in a row"): days off, days still held and days that quietly became days off
@@ -890,6 +906,9 @@ function amberNutritionSummary(log,goals){return '<div class="card amber-hero"><
 function focusTodayMetric(field){var input=document.querySelector('#tab-today input[oninput*="'+field+'"]');if(input){input.scrollIntoView({block:'center'});input.focus();}}
 function focusIntake(){var input=document.querySelector('#nutrition-intake input');if(input){input.scrollIntoView({block:'center'});input.focus();}}
 function renderToday(){
+  return operatorReadPass(renderTodayContent);
+}
+function renderTodayContent(){
   // notActive: another day is on screen. late: that day is the one a night submit just closed, open through LOG TO.
   var notActive=activeLogKey!==OPERATOR_STATE.activeDayId,late=notActive&&isLateLog(),isYest=notActive&&!late,log=getLog(activeLogKey),goals=getGoals(),dateD=operatorDate(activeLogKey);
   // A closed day keeps the gym-day answer it had then (ISS-0434, ISS-0555).
@@ -2886,7 +2905,8 @@ function openNextDay(label,auto){
   OPERATOR_STATE.activeDayId=next.id;activeLogKey=next.id;OPERATOR_STATE.lastSubmit=null;persistOperator();
   try{updateBests();}catch(e){}
 }
-function autoRollover(){schedPrune();var current=findOperatorDay(OPERATOR_STATE.activeDayId);if(operatorDate(current.id).getTime()>=operatorDate(todayKey()).getTime())return false;var viewingActive=editableDay(),viewed=activeLogKey;openNextDay(todayKey(),true);if(typeof twDay!=='undefined'&&twOffset===0)twDay=twTodayIdx();if(viewingActive)renderToday();else activeLogKey=viewed;return true;}
+function autoRollover(){return operatorReadPass(autoRolloverContent);}
+function autoRolloverContent(){schedPrune();var current=findOperatorDay(OPERATOR_STATE.activeDayId);if(operatorDate(current.id).getTime()>=operatorDate(todayKey()).getTime())return false;var viewingActive=editableDay(),viewed=activeLogKey;openNextDay(todayKey(),true);if(typeof twDay!=='undefined'&&twOffset===0)twDay=twTodayIdx();if(viewingActive)renderToday();else activeLogKey=viewed;return true;}
 // The open day is already ahead of the clock (a submit happened earlier this operator day).
 function submitIsAhead(){var day=findOperatorDay(OPERATOR_STATE.activeDayId);return !!day&&canonicalDate(day.labelDate)>todayKey();}
 var submitLockUntil=0;
@@ -3033,7 +3053,7 @@ function reviewShift(n){if(n<0&&reviewAtFirst()){toast('That is your first week 
 function dayInProgress(k){var d=findOperatorDay(k);return !!d&&d.id===OPERATOR_STATE.activeDayId&&!d.submitted;}
 // 'off', 'missed' (a past day with nothing logged), or '' for a logged, open or future day. Days before the
 // first operator day the app ever kept are not missed: the app was not in use yet.
-function firstOperatorDate(){var min=null;(OPERATOR_STATE.order||[]).forEach(function(id){var d=OPERATOR_STATE.days[id];var l=d&&canonicalDate(d.labelDate);if(l&&(min===null||l<min))min=l;});return min;}
+function firstOperatorDate(){if(operatorLookup())return OPERATOR_LOOKUP.first;var min=null;(OPERATOR_STATE.order||[]).forEach(function(id){var d=OPERATOR_STATE.days[id];var l=d&&canonicalDate(d.labelDate);if(l&&(min===null||l<min))min=l;});return min;}
 // Round 36 (heavy C5): an empty setup day adds no grade, gap question or missed streak day.
 // Legacy-only logs and task completions can predate the earliest kept operator day.
 // Reuse the legacy date-key scan; keep() invalidates this history floor on save, day or minute changes.
@@ -3085,6 +3105,9 @@ function weekGrade(keys,pend,quietRv,bthDone,asIfShut){
 function gapGymOpen(k){var lg=gapLogAt(k);return k<todayKey()&&!lg.off&&!gymDone(lg)&&gapGymPlanned(k)&&!gapGymMoved(k)&&!gapGymWeekShut(k)&&!gapGymWeek(k);}
 function gapGymDueLabel(k){var due=gapGymWeekDue(k);return due===todayKey()?'today':'by '+dayLabel(due);}
 function renderWeekReview(){
+  return operatorReadPass(renderWeekReviewContent);
+}
+function renderWeekReviewContent(){
   var pend=gapPending(),quietRv=gapQuietGraded(),bthDone=hubDoneDayMap(),keys=weekKeys(reviewOffset),logs=keys.map(function(k){return{key:k,log:getLog(k)};}).filter(function(d){return !d.log.off&&(!dayInProgress(d.key)||gradeHasData(d.log,d.key));});
   var loggedDays=logs.filter(function(d){return gradeHasData(d.log,d.key);}).length,offWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&!lg.offAuto;}).length,lapsedWk=keys.filter(function(k){var lg=getLog(k);return lg.off&&lg.offAuto;}).length;
   var listLate='';if(reviewOffset===0){var llv=rankView(),llToday=ckToday(),llOld=llv.ranked.filter(function(t){return rankLateBy(t,llToday)>0;}),llN=llOld.length,llB=llv.oldBehind.filter(function(t){return rankLateBy(t,llToday)>0;}).length,llDead=llOld.filter(function(t){var d=rankDue(t);return !!d&&rankDays(llToday,d)>=RANK_DEAD_DAYS;}).length;if(llN)listLate='<div class="input-sub" id="review-list-late" style="margin-top:6px;line-height:1.5;">'+(loggedDays<2?'Your list: ':'This grade is your habits, not your list. ')+llN+(llN===1?' task is':' tasks are')+(llDead===llN?' 3+ weeks late':' more than a week late'+(llDead?', '+llDead+' of them 3+ weeks':''))+'. '+(llB===llN?(llN===1?'It is':'They are')+' under OLD on Today.':llB?llB+(llB===1?' waits':' wait')+' under OLD on Today.':(llN===1?'It is':'They are')+' on your list on Today.')+'</div>';}
