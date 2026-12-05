@@ -321,7 +321,7 @@ test('U14 hubApi: no key, offline and server errors resolve quietly; only a refu
   c.srv.offline=false;c.srv.routes['POST /rank']=()=>[500,{error:'boom'}];const r=await c.hubApi('POST','/rank',{id:'x'});assert.equal(r.status,500);assert.equal(c.hubSyncState,'');
   c.storage.set('bth_hub_sync_v1',JSON.stringify({key:'w'.repeat(24)}));assert.equal(await c.hubApi('POST','/rank',{id:'x'}),null);assert.equal(c.hubSyncState,'bad-key');
   const off=app(migrated,undefined,{sync:false});assert.equal(await off.hubApi('GET','/goals'),null);assert.equal(off.srv.calls.length,0,'no key, no call');
-  assert.equal(c.jsArg("a'b\"c<d>e)f;g blk_1@google.com"),'abcdefgblk_1@google.com','ids in an onclick are plain characters only');
+  assert.equal(c.jsArg("a'b\"c<d>e)f;g blk_1@built-to-hoop.com"),'abcdefgblk_1@built-to-hoop.com','ids in an onclick are plain characters only');
 });
 
 test('U15 the yesterday view keeps its read-only shape: no cockpit, habits disabled, the amber hero up top',()=>{

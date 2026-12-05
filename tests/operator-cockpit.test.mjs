@@ -25,10 +25,10 @@ const task=(id,extra={})=>({id,title:id,when:{start:'',end:''},steps:[],links:[]
 
 test('C1 hubClean keeps the cockpit fields, cleans junk, and dates a 1 AM start on the night before',()=>{
   const c=app();
-  const t=plain(c.hubClean({id:'hub-a',title:'A',when:{start:'2026-11-24T01:00:00-05:00',end:'2026-11-24T01:30:00-05:00'},importance:'money',rankOverride:'12.5',estimateMin:'45',source:'voice',blockEventId:'evt_1@google.com',calEventId:'<script>',fieldsAt:{rank:'2026-11-18T10:00:00Z',place:'nope',x:'2026-11-18T10:00:00Z'},needsPlace:true,doneAt:'garbage'}));
+  const t=plain(c.hubClean({id:'hub-a',title:'A',when:{start:'2026-11-24T01:00:00-05:00',end:'2026-11-24T01:30:00-05:00'},importance:'money',rankOverride:'12.5',estimateMin:'45',source:'voice',blockEventId:'evt_1@built-to-hoop.com',calEventId:'<script>',fieldsAt:{rank:'2026-11-18T10:00:00Z',place:'nope',x:'2026-11-18T10:00:00Z'},needsPlace:true,doneAt:'garbage'}));
   assert.equal(t.date,'2026-11-23','01:00 belongs to the operator day that started the evening before');
   assert.equal(t.importance,'money');assert.equal(t.rankOverride,12.5);assert.equal(t.estimateMin,45);assert.equal(t.source,'voice');
-  assert.equal(t.blockEventId,'evt_1@google.com');assert.equal(t.calEventId,'','unsafe id dropped');
+  assert.equal(t.blockEventId,'evt_1@built-to-hoop.com');assert.equal(t.calEventId,'','unsafe id dropped');
   assert.deepEqual(t.fieldsAt,{rank:'2026-11-18T10:00:00Z'});assert.equal(t.needsPlace,true);assert.equal(t.doneAt,'');
   const d=plain(c.hubClean({id:'hub-b',title:'B',importance:'HIGH',rankOverride:'x',estimateMin:9999,source:'evil',steps:[{text:'one',min:20},{text:'two',min:25}]}));
   assert.equal(d.importance,'normal');assert.equal(d.rankOverride,null);assert.equal(d.estimateMin,480);assert.equal(d.source,'link');assert.equal(d.date,'');
