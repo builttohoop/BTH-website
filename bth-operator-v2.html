@@ -1276,7 +1276,7 @@ function hubFormHtml(){
     +'<input id="hub-donewhen" '+inp+' aria-label="Done when" placeholder="Done when (optional)" value="'+v('doneWhen')+'" oninput="hubDraft.doneWhen=this.value">'
     +'<button class="btn-primary" style="margin-top:6px;" onclick="hubAddSave()">SAVE TASK</button><button class="btn-secondary" style="margin-top:6px;" onclick="hubOpenForm(null)">CANCEL</button></div>';
 }
-function hubOpenForm(kind){hubForm=hubForm===kind?null:kind;if(!hubForm)hubDraft={};else if(kind==='add'&&!hubDraft.date)hubDraft.date=dateKey(new Date());renderToday();var f=document.getElementById(kind==='paste'?'hub-paste':kind==='sync'?'hub-sync':'hub-title');if(f)try{f.focus();}catch(e){}}
+function hubOpenForm(kind){hubForm=hubForm===kind?null:kind;if(!hubForm)hubDraft={};else if(kind==='add'&&!hubDraft.date)hubDraft.date=todayKey();renderToday();var f=document.getElementById(kind==='paste'?'hub-paste':kind==='sync'?'hub-sync':'hub-title');if(f)try{f.focus();}catch(e){}}
 function hubSlug(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'task';}
 // Builds a task from the form. Returns the saved task, or null with a toast saying what is missing.
 function hubAddSave(){
