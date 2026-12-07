@@ -57,12 +57,47 @@ function scan(file) {
   }
 }
 
+// Checkout links: every buy.stripe.com link on a page must be a key of STRIPE_LINK_MAP in SOURCE
+// (parsed from the file, never hard-coded here). A query string or fragment is ignored, the same
+// way stripePropsFromHref() in the tracking file ignores it.
+function knownPaymentLinks() {
+  const text = readFileSync(SOURCE, 'utf8');
+  const start = text.search(/STRIPE_LINK_MAP\s*=\s*\{/);
+  if (start === -1) throw new Error(`STRIPE_LINK_MAP not found in ${SOURCE}`);
+  const end = text.indexOf('\n  };', start);
+  const block = text.slice(start, end === -1 ? undefined : end);
+  const keys = new Set([...block.matchAll(/["'](https:\/\/buy\.stripe\.com\/[^"'\s?#]+)["']\s*:/g)].map((m) => m[1]));
+  if (keys.size === 0) throw new Error(`STRIPE_LINK_MAP in ${SOURCE} has no buy.stripe.com keys (a vacuous pass is refused)`);
+  return keys;
+}
+
+function unknownPaymentLinks(files, known) {
+  const bad = [];
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/https?:\/\/buy\.stripe\.com\/[^"'\s<>)?#\\]+/g)) {
+      const link = match[0].replace(/^http:/, 'https:');
+      if (!known.has(link)) bad.push(`${file}:${text.slice(0, match.index).split('\n').length} ${match[0]}`);
+    }
+  }
+  return bad;
+}
+
 try {
   // IDs in SOURCE participate in the same set, so any page disagreement fails.
   scan(SOURCE);
   const files = htmlFiles('.');
   if (files.length === 0) throw new Error('no HTML pages found from the repository root');
   for (const file of files) scan(file);
+  const known = knownPaymentLinks();
+  const unknown = unknownPaymentLinks(files, known);
+  if (unknown.length === 0) {
+    console.log(`PASS: every buy.stripe.com link is one of the ${known.size} payment links in STRIPE_LINK_MAP`);
+  } else {
+    console.error(`FAIL: ${unknown.length} checkout link(s) are not in STRIPE_LINK_MAP (${SOURCE}).`);
+    for (const entry of unknown) console.error(`  ${entry}`);
+    process.exitCode = 1;
+  }
   console.log(`scanned ${files.length} HTML pages + ${SOURCE}`);
   for (const family of families) {
     if (family.ids.size === 1) {
