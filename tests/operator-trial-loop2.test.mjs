@@ -101,7 +101,8 @@ test('L2-O3 a gym day without the gym is penalized; a frozen gymDay wins over th
   assert.ok(c.scoreDay({...DONE,protein:'200',gymDay:true},'2026-11-17')<100,'frozen at close: a gym day');
 });
 test('L2-O3 a week with no protein entries is not penalized and shows Protein — (ISS-0547, ISS-0460)',()=>{
-  const c=app({bth_schedule:MWF},'2026-11-21T21:00:00-05:00');
+  // Opened Thursday, so no day this week is missed yet (a missed day counts as 0 since round 7).
+  const c=app({bth_schedule:MWF},'2026-11-19T21:00:00-05:00');
   for(const k of ['2026-11-16','2026-11-17','2026-11-18']){const d=c.ensureOperatorDay(k);d.submitted=true;c.setLog(d.id,{...DONE,gym:true});}
   const r=c.renderWeekReview();
   assert.match(r,/Protein —\/15/);
