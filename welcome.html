@@ -81,10 +81,13 @@
     function fire(p) {
       var txn = String(p.transaction_id || "");
       if (!txn || alreadyFired(txn)) return;
-      markFired(txn);
 
+      // $0 is never a paid sale (comp, trial, 100%-off) and a broken value is not one
+      // either. Mail OS already drops these server-side; the browser must not count them
+      // as revenue in GA4, Meta or TikTok. Return without marking, without firing.
       var value = Number(p.value);
-      if (!isFinite(value) || value < 0) value = 0;
+      if (!isFinite(value) || value <= 0) return;
+      markFired(txn);
       var currency = String(p.currency || "USD").toUpperCase();
       var itemId = String(p.item_id || "stay-ready");
       var itemName = String(p.item_name || "BTH Stay Ready");
