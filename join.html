@@ -350,6 +350,8 @@ footer { padding:48px 52px; max-width:1180px; margin:0 auto; display:flex; justi
     fd.append("source", "checkout_intent");
     fd.append("consent_version", "bth-checkout-intent-v1");
     fd.append("signup_url", String(window.location.href || "").split("#")[0]);
+    // BTH-0090 (approval #126): JS proof for Mail OS's bot check — ms since page load.
+    try { fd.append("bth_elapsed", String(Math.round(window.performance.now()))); } catch (e) {}
     var cid = gaCid();
     if (cid) fd.append("ga_client_id", cid);
     var rec = clickRec();
