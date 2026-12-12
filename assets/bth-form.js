@@ -248,6 +248,18 @@
   // The worker re-validates both and drops anything malformed.
   var META_BROWSER_ID = /^fb\.\d\.\d{10,16}\.[A-Za-z0-9_.-]{1,450}$/;
 
+  // BTH-0090: ms since this page began loading (performance.now is relative to the
+  // navigation, so a wrong device clock cannot skew it). Script-load fallback otherwise.
+  var BTH_LOADED_AT = Date.now();
+  function bthElapsedMs() {
+    try {
+      if (window.performance && typeof window.performance.now === "function") {
+        return String(Math.round(window.performance.now()));
+      }
+    } catch (e) {}
+    return String(Date.now() - BTH_LOADED_AT);
+  }
+
   function metaCookie(name) {
     try {
       var parts = document.cookie ? document.cookie.split(";") : [];
@@ -358,6 +370,10 @@
       // This form passes the worker's event_id to the pixel as eventID, so it asks for the
       // server Lead. An older cached form never sends this and never gets an unpaired one.
       formData.set("meta_dedupe", "1");
+      // BTH-0090 (approval #126): proof this submit came through our JS, not a raw form
+      // post. ms from page load to submit, on the visitor's own clock; Mail OS drops a
+      // submit without it, or one faster than a person can fill the form.
+      formData.set("bth_elapsed", bthElapsedMs());
 
       fetch(form.action, { method: "POST", body: formData })
         .then(function (res) {
