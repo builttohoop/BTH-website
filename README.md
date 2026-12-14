@@ -3,7 +3,7 @@
 Live site: **https://built-to-hoop.com**
 Repo: `builttohoop/BTH-website` → GitHub Pages
 
-Static HTML/CSS/JS. No build pipeline. Edit files, push to `main`, site updates in ~60 seconds.
+Static HTML/CSS/JS. No build pipeline. Changes ship by pull request into `main` (never a direct push); the site updates about 60 seconds after the PR lands.
 
 > ⚠️ **Business facts below (tier prices, the Gumroad products table) may be stale.**
 > Pricing/offer changes and the **GUMROAD-OFF cutover** (owned Mail OS licensing + Stripe replacing
@@ -116,7 +116,7 @@ git add <files>
 git commit -m "your message"
 git push -u origin my-change
 gh pr create --repo builttohoop/BTH-website --base main
-gh pr merge my-change --repo builttohoop/BTH-website --merge   # only once validate + leak-scan are green
+# Landing the PR is the owner's step. Agents follow the bth-brain judge (scripts/bth-pr-ready.sh) and never land a customer page themselves.
 ```
 
 Green-only (Ty's ruling, 2026-10-04): a PR merges once its required checks, `validate` and `leak-scan`, pass.
