@@ -39,9 +39,16 @@ const A_PAGES = [
     title: 'Adult Basketball Training — Built to Hoop',
     sub: 'You still hoop. Your training should fit that. Five free days that work your <strong>hips, ankles and legs</strong> for the grown game.',
     bullets: ['Made for hoopers past 25 who still play', '15 to 30 minutes a day, around work and family', 'No gym needed for the first three days', 'Free to start — no card, no trial'],
+    values: [
+      ['Five Free Days', 'One session a day for five days, 15 to 30 minutes each. Free.'],
+      ['Built By A Hooper', 'Made by a player who still hoops. Every session exists because the game asks for it.'],
+      ['No Gym For Three Days', 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.'],
+    ],
+    whyEyebrow: 'Why Start Here',
+    whyH2: 'Adult Basketball Training<br>Built For <span class="gold">The Grown Game.</span>',
     whyParas: [
       'Adult basketball training is a different problem than training a teenager. You are not chasing a roster spot. You are trying to keep playing for years, not seasons. BTH is built around that, not a college strength-and-conditioning template.',
-      'The free 5-Day Reset gives you a real dose of that approach: sessions that respect a full-time job and a family, built around what a pickup game leans on most: ankles, hips, legs and core.',
+      'The free 5-Day Reset is built around that approach: sessions that respect a full-time job and a family, built around what a pickup game leans on most: ankles, hips, legs and core.',
     ],
     faq: [
       { q: 'What makes this adult basketball training instead of just basketball training?', a: 'The sessions are built around the time you actually have, 15 to 30 minutes, not two-hour college practices, and they work on the hips, ankles and legs a pickup game leans on.' },
@@ -276,13 +283,19 @@ const R_PAGES = [
     title: 'Basketball Explosiveness: Free 5-Day Reset — Built to Hoop',
     sub: 'For hoopers who lift and want to move faster. <strong>Five free days</strong> that start with the hips, build leg strength on Day 4 and finish with power work on Day 5.',
     bullets: ['Hip work first, then leg strength and power', 'For the hooper training speed, not chasing a dunk', '15 to 30 minutes a day', 'Free to start — no card, no trial'],
+    values: [
+      ['Five Free Days', 'One session a day for five days, 15 to 30 minutes each. Free.'],
+      ['Built By A Hooper', 'Made by a player who still hoops. Every session exists because the game asks for it.'],
+      ['No Gym For Three Days', 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.'],
+    ],
+    whyEyebrow: 'Why Start Here',
     whyH2: 'Strength Is Half Of It.<br><span class="gold">Train It Fast.</span>',
     whyParas: [
       'Long days in a chair can leave the hips that drive the first step tight, and strength built slowly in the gym does not always show up as speed. Both are trainable.',
-      'The free 5-Day Reset covers both: hip mobility on Day 1, leg strength on Day 4 and power work on Day 5. No overnight-inches promises, just honest training that builds with consistent work.',
+      'The free 5-Day Reset covers both: hip mobility on Day 1, leg strength on Day 4 and power work on Day 5. Five days is a start. Strength and power build with steady work.',
     ],
     faq: [
-      { q: 'Is this a vertical jump program?', a: 'No — BTH is a complete training system and jump work is one piece of it. If you want a dunk-in-30-days promise, that is a different corner of the internet. This is the base that real explosiveness is built on.' },
+      { q: 'Is this a vertical jump program?', a: 'No. Jump work is one piece of BTH, not the whole of it. If you want a dunk-in-30-days promise, that is a different corner of the internet. This is the base that real explosiveness is built on.' },
       { q: 'I sit at a desk all day. Does that matter?', a: 'For a lot of hoopers it is part of it. Hip position and mobility feed into the first step, and long sitting can work against both. Day 1 starts with the hips, and Days 4 and 5 build leg strength and power on top. It is not the only factor, and everyone is different.' },
       { q: 'How fast will I feel a difference?', a: 'Five days is a start, not a result. You will know what the work feels like and have a routine to keep going. Any gain in strength or power builds over weeks of steady training, and it varies from person to person.' },
       { q: 'What do I need?', a: 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.' },
@@ -476,7 +489,7 @@ ${SEGMENT_FIELDSET}${p.lane ? LANE_NOTICE : ''}
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then a short weekly note. Unsubscribe anytime.</p>
+    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then ${p.lane ? 'occasional emails from Built to Hoop' : 'a short weekly note'}. Unsubscribe anytime.</p>
   </div>`;
 
 const offerCardB = () => `<div class="form-card member" id="join">
@@ -604,7 +617,7 @@ const page = (p, kind) => `${head(p)}
 </section>
 ${kind === 'B' ? freeStartB(p) + '\n' : ''}${storyBand()}
 ${whySection(p)}
-${valueStrip(kind === 'A' ? A_VALUES : B_VALUES, kind === 'A' ? "What's Inside The System" : "What's Inside The Membership")}
+${valueStrip(kind === 'A' ? (p.values ?? A_VALUES) : B_VALUES, kind === 'A' ? (p.lane ? "What's Inside" : "What's Inside The System") : "What's Inside The Membership")}
 ${faqSection(p)}
 <footer>
   <a class="foot-logo" href="../index.html">Built <span>to</span> Hoop</a>
