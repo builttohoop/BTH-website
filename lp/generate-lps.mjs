@@ -23,7 +23,7 @@ const A_PAGES = [
     slug: 'basketball-training-program', eyebrow: 'The System', h1: 'Basketball Training <span class="gold">Program</span>', keyword: 'basketball training program',
     title: 'Basketball Training Program — Built to Hoop',
     sub: 'A structured training system for hoopers — skill, strength, mobility, jump work and recovery in <strong>one plan</strong>. Start with five free days and feel the difference before you commit to anything.',
-    bullets: ['A clear plan for every training day', 'One focused protocol a day — 10 to 20 minutes', 'Built by a hooper who still plays', 'Free to start — no card, no trial'],
+    bullets: ['A clear plan for every training day', 'One focused protocol a day — 15 to 30 minutes', 'Built by a hooper who still plays', 'Free to start — no card, no trial'],
     whyParas: [
       'Most guys looking for a real basketball training program end up with a folder of scattered YouTube workouts — no order, no progression, no way to know if it is working. BTH is built as an actual program: each day has one job, and the days stack on each other instead of repeating the same generic circuit.',
       'The free 5-Day Reset is the first week of that program, not a watered-down teaser. You get skill work, strength work, mobility and a jump-focused day — the same categories the full training system runs on, just compressed into five sessions you can finish before your next pickup run.',
@@ -44,7 +44,7 @@ const A_PAGES = [
       'The free 5-Day Reset gives you a real dose of that adult basketball training approach: short sessions that respect a full-time job and a family, focused on the exact things that break down first for grown hoopers — ankles, knees, hips, and the burst that quietly disappears in your 30s.',
     ],
     faq: [
-      { q: 'What makes this adult basketball training instead of just basketball training?', a: 'The sessions are built for recovery capacity and time you actually have — 10 to 20 minutes, not two-hour college practices — and they target the joints and movement patterns that wear down first once you are past 25.' },
+      { q: 'What makes this adult basketball training instead of just basketball training?', a: 'The sessions are built for recovery capacity and time you actually have — 15 to 30 minutes, not two-hour college practices — and they target the joints and movement patterns that wear down first once you are past 25.' },
       { q: 'I have not trained seriously in years — can I still start here?', a: 'Yes. The first three days need zero equipment and no training background. It is built as an on-ramp, not a tryout.' },
       { q: 'Will this help me play without feeling beat up the next day?', a: 'That is the exact target — the mobility and recovery pieces exist specifically to cut down the next-day soreness that keeps guys off the court.' },
     ],
@@ -52,7 +52,7 @@ const A_PAGES = [
   {
     slug: 'basketball-training-for-adults', eyebrow: 'Past 25 And Still Playing', h1: 'Basketball Training <span class="gold">For Adults</span>', keyword: 'basketball training for adults',
     title: 'Basketball Training For Adults — Built to Hoop',
-    sub: 'Training built for adults who still play — not youth drills, not influencer workouts. Start with the free 5-Day Reset and rebuild your base in <strong>under 20 minutes a day</strong>.',
+    sub: 'Training built for adults who still play — not youth drills, not influencer workouts. Start with the free 5-Day Reset and rebuild your base in <strong>15 to 30 minutes a day</strong>.',
     bullets: ['No youth drills, no fluff — adult training', 'One focused protocol a day', 'Runs alongside your pickup schedule', 'Free to start — no card, no trial'],
     whyParas: [
       'Search "basketball training" and you get youth AAU circuits and shooting-form influencers. Basketball training for adults needs a different starting point — you already know the game, what you are missing is the physical base that lets your body keep up with it.',
@@ -60,7 +60,7 @@ const A_PAGES = [
     ],
     faq: [
       { q: 'Is this basketball training for adults or is it just youth drills relabeled?', a: 'It is built from the ground up for grown players — no cone drills or youth-camp filler, just the strength, mobility and jump work an adult body actually needs.' },
-      { q: 'How much time does it take?', a: 'Under 20 minutes a day. It is designed to fit before or after work, not replace your evening.' },
+      { q: 'How much time does it take?', a: '15 to 30 minutes a day. Days 1 and 2 run 15 to 20; Day 4 is the longest at 25 to 30. It is designed to fit before or after work, not replace your evening.' },
       { q: 'Do I need to stop playing pickup while I do this?', a: 'No — it is built to run alongside your regular games, not instead of them.' },
     ],
   },
@@ -98,10 +98,10 @@ const A_PAGES = [
     slug: 'basketball-workouts-at-home', eyebrow: 'No Gym Needed', h1: 'Basketball Workouts <span class="gold">At Home</span>', keyword: 'basketball workouts at home',
     title: 'Basketball Workouts At Home — Built to Hoop',
     sub: 'Living-room-sized workouts that keep you game-ready. The first three days of the free Reset need <strong>zero equipment</strong>.',
-    bullets: ['Zero gym for the first three days', 'Minimal space, real work', '10 to 20 minutes a day', 'Free to start — no card, no trial'],
+    bullets: ['Zero gym for the first three days', 'Minimal space, real work', '15 to 30 minutes a day', 'Free to start — no card, no trial'],
     whyParas: [
       'Basketball workouts at home have to solve for two things most gym programs ignore: space and equipment. BTH\'s sessions are built to run in a living room, a garage, or a hotel room — nothing that needs a squat rack or a full weight stack.',
-      'The free 5-Day Reset opens with three straight days that need zero equipment at all — just floor space and 10 to 20 minutes. That is intentional: the goal is to remove every excuse between you and actually training, not add another barrier.',
+      'The free 5-Day Reset opens with three straight days that need zero equipment at all — just floor space and 15 to 25 minutes a day. That is intentional: the goal is to remove every excuse between you and actually training, not add another barrier.',
     ],
     faq: [
       { q: 'Can I really do basketball workouts at home with no equipment?', a: 'Yes — the first three days of the Reset use bodyweight only. Days 4 and 5 use minimal gear, and you can substitute if you do not have it.' },
@@ -213,7 +213,7 @@ const R_PAGES = [
     slug: 'basketball-comeback-reset', eyebrow: 'The Comeback', h1: 'Coming Back To <span class="gold">Basketball?</span>', keyword: 'getting back into basketball',
     title: 'Getting Back Into Basketball — Built to Hoop',
     sub: 'Years off, first run back, legs gone by game two. The free 5-Day Reset starts rebuilding the base — <strong>legs, wind, ankles, first step</strong> — working toward the game feeling like yours again.',
-    bullets: ['Built for the hooper coming back, not the one who never left', 'Five days, 10–20 minutes each — an on-ramp, not a tryout', 'Zero equipment for the first three days', 'Free to start — no card, no trial'],
+    bullets: ['Built for the hooper coming back, not the one who never left', 'Five days, 15–30 minutes each — an on-ramp, not a tryout', 'Zero equipment for the first three days', 'Free to start — no card, no trial'],
     whyParas: [
       'Getting back into basketball as an adult is its own problem. You still know how to play — what quit on you is the body underneath it: the wind, the legs, the ankles that used to take a bad landing without a second thought. Jumping straight back into full runs is how comebacks end in week two.',
       'The free 5-Day Reset is the on-ramp: five short sessions that rebuild the base in order — movement first, then strength, then the spring. You can run it the same week you start playing again. It meets you where the layoff left you, and it is free because the first week back should not cost anything.',
@@ -228,7 +228,7 @@ const R_PAGES = [
     slug: 'basketball-knee-reset', eyebrow: 'For Cranky Knees', h1: 'Knees Complaining After <span class="gold">Basketball?</span>', keyword: 'knee pain playing basketball',
     title: 'Knee-Friendly Basketball Training — Built to Hoop',
     sub: 'Stairs the morning after. Sitting out the third game. Training built for hoopers whose knees are loud — <strong>strength and movement work that respects them</strong>. Start with five free days.',
-    bullets: ['Training built around cranky knees, not through them', 'Strength and landing work hoopers actually need', 'Short sessions — 10 to 20 minutes a day', 'Free to start — no card, no trial'],
+    bullets: ['Training built around cranky knees, not through them', 'Strength and landing work hoopers actually need', 'Focused sessions — 15 to 30 minutes a day', 'Free to start — no card, no trial'],
     whyParas: [
       'Most hoopers with loud knees get two options: stop playing, or keep playing and ice it after. BTH takes the third road — build the legs, hips and landing mechanics so the load your knees take every run has somewhere else to go. That is a training problem, and training is what BTH does.',
       `The free 5-Day Reset starts that work: movement quality first, then strength the joints can trust. ${TRAINING_NOT_TREATMENT}`,
@@ -296,7 +296,7 @@ const R_PAGES = [
     slug: 'basketball-after-injury-reset', eyebrow: 'After Time Out', h1: 'Cleared To Train <span class="gold">Again?</span>', keyword: 'basketball conditioning after injury',
     title: 'Basketball Conditioning After Time Off — Built to Hoop',
     sub: 'Time out takes the base before it takes the skill — wind, legs, ankles. Once you have been cleared to train, the free 5-Day Reset rebuilds conditioning in order. <strong>This is training, not treatment.</strong>',
-    bullets: ['For hoopers already cleared to train — not a rehab program', 'Rebuilds conditioning in order: movement, then strength, then spring', 'Five days, 10–20 minutes each — starts at the bottom on purpose', 'Free to start — no card, no trial'],
+    bullets: ['For hoopers already cleared to train — not a rehab program', 'Rebuilds conditioning in order: movement, then strength, then spring', 'Five days, 15–30 minutes each — starts at the bottom on purpose', 'Free to start — no card, no trial'],
     whyParas: [
       'Time off the court takes the base before it takes the skill. The handle comes back inside a week; the wind, the legs and the ankles take a lot longer, and walking straight back into full runs is how one layoff turns into the next one. That gap is a conditioning problem — and conditioning is a training problem.',
       `The free 5-Day Reset is the on-ramp for exactly that: five short sessions that rebuild in order — movement quality first, then strength, then the spring. ${TRAINING_NOT_TREATMENT}`,
@@ -566,7 +566,7 @@ ${p.faq.map(({ q, a }) => `    <div class="faq-item">\n      <h3 class="faq-q">$
 </section>`;
 
 const A_VALUES = [
-  ['Five Free Days', 'The 5-Day Reset is a real piece of the system, free. One focused protocol a day, 10–20 minutes.'],
+  ['Five Free Days', 'The 5-Day Reset is a real piece of the system, free. One focused protocol a day, 15–30 minutes.'],
   ['Built By A Hooper', 'Made by a player who still hoops — not a content farm. Every session exists because the game asks for it.'],
   ['No Gym Required', 'The first three days need zero equipment. Train in your living room, hotel room, or the gym.'],
 ];
