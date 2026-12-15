@@ -35,18 +35,20 @@ const A_PAGES = [
     ],
   },
   {
-    slug: 'adult-basketball-training', eyebrow: 'For The Grown Game', h1: 'Adult Basketball <span class="gold">Training</span>', keyword: 'adult basketball training',
+    slug: 'adult-basketball-training', lane: true, eyebrow: 'For The Grown Game', h1: 'Adult Basketball <span class="gold">Training</span>', keyword: 'adult basketball training',
     title: 'Adult Basketball Training — Built to Hoop',
-    sub: 'You still hoop. Your training should respect that — and respect that you are not 19 anymore. Five free days to get your <strong>legs, ankles and game speed</strong> back.',
-    bullets: ['Made for hoopers past 25 who still play', 'Short sessions that fit work and family life', 'Zero gym needed for the first three days', 'Free to start — no card, no trial'],
+    sub: 'You still hoop. Your training should fit that. Five free days that work your <strong>hips, ankles and legs</strong> for the grown game.',
+    bullets: ['Made for hoopers past 25 who still play', '15 to 30 minutes a day, around work and family', 'No gym needed for the first three days', 'Free to start — no card, no trial'],
     whyParas: [
-      'Adult basketball training is a different problem than training a teenager. You are not chasing a roster spot — you are trying to survive a two-hour run, hold up the next morning, and keep playing for years, not seasons. BTH is built around that reality, not a college-strength-and-conditioning template.',
-      'The free 5-Day Reset gives you a real dose of that adult basketball training approach: short sessions that respect a full-time job and a family, focused on the exact things that break down first for grown hoopers — ankles, knees, hips, and the burst that quietly disappears in your 30s.',
+      'Adult basketball training is a different problem than training a teenager. You are not chasing a roster spot. You are trying to keep playing for years, not seasons. BTH is built around that, not a college strength-and-conditioning template.',
+      'The free 5-Day Reset gives you a real dose of that approach: sessions that respect a full-time job and a family, built around what a pickup game leans on most: ankles, hips, legs and core.',
     ],
     faq: [
-      { q: 'What makes this adult basketball training instead of just basketball training?', a: 'The sessions are built for recovery capacity and time you actually have — 15 to 30 minutes, not two-hour college practices — and they target the joints and movement patterns that wear down first once you are past 25.' },
-      { q: 'I have not trained seriously in years — can I still start here?', a: 'Yes. The first three days need zero equipment and no training background. It is built as an on-ramp, not a tryout.' },
-      { q: 'Will this help me play without feeling beat up the next day?', a: 'That is the exact target — the mobility and recovery pieces exist specifically to cut down the next-day soreness that keeps guys off the court.' },
+      { q: 'What makes this adult basketball training instead of just basketball training?', a: 'The sessions are built around the time you actually have, 15 to 30 minutes, not two-hour college practices, and they work on the hips, ankles and legs a pickup game leans on.' },
+      { q: 'I have not trained seriously in years — can I still start here?', a: 'Yes. You do not need a training background. It is built as an on-ramp, not a tryout.' },
+      { q: 'What do I need?', a: 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.' },
+      { q: 'What does the Reset actually work on?', a: 'Hip and ankle mobility, movement control, leg strength and a power day, across five sessions. It is a start, not a guarantee, and every body responds differently.' },
+      { q: 'Is this medical advice or treatment?', a: 'No. This is a basketball training routine, not medical advice or treatment. If you have an injury or a health concern, check with a doctor or PT before you start.' },
     ],
   },
   {
@@ -270,18 +272,21 @@ const R_PAGES = [
     ],
   },
   {
-    slug: 'basketball-explosiveness-reset', eyebrow: 'First Step, Second Wind', h1: 'Where Did The <span class="gold">Bounce</span> Go?', keyword: 'how to get my explosiveness back for basketball',
-    title: 'Get Your First Step Back — Built to Hoop',
-    sub: 'Nothing hurts — you are just slower off the floor than you used to be. Desk hips, untrained legs. <strong>Athleticism is not gone at 31. It is untrained.</strong> Five free days to start it back.',
-    bullets: ['Hip mobility and leg drive, trained together', 'For the hooper losing his lift, not chasing a dunk', 'Runs alongside your normal pickup schedule', 'Free to start — no card, no trial'],
+    slug: 'basketball-explosiveness-reset', lane: true, eyebrow: 'First Step, Second Wind', h1: 'Strong In The Gym. <span class="gold">Quick</span> On The Court.', keyword: 'how to get my explosiveness back for basketball',
+    title: 'Basketball Explosiveness: Free 5-Day Reset — Built to Hoop',
+    sub: 'For hoopers who lift and want to move faster. <strong>Five free days</strong> that start with the hips, build leg strength on Day 4 and finish with power work on Day 5.',
+    bullets: ['Hip work first, then leg strength and power', 'For the hooper training speed, not chasing a dunk', '15 to 30 minutes a day', 'Free to start — no card, no trial'],
+    whyH2: 'Strength Is Half Of It.<br><span class="gold">Train It Fast.</span>',
     whyParas: [
-      'The first step does not vanish at 30 — it gets buried. Nine hours a day in a chair locks the hips that drive it, and legs that only get game minutes stop producing force. That is not age being undefeated; that is a body running on zero training input. Both of those are trainable.',
-      'The free 5-Day Reset starts both: hip mobility work that unlocks what sitting took, and leg work that reminds your legs what producing force feels like. No overnight-inches promises — honest training that compounds. Day 5 is the Power Reset, where it comes together.',
+      'Long days in a chair can leave the hips that drive the first step tight, and strength built slowly in the gym does not always show up as speed. Both are trainable.',
+      'The free 5-Day Reset covers both: hip mobility on Day 1, leg strength on Day 4 and power work on Day 5. No overnight-inches promises, just honest training that builds with consistent work.',
     ],
     faq: [
       { q: 'Is this a vertical jump program?', a: 'No — BTH is a complete training system and jump work is one piece of it. If you want a dunk-in-30-days promise, that is a different corner of the internet. This is the base that real explosiveness is built on.' },
-      { q: 'I sit at a desk all day. Is that really why I am slower?', a: 'It is a big part. Hip position and mobility drive the first step, and long sitting works directly against both. The Reset trains it directly.' },
-      { q: 'How fast will I feel a difference?', a: 'Most guys feel the difference in how they move within the five days. The lift itself compounds over weeks of consistent work — honest answer, no shortcuts.' },
+      { q: 'I sit at a desk all day. Does that matter?', a: 'For a lot of hoopers it is part of it. Hip position and mobility feed into the first step, and long sitting can work against both. Day 1 starts with the hips, and Days 4 and 5 build leg strength and power on top. It is not the only factor, and everyone is different.' },
+      { q: 'How fast will I feel a difference?', a: 'Five days is a start, not a result. You will know what the work feels like and have a routine to keep going. Any gain in strength or power builds over weeks of steady training, and it varies from person to person.' },
+      { q: 'What do I need?', a: 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.' },
+      { q: 'Is this medical advice or treatment?', a: 'No. This is a basketball training routine, not medical advice or treatment. If you have an injury or a health concern, check with a doctor or PT before you start.' },
     ],
   },
   // BTH-GOAL-0042 KW-14 (a) — Ty's ruling 2026-08-14: the injury-intent terms
@@ -445,9 +450,14 @@ const SEGMENT_FIELDSET = `      <fieldset class="bth-seg">
         </div>
       </fieldset>`;
 
+// Ad-lane pages (lane: true) carry a notice under the optional question and a footer without the
+// membership links. Every other page keeps the shared form and footer.
+const LANE_NOTICE = `
+      <p class="form-trust">Optional. Saved with your email and used to tailor your Day 1 note. If something hurts, check with a doctor or PT before you start. <a href="../privacy/" style="color:var(--gold-text);">Privacy</a></p>`;
+
 const formCardA = (p) => `<div class="form-card free" id="optin">
     <div class="form-h">Get The Free 5-Day Reset</div>
-    <p class="form-sub">Drop your email. The first day lands in your inbox <strong>within 5 minutes</strong>.</p>
+    <p class="form-sub">${p.lane ? 'Drop your email. <strong>Day 1 opens on the next page</strong>, and a copy lands in your inbox.' : 'Drop your email. The first day lands in your inbox <strong>within 5 minutes</strong>.'}</p>
     <form class="bth-mail-form" action="https://bth-mail-os.tyrell-38b.workers.dev/api/subscribe" method="post" novalidate data-bth-redirect="/thank-you.html">
       <div class="bth-field">
         <input type="text" name="name" placeholder="First name" autocomplete="given-name">
@@ -456,7 +466,7 @@ const formCardA = (p) => `<div class="form-card free" id="optin">
         <input type="email" name="email" placeholder="Email address" required autocomplete="email" id="bth-email-lp-${p.slug}">
         <p class="bth-field-error-msg"></p>
       </div>
-${SEGMENT_FIELDSET}
+${SEGMENT_FIELDSET}${p.lane ? LANE_NOTICE : ''}
       <input type="hidden" name="source" value="free_reset">
       <input type="hidden" name="sequence" value="free-reset-to-rise">
       <input type="hidden" name="consent_version" value="bth-email-consent-v1">
@@ -466,7 +476,7 @@ ${SEGMENT_FIELDSET}
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">No card, ever. No spam. No junk funnel. One email a day for 5 days, then a short weekly note. Unsubscribe anytime.</p>
+    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then a short weekly note. Unsubscribe anytime.</p>
   </div>`;
 
 const offerCardB = () => `<div class="form-card member" id="join">
@@ -552,8 +562,8 @@ const storyBand = () => `<section class="story-band">
 </section>`;
 
 const whySection = (p) => `<section class="lp-section">
-  <div class="lp-eyebrow">Why It Works</div>
-  <h2 class="lp-h2">${p.h1}<br>Built As <span class="gold">One System.</span></h2>
+  <div class="lp-eyebrow">${p.whyEyebrow ?? 'Why It Works'}</div>
+  <h2 class="lp-h2">${p.whyH2 ?? `${p.h1}<br>Built As <span class="gold">One System.</span>`}</h2>
 ${p.whyParas.map(t => `  <p class="lp-body">${t}</p>`).join('\n')}
 </section>`;
 
@@ -568,7 +578,7 @@ ${p.faq.map(({ q, a }) => `    <div class="faq-item">\n      <h3 class="faq-q">$
 const A_VALUES = [
   ['Five Free Days', 'The 5-Day Reset is a real piece of the system, free. One focused protocol a day, 15–30 minutes.'],
   ['Built By A Hooper', 'Made by a player who still hoops — not a content farm. Every session exists because the game asks for it.'],
-  ['No Gym Required', 'The first three days need zero equipment. Train in your living room, hotel room, or the gym.'],
+  ['No Gym For Three Days', 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.'],
 ];
 const B_VALUES = [
   ['Everything Included', 'Foundation Month, the Strength Block and every add-on track — one membership, one price.'],
@@ -601,9 +611,10 @@ ${faqSection(p)}
   <div class="foot-links">
     <a href="../index.html">Home</a>
     <a href="../reset.html">Free Reset</a>
-    <a href="../join.html">Join</a>
+${p.lane ? `    <a href="../about.html">About</a>
+    <a href="../privacy/">Privacy</a>` : `    <a href="../join.html">Join</a>
     <a href="../about.html">About</a>
-    <a href="../manage.html">Manage Membership</a>
+    <a href="../manage.html">Manage Membership</a>`}
   </div>
 </footer>
 </body>
