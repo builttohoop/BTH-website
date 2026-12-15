@@ -78,7 +78,7 @@ const A_PAGES = [
     faq: [
       { q: 'Is this online basketball training actually followable, or another course I will abandon?', a: 'It is delivered one day at a time by email — you cannot binge it and forget it, because the next session only shows up once you have had a day to work with the last one.' },
       { q: 'Do I need any equipment to train online with BTH?', a: 'The first three days need none. Later sessions use minimal gear you likely already have.' },
-      { q: 'Can I do this while traveling?', a: 'Yes — every session is built to run in a small space with no gym access required.' },
+      { q: 'Can I do this while traveling?', a: 'Days 1 to 3, yes: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell, and Day 5 needs a ball, a hoop and room to sprint.' },
     ],
   },
   {
@@ -106,7 +106,7 @@ const A_PAGES = [
       'The free 5-Day Reset opens with three straight days that need zero equipment at all — just floor space and 15 to 25 minutes a day. That is intentional: the goal is to remove every excuse between you and actually training, not add another barrier.',
     ],
     faq: [
-      { q: 'Can I really do basketball workouts at home with no equipment?', a: 'Yes — the first three days of the Reset use bodyweight only. Days 4 and 5 use minimal gear, and you can substitute if you do not have it.' },
+      { q: 'Can I really do basketball workouts at home with no equipment?', a: 'Yes — the first three days of the Reset use bodyweight only. Day 4 adds a dumbbell, and Day 5 needs a ball, a hoop and room to sprint.' },
       { q: 'How much space do I need?', a: 'Roughly a yoga mat\'s worth for the first three days. Day 4 adds a dumbbell, and Day 5\'s finisher needs a hoop and enough runway for a few short sprints — so you\'ll want more room for those last two days (a driveway, a court, or outside).' },
       { q: 'Is this enough on its own, or do I need a gym eventually?', a: 'The Reset stands on its own — that is the whole point of starting free.' },
     ],
@@ -138,7 +138,7 @@ const A_PAGES = [
     faq: [
       { q: 'Will this vertical jump training program actually add inches to my jump?', a: 'It builds the strength and mechanics that jump ability is made of — legs, hips, core, landing control. There is no overnight-inches promise here, honest training only.' },
       { q: 'Is jump training the whole program?', a: 'No — it is one day inside a five-day system that also covers skill, strength, mobility and recovery. Jump work built in isolation rarely holds up.' },
-      { q: 'Do I need a box or special equipment to start?', a: 'No — Day 5 is built to run with bodyweight and floor space, same as the rest of the Reset.' },
+      { q: 'Do I need a box or special equipment to start?', a: 'No box. Day 5 needs a ball, a hoop and room to sprint. Day 4 uses a dumbbell.' },
     ],
   },
 ];
@@ -453,7 +453,7 @@ const SEGMENT_FIELDSET = `      <fieldset class="bth-seg">
 // Ad-lane pages (lane: true) carry a notice under the optional question and a footer without the
 // membership links. Every other page keeps the shared form and footer.
 const LANE_NOTICE = `
-      <p class="form-trust">Optional. Saved with your email and used to tailor your Day 1 note. If something hurts, check with a doctor or PT before you start. <a href="../privacy/" style="color:var(--gold-text);">Privacy</a></p>`;
+      <p class="form-trust" style="margin:10px 0 14px;">Optional. Saved with your email and used to tailor your Day 1 note. If something hurts, check with a doctor or PT before you start. <a href="../privacy/" style="color:var(--gold-text);">Privacy</a></p>`;
 
 const formCardA = (p) => `<div class="form-card free" id="optin">
     <div class="form-h">Get The Free 5-Day Reset</div>
