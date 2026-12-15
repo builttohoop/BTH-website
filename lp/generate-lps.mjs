@@ -171,7 +171,7 @@ const A_PAGES = [
     storyParas: [
       'Built to Hoop comes from a hooper who still plays.',
       'Basketball movement works as a chain. The hips, ankles and legs have to work together.',
-      'That is why the Reset starts at the hips and keeps moving through the rest of the base.',
+      'That is why the Reset starts at the hips and keeps going through the ankles, legs and power work.',
     ],
   },
 ];
@@ -506,7 +506,7 @@ ${SEGMENT_FIELDSET}${p.lane ? LANE_NOTICE : ''}
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then a short weekly note. Unsubscribe anytime.</p>
+    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then ${p.lane ? 'occasional emails from Built to Hoop' : 'a short weekly note'}. Unsubscribe anytime.</p>
   </div>`;
 
 const offerCardB = () => `<div class="form-card member" id="join">
