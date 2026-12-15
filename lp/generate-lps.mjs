@@ -140,7 +140,7 @@ const A_PAGES = [
     ],
   },
   {
-    slug: 'basketball-hip-reset', lane: true, eyebrow: 'Start With The Hips', h1: 'Hip Mobility, <span class="gold">Built For Hoopers.</span>', h1: 'Stiff hips can cost a hooper their first step.', keyword: 'basketball hip mobility',
+    slug: 'basketball-hip-reset', lane: true, eyebrow: 'Start With The Hips', h1: 'Hip Mobility, <span class="gold">Built For Hoopers.</span>', keyword: 'basketball hip mobility',
     title: 'Basketball Hip Mobility: Free 5-Day Reset, Built to Hoop',
     sub: 'A free 5-day reset for basketball players that starts with the hips. <strong>15 to 30 minutes a day.</strong>',
     bullets: [
@@ -483,7 +483,7 @@ const SEGMENT_FIELDSET = `      <fieldset class="bth-seg">
 // Ad-lane pages (lane: true) carry a notice under the optional question and a footer without the
 // membership links. Every other page keeps the shared form and footer.
 const LANE_NOTICE = `
-      <p class="form-trust">Optional. Saved with your email and used to tailor your Day 1 note. If something hurts, check with a doctor or PT before you start. <a href="../privacy/" style="color:var(--gold-text);">Privacy</a></p>`;
+      <p class="form-trust" style="margin:10px 0 14px;">Optional. Saved with your email and used to tailor your Day 1 note. If something hurts, check with a doctor or PT before you start. <a href="../privacy/" style="color:var(--gold-text);">Privacy</a></p>`;
 
 const formCardA = (p) => `<div class="form-card free" id="optin">
     <div class="form-h">Get The Free 5-Day Reset</div>
@@ -638,7 +638,7 @@ const page = (p, kind) => `${head(p)}
 </section>
 ${kind === 'B' ? freeStartB(p) + '\n' : ''}${storyBand(p)}
 ${whySection(p)}
-${valueStrip(kind === 'A' ? (p.values ?? A_VALUES) : B_VALUES, kind === 'A' ? "What's Inside The System" : "What's Inside The Membership")}
+${valueStrip(kind === 'A' ? (p.values ?? A_VALUES) : B_VALUES, kind === 'A' ? (p.lane ? "What's Inside" : "What's Inside The System") : "What's Inside The Membership")}
 ${faqSection(p)}
 <footer>
   <a class="foot-logo" href="../index.html">Built <span>to</span> Hoop</a>
