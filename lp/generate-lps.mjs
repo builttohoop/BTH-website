@@ -139,6 +139,38 @@ const A_PAGES = [
       { q: 'Do I need a box or special equipment to start?', a: 'No — Day 5 is built to run with bodyweight and floor space, same as the rest of the Reset.' },
     ],
   },
+  {
+    slug: 'basketball-hip-reset', eyebrow: 'Start With The Hips', h1: 'Stiff hips can cost a hooper their first step.', keyword: 'basketball hip mobility',
+    title: 'Basketball Hip Mobility: Free 5-Day Reset, Built to Hoop',
+    sub: 'A free 5-day reset for basketball players that starts with the hips. <strong>15 to 30 minutes a day.</strong>',
+    bullets: [
+      'Build hip mobility that helps a hooper sit lower on defense and move out of a stance.',
+      'Five short sessions, one a day. Day 1 is the Hip Reset. The rest work the ankles and the other areas that wear down first.',
+      'The first three days work at home with no gym.',
+    ],
+    whyParas: [
+      'A lot of hoopers give their hips thirty seconds before a run and call it a warm-up.',
+      'Hips are involved in the first step, the slide and the jump, so mobility there is a good place to start.',
+      'The Reset is five days of simple work that helps a hooper identify which positions need more attention and introduces a routine to keep.',
+    ],
+    faq: [
+      { q: 'Is this medical advice or treatment?', a: 'No. This is a mobility and movement routine for hoopers, not medical advice or treatment. If an injury is involved, a qualified professional should evaluate it first.' },
+      { q: 'How long does it take?', a: '15 to 30 minutes a day for five days. Day 4 is the longest at 25 to 30 minutes.' },
+      { q: 'Does it need equipment?', a: 'The first three days need no gym, just floor space, a wall and a sturdy step. Days 4 and 5 add a dumbbell and room to move.' },
+      { q: 'What does it cost?', a: 'The 5-Day Reset is free.' },
+      { q: 'Who is it for?', a: 'Adult hoopers who play pickup or rec ball, or are getting back to it, and want to move better on the court.' },
+    ],
+    values: [
+      ['Five Free Days', 'The 5-Day Reset is a real piece of the system, free. One focused protocol a day, 15–30 minutes.'],
+      ['Built By A Hooper', 'Made by a player who still hoops — not a content farm. Every session exists because the game asks for it.'],
+      ['First Three Days, No Gym', 'Days 1 to 3 need floor space, a wall and a sturdy step. Days 4 and 5 add a dumbbell and room to move.'],
+    ],
+    storyParas: [
+      'Built to Hoop comes from a hooper who still plays.',
+      'Basketball movement works as a chain. The hips, ankles and legs have to work together.',
+      'That is why the Reset starts at the hips and keeps moving through the rest of the base.',
+    ],
+  },
 ];
 
 const B_PAGES = [
@@ -543,7 +575,11 @@ ${cards.map(([h, b]) => `  <div class="value-card"><h3><span>—</span>${h}</h3>
 // WHY THIS EXISTS — the compressed story band. STORY-DOCTRINE section 2: credential, chain,
 // still in it. One definition, all 18 LPs. Deliberately knee-free: these pages take paid
 // traffic and the knee never becomes a paid theme (FOUNDER-STORY section 4).
-const storyBand = () => `<section class="story-band">
+const storyBand = (p) => p.storyParas ? `<section class="story-band">
+  <div class="story-band-in">
+${p.storyParas.map(t => `    <p>${t}</p>`).join('\n')}
+  </div>
+</section>` : `<section class="story-band">
   <div class="story-band-in">
     <p class="cred">I got hurt bad enough that a clinic handed me pain pills and sent me home. Nobody trained me back.</p>
     <p>So I worked it out in order, on myself. The lower body is a chain — the weakest link goes first, and most programs train a body part instead of the chain.</p>
@@ -592,9 +628,9 @@ const page = (p, kind) => `${head(p)}
   </div>
   ${kind === 'A' ? formCardA(p) : offerCardB()}
 </section>
-${kind === 'B' ? freeStartB(p) + '\n' : ''}${storyBand()}
+${kind === 'B' ? freeStartB(p) + '\n' : ''}${storyBand(p)}
 ${whySection(p)}
-${valueStrip(kind === 'A' ? A_VALUES : B_VALUES, kind === 'A' ? "What's Inside The System" : "What's Inside The Membership")}
+${valueStrip(kind === 'A' ? (p.values ?? A_VALUES) : B_VALUES, kind === 'A' ? "What's Inside The System" : "What's Inside The Membership")}
 ${faqSection(p)}
 <footer>
   <a class="foot-logo" href="../index.html">Built <span>to</span> Hoop</a>
