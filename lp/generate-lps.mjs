@@ -140,30 +140,33 @@ const A_PAGES = [
     ],
   },
   {
-    slug: 'basketball-hip-reset', eyebrow: 'Start With The Hips', h1: 'Stiff hips can cost a hooper their first step.', keyword: 'basketball hip mobility',
+    slug: 'basketball-hip-reset', lane: true, eyebrow: 'Start With The Hips', h1: 'Hip Mobility, <span class="gold">Built For Hoopers.</span>', h1: 'Stiff hips can cost a hooper their first step.', keyword: 'basketball hip mobility',
     title: 'Basketball Hip Mobility: Free 5-Day Reset, Built to Hoop',
     sub: 'A free 5-day reset for basketball players that starts with the hips. <strong>15 to 30 minutes a day.</strong>',
     bullets: [
-      'Build hip mobility that helps a hooper sit lower on defense and move out of a stance.',
-      'Five short sessions, one a day. Day 1 is the Hip Reset. The rest work the ankles and the other areas that wear down first.',
-      'The first three days work at home with no gym.',
+      'Day 1 works the hip positions a hooper uses to get into a defensive stance and move out of it.',
+      'Five sessions, one a day. Day 1 is the Hip Reset. Then ankles, movement control, leg strength and power.',
+      'Day 1 opens as soon as you sign up.',
+      'No gym needed for the first three days.',
     ],
+    whyEyebrow: 'Why Hips First',
+    whyH2: 'Why Start <span class="gold">At The Hips.</span>',
     whyParas: [
       'A lot of hoopers give their hips thirty seconds before a run and call it a warm-up.',
-      'Hips are involved in the first step, the slide and the jump, so mobility there is a good place to start.',
-      'The Reset is five days of simple work that helps a hooper identify which positions need more attention and introduces a routine to keep.',
+      'The hips help drive the first step, the defensive slide and the jump. That is why the Reset opens with them.',
+      'Five days, one session a day. By Day 5 you have a routine you can keep using.',
     ],
     faq: [
       { q: 'Is this medical advice or treatment?', a: 'No. This is a mobility and movement routine for hoopers, not medical advice or treatment. If an injury is involved, a qualified professional should evaluate it first.' },
       { q: 'How long does it take?', a: '15 to 30 minutes a day for five days. Day 4 is the longest at 25 to 30 minutes.' },
-      { q: 'Does it need equipment?', a: 'The first three days need no gym, just floor space, a wall and a sturdy step. Days 4 and 5 add a dumbbell and room to move.' },
+      { q: 'Does it need equipment?', a: 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.' },
       { q: 'What does it cost?', a: 'The 5-Day Reset is free.' },
       { q: 'Who is it for?', a: 'Adult hoopers who play pickup or rec ball, or are getting back to it, and want to move better on the court.' },
     ],
     values: [
-      ['Five Free Days', 'The 5-Day Reset is a real piece of the system, free. One focused protocol a day, 15–30 minutes.'],
-      ['Built By A Hooper', 'Made by a player who still hoops — not a content farm. Every session exists because the game asks for it.'],
-      ['First Three Days, No Gym', 'Days 1 to 3 need floor space, a wall and a sturdy step. Days 4 and 5 add a dumbbell and room to move.'],
+      ['Five Free Days', 'One session a day for five days, 15 to 30 minutes each. Free.'],
+      ['Day By Day', 'Day 1 hips. Day 2 ankles. Day 3 movement control. Day 4 leg strength. Day 5 power.'],
+      ['First Three Days, No Gym', 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.'],
     ],
     storyParas: [
       'Built to Hoop comes from a hooper who still plays.',
@@ -477,9 +480,14 @@ const SEGMENT_FIELDSET = `      <fieldset class="bth-seg">
         </div>
       </fieldset>`;
 
+// Ad-lane pages (lane: true) carry a notice under the optional question and a footer without the
+// membership links. Every other page keeps the shared form and footer.
+const LANE_NOTICE = `
+      <p class="form-trust">Optional. Saved with your email and used to tailor your Day 1 note. If something hurts, check with a doctor or PT before you start. <a href="../privacy/" style="color:var(--gold-text);">Privacy</a></p>`;
+
 const formCardA = (p) => `<div class="form-card free" id="optin">
     <div class="form-h">Get The Free 5-Day Reset</div>
-    <p class="form-sub">Drop your email. The first day lands in your inbox <strong>within 5 minutes</strong>.</p>
+    <p class="form-sub">${p.lane ? 'Drop your email. <strong>Day 1 opens on the next page</strong>, and a copy lands in your inbox.' : 'Drop your email. The first day lands in your inbox <strong>within 5 minutes</strong>.'}</p>
     <form class="bth-mail-form" action="https://bth-mail-os.tyrell-38b.workers.dev/api/subscribe" method="post" novalidate data-bth-redirect="/thank-you.html">
       <div class="bth-field">
         <input type="text" name="name" placeholder="First name" autocomplete="given-name">
@@ -488,7 +496,7 @@ const formCardA = (p) => `<div class="form-card free" id="optin">
         <input type="email" name="email" placeholder="Email address" required autocomplete="email" id="bth-email-lp-${p.slug}">
         <p class="bth-field-error-msg"></p>
       </div>
-${SEGMENT_FIELDSET}
+${SEGMENT_FIELDSET}${p.lane ? LANE_NOTICE : ''}
       <input type="hidden" name="source" value="free_reset">
       <input type="hidden" name="sequence" value="free-reset-to-rise">
       <input type="hidden" name="consent_version" value="bth-email-consent-v1">
@@ -498,7 +506,7 @@ ${SEGMENT_FIELDSET}
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">No card, ever. No spam. No junk funnel. One email a day for 5 days, then a short weekly note. Unsubscribe anytime.</p>
+    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then a short weekly note. Unsubscribe anytime.</p>
   </div>`;
 
 const offerCardB = () => `<div class="form-card member" id="join">
@@ -588,8 +596,8 @@ ${p.storyParas.map(t => `    <p>${t}</p>`).join('\n')}
 </section>`;
 
 const whySection = (p) => `<section class="lp-section">
-  <div class="lp-eyebrow">Why It Works</div>
-  <h2 class="lp-h2">${p.h1}<br>Built As <span class="gold">One System.</span></h2>
+  <div class="lp-eyebrow">${p.whyEyebrow ?? 'Why It Works'}</div>
+  <h2 class="lp-h2">${p.whyH2 ?? `${p.h1}<br>Built As <span class="gold">One System.</span>`}</h2>
 ${p.whyParas.map(t => `  <p class="lp-body">${t}</p>`).join('\n')}
 </section>`;
 
@@ -637,9 +645,10 @@ ${faqSection(p)}
   <div class="foot-links">
     <a href="../index.html">Home</a>
     <a href="../reset.html">Free Reset</a>
-    <a href="../join.html">Join</a>
+${p.lane ? `    <a href="../about.html">About</a>
+    <a href="../privacy/">Privacy</a>` : `    <a href="../join.html">Join</a>
     <a href="../about.html">About</a>
-    <a href="../manage.html">Manage Membership</a>
+    <a href="../manage.html">Manage Membership</a>`}
   </div>
 </footer>
 </body>
