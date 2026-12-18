@@ -481,6 +481,7 @@ const offerCardB = () => `<div class="form-card member" id="join">
     </ul>
     <a class="join-btn" href="${STRIPE_MONTHLY}">Join Stay Ready &rarr;</a>
     <p class="buy-note">No lock-in — it's month to month. Cancel anytime with one email, no calls. (No refunds on a month already started.)</p>
+    <p class="bth-age-line" style="font-size:12px;color:var(--muted);margin-top:14px;line-height:1.55;letter-spacing:0.02em;">Paid programs are for hoopers 16 and up. 16 or 17? Get a parent or guardian's OK before you buy.</p>
     <p class="form-trust">Secure Stripe checkout.<br>Not sure yet? <a href="#free-start" style="color:var(--gold-text);">Start with the free 5-Day Reset &rarr;</a></p>
   </div>`;
 
