@@ -120,8 +120,8 @@ gh pr create --repo builttohoop/BTH-website --base main
 ```
 
 Green-only (Ty's ruling, 2026-10-04): a PR merges once its required checks, `validate` and `leak-scan`, pass.
-Never merge a red or pending PR, and never with `--admin`. A daily digest issue lists every merge with its
-revert command.
+Never merge a red or pending PR, and never with `--admin`. Every agent merge is recorded with its revert
+command in the operator's merge ledger, and carries the `merged-by:agent` label.
 
 Site goes live in ~60 seconds. No build step.
 
