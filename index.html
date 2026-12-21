@@ -771,6 +771,8 @@ nav {
   /* column flex item was fit-content sized and free to exceed the container */
   .cta-band > * { max-width:100%; min-width:0; }
 }
+/* Sign-up email: a visible keyboard focus outline on top of bth-form.css's gold focus ring. */
+#bth-email-index-html:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
 </style>
 <script type="application/ld+json">
 {
@@ -1109,7 +1111,7 @@ nav {
         <input type="text" name="name" placeholder="First name" autocomplete="given-name">
       </div>
       <div class="bth-field">
-        <input type="email" name="email" placeholder="Email address" required autocomplete="email" id="bth-email-index-html">
+        <input type="email" name="email" placeholder="Email address" required autocomplete="email" id="bth-email-index-html" aria-label="Email address">
         <p class="bth-field-error-msg"></p>
       </div>
       <fieldset class="bth-seg">
