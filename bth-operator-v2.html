@@ -445,7 +445,7 @@ var PHASE2={
 var ACCESS={
   ENFORCE:false,                  // master switch — flip to true at public launch
   ownerEmail:'',                  // optional: set Ty's email here to always bypass the gate
-  redeemCodes:['BTHRISE'],        // placeholder member codes (replace with real fulfillment)
+  redeemCodes:[],                 // no member codes: real fulfillment is POST /api/license/verify (DKT-0103, #116 a)
   getStatus:function(){return load('bth_subscription')||{active:false,tier:null,since:null};},
   setStatus:function(s){save('bth_subscription',s);},
   isOwner:function(){var e=(load('bth_email')||'').toLowerCase();return !!(this.ownerEmail&&e===this.ownerEmail.toLowerCase());},
