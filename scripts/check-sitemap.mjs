@@ -14,7 +14,7 @@ const SKIP_DIRS = new Set(['.git', '.github', 'node_modules', 'assets', 'email-s
 // Known gaps reported as WARN (not failures) so the check can land without touching page content.
 // Each one needs its own fix PR; remove the line when it is fixed.
 const KNOWN = new Set([
-  'programs.html', // noindex,follow in the page but listed in sitemap.xml
+  // empty: programs.html was the last known gap, removed from sitemap.xml 2026-12-18
 ]);
 
 const root = process.argv[2] || join(dirname(fileURLToPath(import.meta.url)), '..');
