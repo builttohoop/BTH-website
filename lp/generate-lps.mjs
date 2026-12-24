@@ -139,6 +139,41 @@ const A_PAGES = [
       { q: 'Do I need a box or special equipment to start?', a: 'No — Day 5 is built to run with bodyweight and floor space, same as the rest of the Reset.' },
     ],
   },
+  {
+    slug: 'basketball-hip-reset', lane: true, eyebrow: 'Start With The Hips', h1: 'Hip Mobility, <span class="gold">Built For Hoopers.</span>', keyword: 'basketball hip mobility',
+    title: 'Basketball Hip Mobility: Free 5-Day Reset, Built to Hoop',
+    sub: 'A free 5-day reset for basketball players that starts with the hips. <strong>15 to 30 minutes a day.</strong>',
+    bullets: [
+      'Day 1 works the hip positions a hooper uses to get into a defensive stance and move out of it.',
+      'Five sessions, one a day. Day 1 is the Hip Reset. Then ankles, movement control, leg strength and power.',
+      'Day 1 opens as soon as you sign up.',
+      'No gym needed for the first three days.',
+    ],
+    whyEyebrow: 'Why Hips First',
+    whyH2: 'Why Start <span class="gold">At The Hips.</span>',
+    whyParas: [
+      'A lot of hoopers give their hips thirty seconds before a run and call it a warm-up.',
+      'The hips help drive the first step, the defensive slide and the jump. That is why the Reset opens with them.',
+      'Five days, one session a day. By Day 5 you have a routine you can keep using.',
+    ],
+    faq: [
+      { q: 'Is this medical advice or treatment?', a: 'No. This is a mobility and movement routine for hoopers, not medical advice or treatment. If an injury is involved, a qualified professional should evaluate it first.' },
+      { q: 'How long does it take?', a: '15 to 30 minutes a day for five days. Day 4 is the longest at 25 to 30 minutes.' },
+      { q: 'Does it need equipment?', a: 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.' },
+      { q: 'What does it cost?', a: 'The 5-Day Reset is free.' },
+      { q: 'Who is it for?', a: 'Adult hoopers who play pickup or rec ball, or are getting back to it, and want to move better on the court.' },
+    ],
+    values: [
+      ['Five Free Days', 'One session a day for five days, 15 to 30 minutes each. Free.'],
+      ['Day By Day', 'Day 1 hips. Day 2 ankles. Day 3 movement control. Day 4 leg strength. Day 5 power.'],
+      ['First Three Days, No Gym', 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.'],
+    ],
+    storyParas: [
+      'Built to Hoop comes from a hooper who still plays.',
+      'Basketball movement works as a chain. The hips, ankles and legs have to work together.',
+      'That is why the Reset starts at the hips and keeps going through the ankles, legs and power work.',
+    ],
+  },
 ];
 
 const B_PAGES = [
@@ -445,9 +480,14 @@ const SEGMENT_FIELDSET = `      <fieldset class="bth-seg">
         </div>
       </fieldset>`;
 
+// Ad-lane pages (lane: true) carry a notice under the optional question and a footer without the
+// membership links. Every other page keeps the shared form and footer.
+const LANE_NOTICE = `
+      <p class="form-trust" style="margin:10px 0 14px;">Optional. Saved with your email and used to tailor your Day 1 note. If something hurts, check with a doctor or PT before you start. <a href="../privacy/" style="color:var(--gold-text);">Privacy</a></p>`;
+
 const formCardA = (p) => `<div class="form-card free" id="optin">
     <div class="form-h">Get The Free 5-Day Reset</div>
-    <p class="form-sub">Drop your email. The first day lands in your inbox <strong>within 5 minutes</strong>.</p>
+    <p class="form-sub">${p.lane ? 'Drop your email. <strong>Day 1 opens on the next page</strong>, and a copy lands in your inbox.' : 'Drop your email. The first day lands in your inbox <strong>within 5 minutes</strong>.'}</p>
     <form class="bth-mail-form" action="https://bth-mail-os.tyrell-38b.workers.dev/api/subscribe" method="post" novalidate data-bth-redirect="/thank-you.html">
       <div class="bth-field">
         <input type="text" name="name" placeholder="First name" autocomplete="given-name">
@@ -456,7 +496,7 @@ const formCardA = (p) => `<div class="form-card free" id="optin">
         <input type="email" name="email" placeholder="Email address" required autocomplete="email" id="bth-email-lp-${p.slug}">
         <p class="bth-field-error-msg"></p>
       </div>
-${SEGMENT_FIELDSET}
+${SEGMENT_FIELDSET}${p.lane ? LANE_NOTICE : ''}
       <input type="hidden" name="source" value="free_reset">
       <input type="hidden" name="sequence" value="free-reset-to-rise">
       <input type="hidden" name="consent_version" value="bth-email-consent-v1">
@@ -466,7 +506,7 @@ ${SEGMENT_FIELDSET}
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">No card, ever. No spam. No junk funnel. One email a day for 5 days, then a short weekly note. Unsubscribe anytime.</p>
+    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then ${p.lane ? 'occasional emails from Built to Hoop' : 'a short weekly note'}. Unsubscribe anytime.</p>
   </div>`;
 
 const offerCardB = () => `<div class="form-card member" id="join">
@@ -543,7 +583,11 @@ ${cards.map(([h, b]) => `  <div class="value-card"><h3><span>—</span>${h}</h3>
 // WHY THIS EXISTS — the compressed story band. STORY-DOCTRINE section 2: credential, chain,
 // still in it. One definition, all 18 LPs. Deliberately knee-free: these pages take paid
 // traffic and the knee never becomes a paid theme (FOUNDER-STORY section 4).
-const storyBand = () => `<section class="story-band">
+const storyBand = (p) => p.storyParas ? `<section class="story-band">
+  <div class="story-band-in">
+${p.storyParas.map(t => `    <p>${t}</p>`).join('\n')}
+  </div>
+</section>` : `<section class="story-band">
   <div class="story-band-in">
     <p class="cred">I got hurt bad enough that a clinic handed me pain pills and sent me home. Nobody trained me back.</p>
     <p>So I worked it out in order, on myself. The lower body is a chain — the weakest link goes first, and most programs train a body part instead of the chain.</p>
@@ -552,8 +596,8 @@ const storyBand = () => `<section class="story-band">
 </section>`;
 
 const whySection = (p) => `<section class="lp-section">
-  <div class="lp-eyebrow">Why It Works</div>
-  <h2 class="lp-h2">${p.h1}<br>Built As <span class="gold">One System.</span></h2>
+  <div class="lp-eyebrow">${p.whyEyebrow ?? 'Why It Works'}</div>
+  <h2 class="lp-h2">${p.whyH2 ?? `${p.h1}<br>Built As <span class="gold">One System.</span>`}</h2>
 ${p.whyParas.map(t => `  <p class="lp-body">${t}</p>`).join('\n')}
 </section>`;
 
@@ -592,18 +636,19 @@ const page = (p, kind) => `${head(p)}
   </div>
   ${kind === 'A' ? formCardA(p) : offerCardB()}
 </section>
-${kind === 'B' ? freeStartB(p) + '\n' : ''}${storyBand()}
+${kind === 'B' ? freeStartB(p) + '\n' : ''}${storyBand(p)}
 ${whySection(p)}
-${valueStrip(kind === 'A' ? A_VALUES : B_VALUES, kind === 'A' ? "What's Inside The System" : "What's Inside The Membership")}
+${valueStrip(kind === 'A' ? (p.values ?? A_VALUES) : B_VALUES, kind === 'A' ? (p.lane ? "What's Inside" : "What's Inside The System") : "What's Inside The Membership")}
 ${faqSection(p)}
 <footer>
   <a class="foot-logo" href="../index.html">Built <span>to</span> Hoop</a>
   <div class="foot-links">
     <a href="../index.html">Home</a>
     <a href="../reset.html">Free Reset</a>
-    <a href="../join.html">Join</a>
+${p.lane ? `    <a href="../about.html">About</a>
+    <a href="../privacy/">Privacy</a>` : `    <a href="../join.html">Join</a>
     <a href="../about.html">About</a>
-    <a href="../manage.html">Manage Membership</a>
+    <a href="../manage.html">Manage Membership</a>`}
   </div>
 </footer>
 </body>
