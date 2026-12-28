@@ -161,6 +161,33 @@
   }
   // ---- /Domain typo guard ----------------------------------------------------
 
+  // ---- Form outcome beacons (BTH-0078, approval #108) -------------------------
+  // form_submitted / form_error: the outcome of every submit, so a form that fails
+  // inside the TikTok / Instagram in-app browser is visible in D1 instead of
+  // reading as disinterest. No PII: never the email, never the name. `reason` is
+  // a fixed code, `in_app` names the in-app browser (or "none"), `form` is the
+  // page path. Silently skipped on pages without bth-events.js; the worker drops
+  // an event type it does not yet allowlist.
+  function inAppBrowser() {
+    try {
+      var ua = String(navigator.userAgent || "");
+      if (/musical_ly|BytedanceWebview|TikTok|trill/i.test(ua)) return "tiktok";
+      if (/Instagram/i.test(ua)) return "instagram";
+      if (/FBAN|FBAV|FB_IAB/i.test(ua)) return "facebook";
+    } catch (e) {}
+    return "none";
+  }
+
+  function trackForm(type, extra) {
+    try {
+      if (!window.BTHEvents || !window.BTHEvents.track) return;
+      var p = { form: String(window.location.pathname || "").slice(0, 120), in_app: inAppBrowser() };
+      if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) p[k] = extra[k];
+      window.BTHEvents.track(type, p);
+    } catch (e) {}
+  }
+  // ---- /Form outcome beacons -------------------------------------------------
+
   // ---- Lead conversion -------------------------------------------------------
   // Fires the Lead pixels (GA4, Meta, TikTok) plus the GTM "bth_lead" push, then
   // calls done() exactly once: when GA4 confirms the hit (event_callback), or on
@@ -220,6 +247,18 @@
   // or a cookie from an older click), build fbc the way the pixel does (see metaFbc).
   // The worker re-validates both and drops anything malformed.
   var META_BROWSER_ID = /^fb\.\d\.\d{10,16}\.[A-Za-z0-9_.-]{1,450}$/;
+
+  // BTH-0090: ms since this page began loading (performance.now is relative to the
+  // navigation, so a wrong device clock cannot skew it). Script-load fallback otherwise.
+  var BTH_LOADED_AT = Date.now();
+  function bthElapsedMs() {
+    try {
+      if (window.performance && typeof window.performance.now === "function") {
+        return String(Math.round(window.performance.now()));
+      }
+    } catch (e) {}
+    return String(Date.now() - BTH_LOADED_AT);
+  }
 
   function metaCookie(name) {
     try {
@@ -291,6 +330,7 @@
       event.preventDefault();
 
       if (emailInput && !isValidEmail(emailInput.value)) {
+        trackForm("form_error", { reason: "invalid_email" });
         setFieldError(emailInput, errorMsg, "Add the rest of the email (e.g. .com).");
         emailInput.focus();
         return;
@@ -330,6 +370,10 @@
       // This form passes the worker's event_id to the pixel as eventID, so it asks for the
       // server Lead. An older cached form never sends this and never gets an unpaired one.
       formData.set("meta_dedupe", "1");
+      // BTH-0090 (approval #126): proof this submit came through our JS, not a raw form
+      // post. ms from page load to submit, on the visitor's own clock; Mail OS drops a
+      // submit without it, or one faster than a person can fill the form.
+      formData.set("bth_elapsed", bthElapsedMs());
 
       fetch(form.action, { method: "POST", body: formData })
         .then(function (res) {
@@ -355,6 +399,7 @@
                 btn.classList.add("is-success");
               }
               if (successEl) successEl.classList.add("is-visible");
+              trackForm("form_submitted", { real_lead: realLead });
               // Redirect once both are true: the success state has shown for 500ms,
               // and (on a real lead) the Lead pixels have gone out.
               var left = false;
@@ -372,6 +417,7 @@
             btn.disabled = false;
             btn.classList.remove("is-working");
           }
+          trackForm("form_error", { reason: res.status === 429 ? "rate_limited" : "http_error", status: res.status });
           if (res.status === 429) {
             setFieldError(emailInput, errorMsg, "Too many attempts — wait a minute and try again.");
           } else {
@@ -383,6 +429,7 @@
             btn.disabled = false;
             btn.classList.remove("is-working");
           }
+          trackForm("form_error", { reason: "network" });
           setFieldError(emailInput, errorMsg, "Network hiccup — try again, or email tyrell@built-to-hoop.com.");
         });
     });

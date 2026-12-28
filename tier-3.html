@@ -25,6 +25,9 @@
 
 <!-- BTH-GOAL-0054: first-party offer view + checkout-start beacons (owned funnel store) -->
 <script src="assets/bth-events.js" defer></script>
+<!-- bth-form.js supplies the email typo guard; bth-checkout-email.js runs the optional box above the prices -->
+<script src="assets/bth-form.js" defer></script>
+<script src="assets/bth-checkout-email.js" defer></script>
 <script>
 window.addEventListener("DOMContentLoaded", function () {
   try { if (window.BTHEvents) window.BTHEvents.track("offer_viewed"); } catch (e) {}
@@ -77,7 +80,13 @@ nav { position:fixed; top:0; left:0; right:0; z-index:100; height:62px; display:
 .hero-sub strong { color:var(--black); font-weight:600; }
 
 /* Pricing toggle cards */
-.pricing-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:32px 0 40px; }
+.checkout-email { margin:0 0 18px; }
+.checkout-email label { display:block; font-size:11px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color:var(--black); margin-bottom:7px; }
+.checkout-email input { width:100%; padding:13px 14px; font-family:var(--B); font-size:16px; border:1px solid var(--border); border-radius:2px; background:var(--white); color:var(--black); box-sizing:border-box; -webkit-appearance:none; }
+.checkout-email input:focus { outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(230,168,0,.28); }
+.checkout-email-note { font-size:12px; color:var(--muted); margin:6px 0 0; line-height:1.5; }
+.checkout-email-yes { margin-left:6px; padding:4px 10px; font-family:var(--B); font-size:12px; font-weight:600; color:var(--black); background:var(--gold); border:0; border-radius:2px; cursor:pointer; }
+.pricing-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:0 0 40px; }
 @media (max-width:700px) { .pricing-grid { grid-template-columns:1fr; } }
 .price-card { background:var(--white); border:1px solid var(--border); border-radius:2px; padding:28px 28px; position:relative; }
 .price-card.featured { background:var(--cream); border-color:var(--gold); }
@@ -332,8 +341,13 @@ nav {
     <p class="hero-sub">
       Every protocol in Stay Ready came off my own training log first (hips, ankles, knees, power, recovery), then got handed to the hoopers around me before it ever became a product. <strong>Foundation, Rise, Dominate, all 5 add-on tracks, monthly updates and batched Q&A, one membership.</strong> Not a new program every month. The whole system, always on.
     </p>
-    <p style="font-size:13px;color:var(--muted);margin:-20px 0 32px;line-height:1.6;">Real training logs, not theory. <a href="about.html" style="color:var(--gold-text);text-decoration:none;">Read why BTH exists →</a> &nbsp;·&nbsp; <a href="routine.html" style="color:var(--gold-text);text-decoration:none;">Personalized Routine: in Stay Ready through Oct 31, 2026, coaching only from Nov 1 →</a></p>
+    <p style="font-size:13px;color:var(--muted);margin:-20px 0 32px;line-height:1.6;">Real training logs, not theory. <a href="about.html" style="color:var(--gold-text);text-decoration:none;">Read why BTH exists →</a> &nbsp;·&nbsp; 1:1 coaching applications are closed for now. <a href="reset.html" style="color:var(--gold-text);text-decoration:none;">Start the Free 5-Day Reset →</a></p>
 
+    <div class="checkout-email" data-bth-checkout-email>
+      <label for="checkout-email">Email for your access</label>
+      <input type="email" id="checkout-email" name="email" placeholder="Your email address" autocomplete="email" inputmode="email" aria-describedby="checkout-email-note">
+      <p class="checkout-email-note" id="checkout-email-note" data-bth-checkout-note aria-live="polite">Optional. Fills in your email at checkout. If you don't finish, Built to Hoop may email you about it.</p>
+    </div>
     <div class="pricing-grid">
       <div class="price-card">
         <div class="price-tag">Monthly</div>
@@ -345,7 +359,7 @@ nav {
       <div class="price-card featured">
         <div class="price-tag">Annual <span class="price-save">Save $127</span></div>
         <div class="price-val">$197<span class="cycle">/year</span></div>
-        <div class="price-sub"><strong>Best value.</strong> Twelve months for less than eight months of monthly. Lock in the rate for 12 months.</div>
+        <div class="price-sub"><strong>Best value.</strong> Save $127 a year (almost 5 months free) vs monthly. Lock in the rate for 12 months.</div>
         <a href="https://buy.stripe.com/8x228rczlePW2wg6jlaAw09" class="price-cta gold" target="_blank" rel="noopener noreferrer">Start Annual →</a>
         <p style="font-size:11px;color:var(--muted);margin-top:8px;text-align:center;letter-spacing:0.03em;">Cancel anytime · No refunds</p>
       </div>
@@ -548,7 +562,7 @@ nav {
     </div>
     <div class="faq-item">
       <div class="faq-q">Monthly or annual — which do I pick?</div>
-      <div class="faq-a">If you want to test it, monthly. If you know you'll use it for a year or more, <strong>annual saves $127</strong>: twelve months for less than eight months of monthly.</div>
+      <div class="faq-a">If you want to test it, monthly. If you know you'll use it for a year or more, <strong>annual saves $127 a year</strong> — almost 5 months free.</div>
     </div>
     <div class="faq-item">
       <div class="faq-q">If I cancel, do I lose everything?</div>
