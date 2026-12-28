@@ -554,14 +554,14 @@ ${p('Day 5. Last one.')}
 ${p('You made it through the reset. If you did all 5 days, a lot of guys feel their hips looser, ankles with more range, and more stable on one leg.')}
 ${p('That\'s real. That\'s the BTH method working.')}
 ${p('Here\'s the truth: <strong>the reset is maintenance, not building.</strong> It gets your body back to baseline. It doesn\'t keep building once you stop opening these emails.')}
-${p('The reset ends today. Here\'s the move — and it\'s not the ask you\'re expecting.')}
-${p('I\'m not asking you to buy anything right now. I want to ask you something more useful first.')}
+${p('The reset ends today. Before anything else, I want to ask you something.')}
 ${h('What\'s still not working?')}
 ${p('Maybe the reset helped, and something specific is still holding you back — an old injury that\'s still barking, a schedule that won\'t cooperate, a part of your game you don\'t trust yet. Maybe none of it moved the needle and you want to tell me why. Either way — hit reply, one sentence. I read every reply myself, and it tells me what to actually build for guys like you, not what I assume you need.')}
 ${resetButton(5, 'Power Reset')}
 ${p('Your last reset day — the work you put in over the last five is real, whatever\'s next.', { size: 14, muted: true })}
 ${p('I\'m still running this on myself, for whatever that\'s worth to you. The knee is the link I\'m working right now. I\'m not selling you the end of it — I\'m the first person it has to hold up for.')}
-${p('Whatever you tell me shapes what I send you. If Stay Ready — the system that keeps building where this reset stops, $27 a month — turns out to be the right next step for you, I\'ll tell you exactly why, not just pitch you again. If it\'s not, I want to know that too.')}
+${p(`Yesterday I said I\'d send you the full link to join, so here it is: <a href="${CHECKOUT_URL}?utm_source=email&utm_medium=sequence&utm_campaign=reset-day5" class="link" style="color:${C.goldText};text-decoration:underline;">join Stay Ready</a>. It\'s $27 a month, cancel anytime, and it keeps building where this reset stops.`)}
+${p('Not sure it\'s right for you? Reply first. I\'ll give you a straight answer, even if the answer is not yet.')}
 ${p('Tomorrow: one straight answer about what happens to the body you just rebuilt if you stop here.', { size: 14, muted: true })}
 ${sig()}
 `},
