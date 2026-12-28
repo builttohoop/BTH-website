@@ -10,7 +10,7 @@
 // never been in this generator, so every regenerate silently stripped conversion-event tracking
 // from the whole landing-page set — pages that still build, still deploy, and look completely
 // normal, with the events quietly gone. Restored 2026-08-17 while regenerating for the Strength
-// Block rename. If a page gains a script, add it here too, or the generator will keep undoing it.
+// Block rename. The four join-path (B) pages carry a fifth, bth-checkout-email.js. If a page gains a script, add it here too, or the generator will keep undoing it.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -362,6 +362,16 @@ const R_PAGES = [
   },
 ];
 
+// Join-path pages: one optional email box above the Stay Ready button (assets/bth-checkout-email.js).
+const STRIPE_PAGES = new Set(B_PAGES.map(p => p.slug));
+const CHECKOUT_EMAIL_CSS = `
+.checkout-email { margin:0 0 18px; }
+.checkout-email label { display:block; font-size:11px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color:var(--black); margin-bottom:7px; }
+.checkout-email input { width:100%; padding:13px 14px; font-family:var(--B); font-size:16px; border:1px solid var(--border); border-radius:2px; background:var(--white); color:var(--black); box-sizing:border-box; -webkit-appearance:none; }
+.checkout-email input:focus { outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(230,168,0,.28); }
+.checkout-email-note { font-size:12px; color:var(--muted); margin:6px 0 0; line-height:1.5; }
+.checkout-email-yes { margin-left:6px; padding:4px 10px; font-family:var(--B); font-size:12px; font-weight:600; color:var(--black); background:var(--gold); border:0; border-radius:2px; cursor:pointer; }`;
+
 const head = (p) => `<!DOCTYPE html>
 <html lang="en" style="color-scheme: light;">
 <head>
@@ -385,7 +395,7 @@ const head = (p) => `<!DOCTYPE html>
 <script src="../assets/bth-click-id.js" defer></script>
 <script src="../assets/bth-tracking.js" defer></script>
 <script src="../assets/bth-events.js" defer></script>
-<script src="../assets/bth-form.js" defer></script>
+<script src="../assets/bth-form.js" defer></script>${STRIPE_PAGES.has(p.slug) ? '\n<script src="../assets/bth-checkout-email.js" defer></script>' : ''}
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -436,7 +446,7 @@ nav { position:fixed; top:0; left:0; right:0; z-index:100; height:62px; display:
 .inside-list { list-style:none; margin:0 0 24px; }
 .inside-list li { font-size:14px; color:var(--black); padding:9px 0 9px 28px; position:relative; border-bottom:1px solid var(--soft); line-height:1.5; }
 .inside-list li:last-child { border-bottom:none; }
-.inside-list li::before { content:'✓'; position:absolute; left:0; top:9px; color:var(--gold-text); font-weight:700; }
+.inside-list li::before { content:'✓'; position:absolute; left:0; top:9px; color:var(--gold-text); font-weight:700; }${STRIPE_PAGES.has(p.slug) ? CHECKOUT_EMAIL_CSS : ''}
 .join-btn { display:block; width:100%; text-align:center; font-family:var(--H); font-size:15px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--black); background:var(--gold); border:none; padding:16px; border-radius:2px; cursor:pointer; text-decoration:none; transition:all 0.18s; }
 .join-btn:hover { background:var(--black); color:var(--white); }
 .buy-note { font-size:13px; color:var(--muted); margin:14px 0 0; letter-spacing:0.02em; line-height:1.5; }
@@ -552,6 +562,11 @@ const offerCardB = () => `<div class="form-card member" id="join">
       <li>Train at home or in the gym</li>
       <li>Cancel anytime — no lock-in</li>
     </ul>
+    <div class="checkout-email" data-bth-checkout-email>
+      <label for="checkout-email">Email for your access</label>
+      <input type="email" id="checkout-email" name="email" placeholder="Your email address" autocomplete="email" inputmode="email" aria-describedby="checkout-email-note">
+      <p class="checkout-email-note" id="checkout-email-note" data-bth-checkout-note aria-live="polite">Optional. Fills in your email at checkout. If you don't finish, Built to Hoop may email you about it.</p>
+    </div>
     <a class="join-btn" href="${STRIPE_MONTHLY}">Join Stay Ready &rarr;</a>
     <p class="buy-note">No lock-in — it's month to month. Cancel anytime with one email, no calls. (No refunds on a month already started.)</p>
     <p class="form-trust">Secure Stripe checkout.<br>Not sure yet? <a href="#free-start" style="color:var(--gold-text);">Start with the free 5-Day Reset &rarr;</a></p>

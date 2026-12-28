@@ -22,6 +22,7 @@
 <script src="../assets/bth-tracking.js" defer></script>
 <script src="../assets/bth-events.js" defer></script>
 <script src="../assets/bth-form.js" defer></script>
+<script src="../assets/bth-checkout-email.js" defer></script>
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -73,6 +74,12 @@ nav { position:fixed; top:0; left:0; right:0; z-index:100; height:62px; display:
 .inside-list li { font-size:14px; color:var(--black); padding:9px 0 9px 28px; position:relative; border-bottom:1px solid var(--soft); line-height:1.5; }
 .inside-list li:last-child { border-bottom:none; }
 .inside-list li::before { content:'✓'; position:absolute; left:0; top:9px; color:var(--gold-text); font-weight:700; }
+.checkout-email { margin:0 0 18px; }
+.checkout-email label { display:block; font-size:11px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color:var(--black); margin-bottom:7px; }
+.checkout-email input { width:100%; padding:13px 14px; font-family:var(--B); font-size:16px; border:1px solid var(--border); border-radius:2px; background:var(--white); color:var(--black); box-sizing:border-box; -webkit-appearance:none; }
+.checkout-email input:focus { outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(230,168,0,.28); }
+.checkout-email-note { font-size:12px; color:var(--muted); margin:6px 0 0; line-height:1.5; }
+.checkout-email-yes { margin-left:6px; padding:4px 10px; font-family:var(--B); font-size:12px; font-weight:600; color:var(--black); background:var(--gold); border:0; border-radius:2px; cursor:pointer; }
 .join-btn { display:block; width:100%; text-align:center; font-family:var(--H); font-size:15px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--black); background:var(--gold); border:none; padding:16px; border-radius:2px; cursor:pointer; text-decoration:none; transition:all 0.18s; }
 .join-btn:hover { background:var(--black); color:var(--white); }
 .buy-note { font-size:13px; color:var(--muted); margin:14px 0 0; letter-spacing:0.02em; line-height:1.5; }
@@ -134,6 +141,11 @@ footer { padding:44px 52px; display:flex; align-items:center; justify-content:sp
       <li>Train at home or in the gym</li>
       <li>Cancel anytime — no lock-in</li>
     </ul>
+    <div class="checkout-email" data-bth-checkout-email>
+      <label for="checkout-email">Email for your access</label>
+      <input type="email" id="checkout-email" name="email" placeholder="Your email address" autocomplete="email" inputmode="email" aria-describedby="checkout-email-note">
+      <p class="checkout-email-note" id="checkout-email-note" data-bth-checkout-note aria-live="polite">Optional. Fills in your email at checkout. If you don't finish, Built to Hoop may email you about it.</p>
+    </div>
     <a class="join-btn" href="https://buy.stripe.com/4gMaEXbvh7nu1sccHJaAw00">Join Stay Ready &rarr;</a>
     <p class="buy-note">No lock-in — it's month to month. Cancel anytime with one email, no calls. (No refunds on a month already started.)</p>
     <p class="form-trust">Secure Stripe checkout.<br>Not sure yet? <a href="#free-start" style="color:var(--gold-text);">Start with the free 5-Day Reset &rarr;</a></p>
