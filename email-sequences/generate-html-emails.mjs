@@ -413,12 +413,12 @@ const emails = [
   {
     filename: 'email-0-day1-hip-release.html',
     subject: 'your reset starts now',
-    preheader: 'The only training system built around how pickup basketball actually loads your body. Start Day 1.',
+    preheader: 'Training built around how pickup basketball actually loads your body. Start Day 1.',
     body: `
 ${hero(
   'Restore · Rebuild · Rise',
   `Welcome to<br>the ${g('System.')}`,
-  `You just joined the only training system built for hoopers working their way back — to the court, and to a body they can trust again. No dunk-first hype. A plan that respects the years you've already put in.`,
+  `You just joined a training system built for hoopers working their way back — to the court, and to a body they can trust again. No dunk-first hype. A plan that respects the years you've already put in.`,
   `${RESET_BASE}/BTH-Reset-Day-01-Hip-Reset.pdf`,
   'Start the 5-Day Reset'
 )}
@@ -580,7 +580,7 @@ ${p('But that answer assumes you ran all five days. Most guys who start this sta
 ${resetButton(2, 'Ankle Reset')}
 ${p('Day 2 is where most guys stall, so that\'s where I\'m sending you back. Already past it? Run the next day you haven\'t done. Each one is in its own email.', { size: 14, muted: true })}
 ${divider()}
-${p('If you ran all five, good. In three days I\'ll send you what comes after the reset: what it is, what it costs, and no discount, because there isn\'t one.', { muted: true })}
+${p('If you ran all five, good. In three days I\'ll send you what comes after the reset: what it is and what it costs.', { muted: true })}
 ${sig()}
 `},
 
@@ -593,7 +593,7 @@ ${sig()}
   {
     filename: 'email-7-re-engage.html',
     subject: 'what comes after the reset',
-    preheader: 'What Stay Ready is, what it costs, and no discount on it.',
+    preheader: 'What Stay Ready is, and what it costs.',
     body: `
 ${hero('What Comes Next', `Keep the chain ${g('working.')}`)}
 ${p('Morning after a run. You\'re halfway down the stairs before your hips decide to show up for the day.')}
@@ -606,7 +606,7 @@ ${ul([
   '<strong>Dominate</strong> is built to push bounce toward its highest point. Members only.',
 ])}
 ${membershipCta(true, 'Join Stay Ready →', `${CHECKOUT_URL}?utm_source=email&utm_medium=broadcast&utm_campaign=reset-step7`)}
-${p('There\'s no discount on this. That\'s the price, month to month.', { size: 14, muted: true })}
+${p('It\'s month to month, and you can cancel anytime.', { size: 14, muted: true })}
 ${divider()}
 ${p('Not the right time? No hard feelings. The Reset was free, and it\'s yours to keep running. If something\'s in the way (price, timing, or you just don\'t trust it yet), hit reply and tell me which. I read every one, and I\'ll give you a straight answer back, not another pitch.')}
 ${p('This is the last email in this run.', { muted: true })}
@@ -643,14 +643,14 @@ ${hero('After The Reset', `The week ${g('after.')}`)}
 ${p('Hey {{first_name}},')}
 ${p(`Tuesday night. You played, or you wanted to, and the next morning your hips are the first thing you notice. Not sore, exactly. Just there. So you give it a longer warm-up and tell yourself it's fine.`)}
 ${p('A lot of hoopers settle into that and call it normal.')}
-${p(`The Reset didn't expire when the emails stopped. All five days are still on the site, and each one takes about 15 minutes. Here is how I'd use them now:`)}
+${p(`The Reset didn't expire when the emails stopped. All five days are still on the site, and each one takes 15 to 30 minutes. Here is how I'd use them now:`)}
 ${ul([
   'Run Day 1 the night before you play or lift. See how the first step feels the next morning.',
   'Run Day 2 on a rest day, the one you usually skip.',
   'Move slow, stay in control, and stop if anything pinches. Sharp or lingering pain is a reason to get checked by someone qualified, not something to push through.',
 ])}
 ${p(`Do that for two weeks and you'll have a much better read on how your own body responds than I can give you from here.`)}
-${ctaBlock(btnSecondary(`https://built-to-hoop.com/reset/day-1.html?${NURTURE_UTM(1)}`, 'Run Day 1 again', 260))}
+${ctaBlock(btnSecondary(`https://built-to-hoop.com/reset-pdfs/output/BTH-Reset-Day-01-Hip-Reset.pdf?${NURTURE_UTM(1)}`, 'Run Day 1 again', 260))}
 ${p('<em>Nothing to buy in this email.</em>', { size: 14, muted: true })}
 ${sig()}
 `},
@@ -686,7 +686,7 @@ ${p(`Five days can show you which link talks first. What they can't do is keep w
 ${p(`That's what Stay Ready is.`)}
 ${p('<strong>You start with Foundation.</strong> Four weeks that build the strength base. Four lift days, three optional extras, and a Reduced session for the weeks you\'re short on time or beat up.')}
 ${p('<strong>Then Rise.</strong> Built to turn that strength into bounce.')}
-${p('<strong>Then Dominate.</strong> Built to push bounce toward its highest point.')}
+${p('<strong>Then Dominate.</strong> Built to push bounce toward its highest point. It is only in Stay Ready.')}
 ${p('Each program counts its own weeks from week 1, so you always know where you are. Stay Ready is $27 a month, month to month. Cancel anytime with one email. No refunds on a month already started.')}
 ${ctaBlock(btnSecondary(`https://built-to-hoop.com/join?${NURTURE_UTM(3)}`, `See what's inside Stay Ready`, 320))}
 ${p(`<em>If something's in the way, reply and tell me which: price, timing, or trust. One line is plenty. I read every one.</em>`, { size: 14, muted: true })}
