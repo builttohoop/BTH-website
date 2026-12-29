@@ -67,7 +67,7 @@ test('check, plan and publish still go to the publisher with the same arguments'
 
 test('the token comes from the existing secret and is never echoed', () => {
   assert.equal(text.match(/secrets\./g).length, 1);
-  assert.match(text, /\n {10}META_PAGE_TOKEN: \$\{\{ secrets\.META_PAGE_TOKEN \}\}\n/);
+  assert.ok(lines.includes('          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}'));
   assert.equal(text.match(/META_PAGE_TOKEN/g).length, 2);
   assert.ok(!/\b(echo|printf|printenv|set -x)\b/.test(runBlock().join('\n')));
 });
