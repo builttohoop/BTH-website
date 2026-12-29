@@ -27,6 +27,27 @@ node --test social/meta-insights.test.mjs
 Exit codes: `0` report printed, `1` a platform or the token failed, `3` bad arguments,
 `5` no token (printed as `UNVERIFIED`).
 
+## Run it from GitHub (no local token)
+
+The Page token lives only in the repo secret `META_PAGE_TOKEN`, so the GitHub job is the one place a
+real run works without a token on a laptop. The `Meta carousel publisher` workflow has an `insights`
+mode for it:
+
+```sh
+gh workflow run meta-publish.yml --repo builttohoop/BTH-website -f mode=insights
+gh run list --repo builttohoop/BTH-website --workflow meta-publish.yml --limit 1
+gh run view <run-id> --repo builttohoop/BTH-website --log
+```
+
+- It runs `node social/meta-insights.mjs --format md --limit 30` and prints the table in the job log.
+  Add `-f platform=instagram` or `-f platform=facebook` to read one platform; the default is both.
+- It is manual only. The nightly schedule still runs the publisher and nothing else, and the
+  `insights` branch never calls `meta-publish.mjs`, so it cannot post.
+- `META_AUTOPOST` is not involved: that variable gates the scheduled publish only.
+- This repo is public, so the job log is public. Anyone can read the stats the run prints.
+- A red run is an answer, not a breakage: exit `1` names the refused permission or an expired
+  token in the log (see "Token permissions" below). Reissuing the token is the owner's job.
+
 ## What the columns mean
 
 | Column | Instagram | Facebook Page |

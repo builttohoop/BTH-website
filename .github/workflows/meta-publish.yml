@@ -8,7 +8,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, plan, publish]
+        options: [check, plan, publish, insights]
         default: plan
       post:
         type: string
@@ -46,6 +46,9 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "schedule" ]; then
             node social/meta-publish.mjs --mode publish
+          elif [ "$INPUT_MODE" = "insights" ]; then
+            # Read-only stats reader (GET requests only). This branch never calls meta-publish.mjs.
+            node social/meta-insights.mjs --format md --limit 30 --platform "$INPUT_PLATFORM"
           else
             args=(--mode "$INPUT_MODE" --platform "$INPUT_PLATFORM")
             if [ -n "$INPUT_POST" ]; then args+=(--post "$INPUT_POST"); fi
