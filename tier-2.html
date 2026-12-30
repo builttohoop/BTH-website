@@ -39,11 +39,11 @@ window.addEventListener("DOMContentLoaded", function () {
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Built to Hoop">
 <meta property="og:title" content="BTH Rise | Built to Hoop">
-<meta property="og:description" content="BTH Rise. The next step after Foundation, with one job: turn that strength into bounce. Four weeks, four training days a week, with an optional two-week Rise Tendon Bridge.">
+<meta property="og:description" content="BTH Rise. Four weeks, one job: turn strength into bounce. Includes the Rise Tendon Bridge and Rise 12-Week. $97, one time.">
 <meta property="og:url" content="https://built-to-hoop.com/tier-2.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="BTH Rise | Built to Hoop">
-<meta name="twitter:description" content="BTH Rise. The next step after Foundation, with one job: turn that strength into bounce. Four weeks, four training days a week, with an optional two-week Rise Tendon Bridge.">
+<meta name="twitter:description" content="BTH Rise. Four weeks, one job: turn strength into bounce. Includes the Rise Tendon Bridge and Rise 12-Week. $97, one time.">
 <meta name="description" content="BTH Rise. Four weeks, one job: turn strength into bounce. Includes the Rise Tendon Bridge and Rise 12-Week. $97, one time.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -304,6 +304,30 @@ nav {
   .cta-band > * { max-width:100%; min-width:0; }
 }
 </style>
+<meta property="og:image" content="https://built-to-hoop.com/assets/og-bth.png">
+<meta name="twitter:image" content="https://built-to-hoop.com/assets/og-bth.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": "BTH Rise",
+  "url": "https://built-to-hoop.com/tier-2.html",
+  "description": "BTH Rise. Four weeks, one job: turn strength into bounce. Includes the Rise Tendon Bridge and Rise 12-Week. $97, one time.",
+  "brand": {
+    "@type": "Brand",
+    "name": "Built to Hoop"
+  },
+  "offers": [
+    {
+      "@type": "Offer",
+      "name": "BTH Rise one time",
+      "priceCurrency": "USD",
+      "price": "97",
+      "url": "https://built-to-hoop.com/tier-2.html"
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T9SFFTB7" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -334,7 +358,7 @@ nav {
       <a href="#buy" class="btn-gold">Get BTH Rise — $97</a>
       <a href="tier-3.html" class="btn-secondary">Or unlock everything with Stay Ready →</a>
     </div>
-    <p style="font-size:13px;color:var(--muted);margin-top:14px;line-height:1.6;"><strong style="color:var(--black);">Includes the new 4-week Rise, the Rise Tendon Bridge and Rise 12-Week.</strong> Already bought Rise? The new versions are yours free.</p>
+    <p style="font-size:13px;color:var(--muted);margin-top:14px;line-height:1.6;"><strong style="color:var(--black);">Includes the new 4-week Rise, the Rise Tendon Bridge and Rise 12-Week.</strong> Already bought Rise? Don’t buy twice. See upgrade help below.</p>
     <p style="font-size:12px;color:var(--muted);margin-top:10px;letter-spacing:0.03em;">All sales final · No refunds</p>
   </div>
 </section>
@@ -496,7 +520,7 @@ nav {
     </div>
     <div class="faq-item">
       <div class="faq-q">I already bought Rise. Do I get the new one?</div>
-      <div class="faq-a"><strong>Yes, free.</strong> The new and improved Rise and the Rise Tendon Bridge are added for everyone who already bought Rise, and Rise 12-Week stays yours. Nothing is taken away.</div>
+      <div class="faq-a">Eligible buyers get the updated program at no extra charge. Keep your original. If your links are missing, email <a href="mailto:tyrell@built-to-hoop.com">tyrell@built-to-hoop.com</a> with your receipt before buying again.</div>
     </div>
     <div class="faq-item">
       <div class="faq-q">How is this different from Stay Ready?</div>
@@ -524,6 +548,7 @@ nav {
   <h2 class="section-title">Check Out in Seconds.</h2>
   <p class="section-body" style="margin-bottom:28px;">Secure Stripe checkout. Rise comes as PDFs by email. Keep it forever.</p>
   <a href="https://buy.stripe.com/00w3cv9n923agn64bdaAw02" class="btn-gold" target="_blank" rel="noopener noreferrer">Get BTH Rise — $97 →</a>
+  <p class="bth-age-line" style="font-size:12px;color:var(--muted);margin-top:14px;line-height:1.55;letter-spacing:0.02em;">Paid programs are for hoopers 16 and up. For hoopers 16 or 17, a parent or guardian must make the purchase, agree to the terms and supervise training.</p>
 </section>
 
 <!-- FOOTER -->
@@ -533,7 +558,9 @@ nav {
     <div class="foot-tagline">Build. Rise. Dominate.</div>
   </div>
   <div class="foot-links">
+    <a href="/privacy/">Privacy</a>
     <a href="index.html">Home</a>
+    <a href="programs.html">Programs</a>
     <a href="tier-1.html">Foundation</a>
     <a href="tier-3.html">Stay Ready</a>
     <a href="dominate.html">Dominate</a>
@@ -569,13 +596,13 @@ nav {
 <div id="bth-popup" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9999;padding:0 16px 16px;">
   <div style="max-width:480px;margin:0 auto;background:#111318;border:1px solid #E6A800;border-radius:2px;padding:20px 24px;">
     <button onclick="bthDismissPopup()" style="position:absolute;top:12px;right:16px;background:none;border:none;color:#F3EFE7;font-size:20px;cursor:pointer;opacity:0.7;">✕</button>
-    <div style="font-family:Oswald,sans-serif;color:#E6A800;font-size:13px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:6px;">First-Month Offer</div>
-    <div style="font-family:Oswald,sans-serif;color:#F3EFE7;font-size:20px;font-weight:700;line-height:1.2;margin-bottom:8px;">10% off your first month of BTH Stay Ready</div>
-    <div style="font-family:DM Sans,sans-serif;color:rgba(243,239,231,0.75);font-size:14px;margin-bottom:16px;">Use code <strong style="color:#E6A800;">STAY10</strong> at checkout. $27/mo becomes $24.30 your first month.</div>
+    <div style="font-family:Oswald,sans-serif;color:#E6A800;font-size:13px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:6px;">Membership</div>
+    <div style="font-family:Oswald,sans-serif;color:#F3EFE7;font-size:20px;font-weight:700;line-height:1.2;margin-bottom:8px;">Stay Ready · $27 per month</div>
+    <div style="font-family:DM Sans,sans-serif;color:rgba(243,239,231,0.75);font-size:14px;margin-bottom:16px;">Use <strong>STAY10</strong> at checkout for 10% off your first month. Pay $24.30 before tax, then $27 per month until you cancel.</div>
     <a href="https://buy.stripe.com/4gMaEXbvh7nu1sccHJaAw00" target="_blank" rel="noopener noreferrer"
        onclick="bthDismissPopup()"
        style="display:block;background:#E6A800;color:#111318;font-family:Oswald,sans-serif;font-weight:700;font-size:15px;text-align:center;padding:12px 20px;border-radius:8px;text-decoration:none;letter-spacing:0.05em;">
-      Join BTH Stay Ready — Use STAY10 →
+      Join BTH Stay Ready →
     </a>
   </div>
 </div>

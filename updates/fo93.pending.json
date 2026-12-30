@@ -1,0 +1,54 @@
+{
+  "items": [
+    {
+      "id": "bth-training-system",
+      "title": "The New BTH Training System",
+      "area": "Program",
+      "eyebrow": "Three four-week blocks",
+      "summary": "Build strength in Foundation, train your bounce in Rise and put both to work in Dominate.",
+      "body": "That’s 12 weeks of training. If you want two more weeks between Rise and Dominate, take the Rise Tendon Bridge. That brings the full run to 14 weeks. Foundation and Rise are also available on their own. Dominate is for Stay Ready members.",
+      "audience": "public", "status": "New", "status_tone": "new", "date": null,
+      "cta": {"label": "Compare the programs", "href": "programs.html"}
+    },
+    {
+      "id": "foundation-rebuilt",
+      "title": "Foundation, Rebuilt",
+      "area": "Program",
+      "eyebrow": "Four weeks of strength work",
+      "summary": "Four lifting days a week, with jumps and upper-body work in the mix.",
+      "body": "Start here if you’re getting back under the bar. The new four-week plan and Foundation Classic come together. Already bought Foundation? Keep your original and contact BTH with your receipt for upgrade help. You don’t need to buy it twice.",
+      "audience": "public", "status": "Updated", "status_tone": "new", "date": null,
+      "cta": {"label": "See Foundation", "href": "tier-1.html"}
+    },
+    {
+      "id": "rise-expanded",
+      "title": "Rise Has Expanded",
+      "area": "Program",
+      "eyebrow": "From strength to bounce",
+      "summary": "Rise now includes a four-week plan, the optional two-week Rise Tendon Bridge and the original Rise 12-Week.",
+      "body": "If you’ve got your strength back, the shorter block takes you into jumps and short sprints. Run the bridge after it or go straight to Dominate with Stay Ready. Already bought Rise? Contact BTH with your receipt for upgrade help before you check out again.",
+      "audience": "public", "status": "Updated", "status_tone": "new", "date": null,
+      "cta": {"label": "See Rise", "href": "tier-2.html"}
+    },
+    {
+      "id": "introducing-dominate",
+      "title": "Introducing Dominate",
+      "area": "Program",
+      "eyebrow": "After Rise",
+      "summary": "Dominate pairs heavy lifts with jumps in a four-week performance block for Stay Ready members.",
+      "body": "Train four days a week. Choose Full or Reduced lower days around your runs. Training in a crowded gym? There’s a version for days when you don’t have room to sprint. You’ll find Dominate in the member library.",
+      "audience": "member", "status": "New", "status_tone": "new", "date": null,
+      "cta": {"label": "See Dominate", "href": "dominate.html"}
+    },
+    {
+      "id": "stay-ready-library-expansion",
+      "title": "Stay Ready Library Expansion",
+      "area": "Membership",
+      "eyebrow": "Eleven training PDFs",
+      "summary": "Monthly and annual members get the same library.",
+      "body": "The six program PDFs are Foundation, Foundation Classic, Rise, Rise 12-Week, Rise Tendon Bridge and Dominate. The other five are BTH Hip Reset, BTH Knee Protection, BTH Ankle Rebuild, BTH Skill Builder and BTH Recovery System. Use the links in your membership email to open the guides.",
+      "audience": "member", "status": "Updated", "status_tone": "new", "date": null,
+      "cta": {"label": "Explore Stay Ready", "href": "tier-3.html"}
+    }
+  ]
+}

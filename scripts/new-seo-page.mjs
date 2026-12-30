@@ -210,6 +210,8 @@ export function buildPage(templateRaw, specInput) {
   t = replaceExact(t, /<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${escapeAttr(spec.description)}">`, 1, 'og:description', log);
   t = replaceExact(t, /<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${url}">`, 1, 'canonical', log);
   t = replaceExact(t, /<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`, 1, 'og:url', log);
+  t = replaceExact(t, /<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${escapeAttr(title)}">`, 1, 'twitter:title', log);
+  t = replaceExact(t, /<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${escapeAttr(spec.description)}">`, 1, 'twitter:description', log);
   // nav CTA, mobile-menu CTA, CTA band, footer
   t = replaceExact(t, new RegExp(`utm_campaign=${escRe(tSlug)}"`), `utm_campaign=${spec.slug}"`, 4, 'utm_campaign (nav, mobile, cta band, footer)', log);
   t = replaceExact(t, new RegExp(`id="bth-email-seo-${escRe(tSlug)}-html"`), `id="bth-email-seo-${spec.slug}-html"`, 1, 'email input id', log);

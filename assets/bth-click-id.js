@@ -59,7 +59,7 @@
         utm_medium: p.get("utm_medium") || "",
         ts: Date.now()
       };
-      localStorage.setItem(KEY, JSON.stringify(rec));
+      try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (blocked) { /* retain current URL tags in memory */ }
     } else {
       var raw = localStorage.getItem(KEY);
       if (raw) {

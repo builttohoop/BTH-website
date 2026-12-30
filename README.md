@@ -81,12 +81,12 @@ Every page loads:
 | `ecyzaa` | BTH Foundation — Tier 1 | $31.99 |
 | `groedz` | BTH Rise — Tier 2 | $97 |
 | `thxqs` | BTH Stay Ready — Tier 3 | $27/mo |
-| `dwcyc` | Hip Reset Track | $41.99 |
-| `novpg` | Knee Protection Track | $41.99 |
-| `mtqyvi` | Ankle Rebuild Track | $41.99 |
-| `axona` | Skill Track | $41.99 |
-| `xbxhqc` | Recovery Track | $41.99 |
-| `esgvfq` | Injury Bundle | $79.99 |
+| `dwcyc` | BTH Hip Reset | $41.99 |
+| `novpg` | BTH Knee Protection | $41.99 |
+| `mtqyvi` | BTH Ankle Rebuild | $41.99 |
+| `axona` | BTH Skill Builder | $41.99 |
+| `xbxhqc` | BTH Recovery System | $41.99 |
+| `esgvfq` | The Injury Bundle | $79.99 |
 
 ---
 
