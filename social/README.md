@@ -1,5 +1,7 @@
 # Meta carousel publisher
 
+> **The nightly schedule now posts Reels** (`social/meta-reels.mjs`, see `REELS.md`), made from these same sets by `social/render-reels.mjs`. This carousel lane still runs by hand: workflow modes `check`, `plan` and `publish`.
+
 Publishes one approved JPEG carousel per day to the BTH Instagram professional account and Facebook Page. Images come from this site's public `social/queue/` folders. Scheduled runs check each platform's live posts for duplicates and today's posting cap in America/New_York.
 
 Each `social/queue/<id>/` folder contains 2–10 `slide-01.jpg` style files, a non-empty `caption.txt`, and `post.json`:
