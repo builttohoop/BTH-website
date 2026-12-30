@@ -34,7 +34,7 @@
     "ankle-rebuild":     { name: "BTH Ankle Rebuild",            value: 41.99, currency: "USD" },
     "skill-builder":     { name: "BTH Skill Builder",                    value: 41.99, currency: "USD" },
     "recovery-system":   { name: "BTH Recovery System",                 value: 41.99, currency: "USD" },
-    "bth-injury-bundle": { name: "Injury Bundle",                  value: 79.99, currency: "USD" },
+    "bth-injury-bundle": { name: "The Injury Bundle",                  value: 79.99, currency: "USD" },
     // Old random slugs kept as aliases (legacy links / redirects still resolve to value).
     "thxqs":  { name: "BTH Stay Ready ($27/mo)",    value: 27,    currency: "USD" },
     "groedz": { name: "BTH Rise", value: 97,    currency: "USD" },
@@ -44,7 +44,7 @@
     "mtqyvi": { name: "BTH Ankle Rebuild",        value: 41.99, currency: "USD" },
     "axona":  { name: "BTH Skill Builder",                value: 41.99, currency: "USD" },
     "xbxhqc": { name: "BTH Recovery System",             value: 41.99, currency: "USD" },
-    "esgvfq": { name: "Injury Bundle",              value: 79.99, currency: "USD" },
+    "esgvfq": { name: "The Injury Bundle",              value: 79.99, currency: "USD" },
   };
 
   // Owned Stripe Payment Links (post-Gumroad cutover, BTH-GOAL-0026). Keyed by the
@@ -70,7 +70,7 @@
     "https://buy.stripe.com/7sYaEX56T6jq5Is8rtaAw07":
       { content_id: "skill-builder", content_name: "BTH Skill Builder", content_type: "product", value: 41.99, currency: "USD" },
     "https://buy.stripe.com/9B68wP8j5bDK9YI8rtaAw08":
-      { content_id: "bth-injury-bundle", content_name: "Injury Bundle", content_type: "product", value: 79.99, currency: "USD" },
+      { content_id: "bth-injury-bundle", content_name: "The Injury Bundle", content_type: "product", value: 79.99, currency: "USD" },
   };
 
   function stripePropsFromHref(href) {

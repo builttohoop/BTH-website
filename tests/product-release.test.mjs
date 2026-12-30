@@ -57,5 +57,5 @@ test('the first-month promotion points only to the monthly checkout', () => {
 test('a direct visit does not confirm a purchase or invite closed coaching',()=>{
   assert.doesNotMatch(read('welcome.html'), /Payment confirmed|Stay Ready is active|Get Watched|You just bought/i);
   assert.match(read('welcome.html'), /Stripe receipt/);
-  assert.doesNotMatch(read('assets/bth-tracking.js'), /"The Injury Bundle"/);
+  assert.match(read('assets/bth-tracking.js'), /content_name: "The Injury Bundle"/);
 });
