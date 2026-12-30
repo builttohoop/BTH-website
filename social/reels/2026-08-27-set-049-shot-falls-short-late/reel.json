@@ -1,0 +1,24 @@
+{
+  "id": "2026-08-27-set-049-shot-falls-short-late",
+  "title": "Shot Falls Short Late",
+  "publish_on": "2026-12-26",
+  "approved": true,
+  "platforms": [
+    "instagram",
+    "facebook"
+  ],
+  "video": "reel.mp4",
+  "cover": "cover.jpg",
+  "caption_file": "caption.txt",
+  "share_to_feed": true,
+  "source_set": "social/queue/2026-08-27-set-049-shot-falls-short-late",
+  "durations": [
+    3.2,
+    3.4,
+    3.6,
+    6.5,
+    3.4,
+    3.6,
+    4
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-25-set-152-you-cant-call-out-the-screen",
+  "title": "You Can’t Call Out The Screen",
+  "publish_on": "2026-12-25",
+  "approved": true,
+  "platforms": [
+    "instagram",
+    "facebook"
+  ],
+  "video": "reel.mp4",
+  "cover": "cover.jpg",
+  "caption_file": "caption.txt",
+  "share_to_feed": true,
+  "source_set": "social/queue/2026-12-25-set-152-you-cant-call-out-the-screen",
+  "durations": [
+    3.2,
+    3.4,
+    3.6,
+    6.5,
+    3.4,
+    3.6,
+    4
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "2026-11-20-set-136-can-you-hang-for-30-seconds",
+  "title": "Can You Hang For 30 Seconds?",
+  "publish_on": "2026-12-23",
+  "approved": true,
+  "platforms": [
+    "instagram",
+    "facebook"
+  ],
+  "video": "reel.mp4",
+  "cover": "cover.jpg",
+  "caption_file": "caption.txt",
+  "share_to_feed": true,
+  "source_set": "social/queue/2026-11-20-set-136-can-you-hang-for-30-seconds",
+  "durations": [
+    3.2,
+    3.4,
+    3.6,
+    6.5,
+    3.4,
+    3.6,
+    4
+  ]
+}
