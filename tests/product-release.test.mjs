@@ -22,7 +22,7 @@ test('public catalog, SEO metadata and templates stay current', () => {
   }
   for (const file of [...files, 'lp/generate-lps.mjs', 'email-sequences/generate-html-emails.mjs',
     'updates/announcements.json', 'assets/bth-tracking.js', ...readdirSync(new URL('../lp/',import.meta.url)).filter(x=>x.endsWith('.html')).map(x=>'lp/'+x)]) {
-    assert.doesNotMatch(read(file), /STAY10|One email a day|Instant download|Foundation Month|Ankle Strength Track|Lower-Body Bundle|BTH Rise \(12-Week Program\)|app\.built-to-hoop\.com|Opens in the BTH app/i, file);
+    assert.doesNotMatch(read(file), /One email a day|Instant download|Foundation Month|Ankle Strength Track|Lower-Body Bundle|BTH Rise \(12-Week Program\)|app\.built-to-hoop\.com|Opens in the BTH app/i, file);
     if (file.startsWith('lp/') && file.endsWith('.html')) assert.match(read(file), /noindex/, file);
   }
 });
@@ -43,5 +43,13 @@ test('published announcements have dates, local destinations and unique IDs', ()
   for (const entry of items) {
     assert.match(entry.date,/^\d{4}-\d{2}-\d{2}$/);
     if (entry.cta) assert.ok(existsSync(new URL('../'+entry.cta.href, import.meta.url)),entry.id);
+  }
+});
+
+test('the first-month promotion points only to the monthly checkout', () => {
+  for(const file of files){
+    const body=read(file);
+    if(!body.includes('STAY10'))continue;
+    assert.match(body,/STAY10[^]*?24\.30[^]*?27 per month[^]*?<a href="https:\/\/buy.stripe.com\/4gMaEXbvh7nu1sccHJaAw00"/);
   }
 });
