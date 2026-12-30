@@ -106,14 +106,14 @@ const A_PAGES = [
   {
     slug: 'basketball-workouts-at-home', eyebrow: 'No Gym Needed', h1: 'Basketball Workouts <span class="gold">At Home</span>', keyword: 'basketball workouts at home',
     title: 'Basketball Workouts At Home — Built to Hoop',
-    sub: 'Living-room-sized workouts that keep you game-ready. The first three days of the free Reset need <strong>zero equipment</strong>.',
+    sub: 'Living-room-sized workouts that keep you game-ready. The first three days of the free Reset need <strong>a wall, a sturdy step and floor space</strong>.',
     bullets: ['Zero gym for the first three days', 'Minimal space, real work', '15 to 30 minutes a day', 'Free to start — no card, no trial'],
     whyParas: [
       'Basketball workouts at home have to solve for two things most gym programs ignore: space and equipment. BTH\'s sessions are built to run in a living room, a garage, or a hotel room — nothing that needs a squat rack or a full weight stack.',
-      'The free 5-Day Reset opens with three straight days that need zero equipment at all — just floor space and 15 to 25 minutes a day. That is intentional: the goal is to remove every excuse between you and actually training, not add another barrier.',
+      'The free 5-Day Reset opens with three straight days that need no gym: a wall, a sturdy step, floor space and 15 to 25 minutes a day. That is intentional: the goal is to remove every excuse between you and actually training, not add another barrier.',
     ],
     faq: [
-      { q: 'Can I really do basketball workouts at home with no equipment?', a: 'Yes — the first three days of the Reset use bodyweight only. Day 4 adds a dumbbell, and Day 5 needs a ball, a hoop and room to sprint.' },
+      { q: 'Can I really do basketball workouts at home with no equipment?', a: 'Yes — the first three days of the Reset use bodyweight, a wall and a sturdy step. Day 4 adds a dumbbell, and Day 5 needs a ball, a hoop and room to sprint.' },
       { q: 'How much space do I need?', a: 'Roughly a yoga mat\'s worth for the first three days. Day 4 adds a dumbbell, and Day 5\'s finisher needs a hoop and enough runway for a few short sprints — so you\'ll want more room for those last two days (a driveway, a court, or outside).' },
       { q: 'Is this enough on its own, or do I need a gym eventually?', a: 'The Reset stands on its own — that is the whole point of starting free.' },
     ],
@@ -189,13 +189,13 @@ const B_PAGES = [
   {
     slug: 'basketball-training-membership', eyebrow: 'One Membership', h1: 'Basketball Training <span class="gold">Membership</span>', keyword: 'basketball training membership',
     title: 'Basketball Training Membership — BTH Stay Ready',
-    sub: 'One membership, the whole BTH system — <strong>Foundation Month, the Strength Block and every add-on track</strong>, for $27 a month.',
+    sub: 'One membership, the whole BTH system — <strong>Foundation, Rise, Dominate and every add-on track</strong>, for $27 a month.',
     whyParas: [
-      'A basketball training membership only earns a monthly payment if it keeps delivering after the first week. BTH Stay Ready is built as one system, not a bundle of one-off products — Foundation Month gets your base built, the Strength Block keeps the training moving, and every add-on track (jump, mobility, recovery, and more) is already included, not sold separately later.',
+      'A basketball training membership only earns a monthly payment if it keeps delivering after the first week. BTH Stay Ready is built as one system, not a bundle of one-off products — Foundation builds the strength base, Rise and Dominate build on it, and all five add-on tracks (hip, knee, ankle, recovery and skill) are already included.',
       'You do not need to guess whether you are "ready" for a membership. If you have run the free 5-Day Reset and it fit your body and your schedule, Stay Ready is the same approach continued — same voice, same structure, month after month.',
     ],
     faq: [
-      { q: 'What is actually included in this basketball training membership?', a: 'Foundation Month, the ongoing Strength Block, and every add-on track BTH makes — jump, mobility, recovery and more — all inside one $27/month membership. Nothing held back for a future upsell.' },
+      { q: 'What is actually included in this basketball training membership?', a: 'Foundation, Rise and Dominate, plus all five add-on tracks: hip, knee, ankle, recovery and skill. All inside one $27/month membership.' },
       { q: 'Can I cancel anytime?', a: 'Yes — it is a self-serve monthly membership with no lock-in. Cancel whenever it stops earning its spot in your month.' },
       { q: 'What if I am not sure yet?', a: 'Start with the free 5-Day Reset first — no card required. If it fits, Stay Ready is the same training continued.' },
     ],
@@ -219,11 +219,11 @@ const B_PAGES = [
     title: 'Comparing Basketball Training Programs — BTH Stay Ready',
     sub: 'You are comparing. Good. Here is exactly what is inside BTH Stay Ready — <strong>judge it against anything else</strong> you are looking at.',
     whyParas: [
-      'If you are trying to find the best basketball training program, the honest answer is: judge it on what is actually inside, not the sales page. BTH Stay Ready gives you Foundation Month, an ongoing Strength Block, and every add-on track — jump, mobility, recovery — for one price, built by someone who still plays, not a content studio.',
+      'If you are trying to find the best basketball training program, the honest answer is: judge it on what is actually inside, not the sales page. BTH Stay Ready gives you Foundation, Rise, Dominate and all five add-on tracks for one price, built by someone who still plays, not a content studio.',
       'Compare that directly against whatever else you have open in another tab: what is included, what is upsold later, and who built it. Stay Ready is deliberately structured so there is nothing hidden behind a second paywall once you join.',
     ],
     faq: [
-      { q: 'What makes this the best basketball training program for someone comparing options?', a: 'Everything is included at one price — Foundation Month, the Strength Block, and every add-on track — with nothing held back for a future upsell.' },
+      { q: 'What makes this the best basketball training program for someone comparing options?', a: 'Everything is included at one price: Foundation, Rise, Dominate and all five add-on tracks.' },
       { q: 'Who actually built this?', a: 'A hooper who still plays, not a content agency — the training reflects what the game actually demands from an adult body.' },
       { q: 'How do I know it will work for me before I pay?', a: 'Start with the free 5-Day Reset first. It is built from the same system, so you can tell how it fits before committing to Stay Ready.' },
     ],
@@ -233,12 +233,12 @@ const B_PAGES = [
     title: 'Online Basketball Training Program — BTH Stay Ready',
     sub: 'The full BTH system, delivered online — train at home, at the gym, or on the road. <strong>$27 a month, cancel anytime.</strong>',
     whyParas: [
-      'An online basketball training program has to earn trust without a gym, a coach in the room, or a contract locking you in. Stay Ready is built for exactly that — every session delivered digitally, no app install, no equipment requirement beyond what each day actually calls for.',
-      'It runs wherever you are: home, a hotel gym on the road, or your regular gym floor. The training does not change based on your location — Foundation Month, the Strength Block and every add-on track travel with you.',
+      'An online basketball training program has to earn trust without a gym, a coach in the room, or a contract locking you in. Stay Ready is built for exactly that — every program comes as a PDF by email, with nothing to install. Each session lists the equipment it needs.',
+      'The add-on tracks run at home with very little. Foundation, Rise and Dominate need a gym or a home setup with weights, and some days need room to sprint. Your PDFs travel with you.',
     ],
     faq: [
-      { q: 'Is this online basketball training program actually complete, or a stripped-down version?', a: 'It is the full system — Foundation Month, the Strength Block and every add-on track — delivered digitally with nothing held back for an in-person version.' },
-      { q: 'Do I need any special equipment to train online?', a: 'No — sessions are built to run with minimal or no equipment, so they work at home, in a hotel room, or in a gym.' },
+      { q: 'Is this online basketball training program actually complete, or a stripped-down version?', a: 'It is the full system (Foundation, Rise, Dominate and every add-on track) delivered digitally with nothing held back for an in-person version.' },
+      { q: 'Do I need any special equipment to train online?', a: 'For the main programs, yes: a gym or weights at home. The add-on tracks and the free Reset need much less, and every session lists what it uses.' },
       { q: 'Is there a contract?', a: 'No — it is $27 a month, cancel anytime, self-serve.' },
     ],
   },
@@ -257,7 +257,7 @@ const R_PAGES = [
     slug: 'basketball-comeback-reset', eyebrow: 'The Comeback', h1: 'Coming Back To <span class="gold">Basketball?</span>', keyword: 'getting back into basketball',
     title: 'Getting Back Into Basketball — Built to Hoop',
     sub: 'Years off, first run back, legs gone by game two. The free 5-Day Reset starts rebuilding the base — <strong>legs, wind, ankles, first step</strong> — working toward the game feeling like yours again.',
-    bullets: ['Built for the hooper coming back, not the one who never left', 'Five days, 15–30 minutes each — an on-ramp, not a tryout', 'Zero equipment for the first three days', 'Free to start — no card, no trial'],
+    bullets: ['Built for the hooper coming back, not the one who never left', 'Five days, 15–30 minutes each — an on-ramp, not a tryout', 'No gym for the first three days: a wall and a step', 'Free to start — no card, no trial'],
     whyParas: [
       'Getting back into basketball as an adult is its own problem. You still know how to play — what quit on you is the body underneath it: the wind, the legs, the ankles that used to take a bad landing without a second thought. Jumping straight back into full runs is how comebacks end in week two.',
       'The free 5-Day Reset is the on-ramp: five short sessions that rebuild the base in order — movement first, then strength, then the spring. You can run it the same week you start playing again. It meets you where the layoff left you, and it is free because the first week back should not cost anything.',
@@ -287,14 +287,14 @@ const R_PAGES = [
     slug: 'basketball-ankle-reset', eyebrow: 'Trust It Again', h1: 'Ankle Still On Your <span class="gold">Mind?</span>', keyword: 'scared to play basketball after ankle injury',
     title: 'Ankle-Confidence Basketball Training — Built to Hoop',
     sub: 'Walking is fine, jogging is fine — but the first hard cut is a question. Training that rebuilds <strong>the strength and the trust</strong>, five free days at a time.',
-    bullets: ['Stability and strength work for hoopers, step by step', 'Built to rebuild confidence, not test it', 'First three days need zero equipment', 'Free to start — no card, no trial'],
+    bullets: ['Stability and strength work for hoopers, step by step', 'Built to rebuild confidence, not test it', 'No gym for the first three days: a wall and a step', 'Free to start — no card, no trial'],
     whyParas: [
       'Every hooper who has rolled an ankle knows the second recovery nobody talks about: the one in your head. The body says go and something else says careful. The way through is not waiting longer — it is giving that ankle work it can win: controlled strength and balance work that earns back trust one level at a time.',
       `The free 5-Day Reset is where that starts — foundational movement and strength you control the intensity of. ${TRAINING_NOT_TREATMENT}`,
     ],
     faq: [
       { q: 'Is this ankle rehab?', a: 'No. BTH is basketball training — strength, stability and movement work for hoopers. Recovering from an injury belongs with a professional; BTH is for building the base once you are cleared to train.' },
-      { q: 'I am scared to cut hard again. Will this help?', a: 'Confidence tends to come back through stacked small wins — sessions where the ankle does its job and you notice. That is what the Reset and the Ankle Rebuild Track are built to do.' },
+      { q: 'I am scared to cut hard again. Will this help?', a: 'Confidence tends to come back through stacked small wins — sessions where the ankle does its job and you notice. That is what the Reset and the Ankle Strength Track are built to do.' },
       { q: 'How do I know if I am ready to start?', a: 'If you are cleared for normal activity and training, the first days are low-intensity and scale to you. If you are not sure, ask the professional who saw the injury — then start.' },
     ],
   },
@@ -549,17 +549,17 @@ ${p.lane ? '' : SEGMENT_FIELDSET + '\n'}      <input type="hidden" name="source"
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then ${p.lane ? 'occasional emails from Built to Hoop' : 'a short weekly note'}. Unsubscribe anytime.${p.lane ? LANE_PRIVACY : ''}</p>
+    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then ${p.lane ? 'occasional emails from Built to Hoop' : 'occasional emails'}. Unsubscribe anytime.${p.lane ? LANE_PRIVACY : ''}</p>
   </div>`;
 
 const offerCardB = () => `<div class="form-card member" id="join">
     <div class="form-h">BTH Stay Ready</div>
     <div class="price-row"><span class="price-num">$27</span><span class="price-per">/month</span></div>
     <ul class="inside-list">
-      <li>Foundation Month — your first four weeks, structured</li>
-      <li>The Strength Block</li>
+      <li>Foundation: where every member starts</li>
+      <li>Then Rise and Dominate, four weeks each</li>
       <li>All five add-on tracks included</li>
-      <li>Train at home or in the gym</li>
+      <li>Gym programs, plus tracks you can run at home</li>
       <li>Cancel anytime — no lock-in</li>
     </ul>
     <div class="checkout-email" data-bth-checkout-email>
@@ -619,7 +619,7 @@ ${SEGMENT_FIELDSET}
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">No spam. No junk funnel. One email a day for 5 days, then a short weekly note. Unsubscribe anytime.</p>
+    <p class="form-trust">No spam. No junk funnel. One email a day for 5 days, then occasional emails. Unsubscribe anytime.</p>
   </div>
 </section>`;
 };
@@ -663,7 +663,7 @@ const A_VALUES = [
   ['No Gym For Three Days', 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.'],
 ];
 const B_VALUES = [
-  ['Everything Included', 'Foundation Month, the Strength Block and every add-on track — one membership, one price.'],
+  ['Everything Included', 'Foundation, Rise, Dominate and every add-on track. One membership, one price.'],
   ['Cancel Anytime', 'Monthly, self-serve, no lock-in. Stay because the training earns it.'],
   ['Built By A Hooper', 'Made by a player who still hoops. Direct, structured, honest training — no hype.'],
 ];
