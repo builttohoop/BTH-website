@@ -280,7 +280,7 @@ const R_PAGES = [
     faq: [
       { q: 'Is this a medical program for knee pain?', a: 'No. BTH is basketball training, not treatment or rehab. It builds strength and movement quality for hoopers — if something is injured, see a professional first.' },
       { q: 'Can I train while my knees are cranky?', a: 'The Reset is built from low-impact days up, and every session scales. You choose the level your body can work with — nothing in it demands you push through anything.' },
-      { q: 'What is the Knee Protection Track?', a: 'A focused add-on track inside BTH for hoopers who want dedicated knee-strength work after the Reset. The Reset comes first — it is free and it will tell you if the approach fits.' },
+      { q: 'What is BTH Knee Protection?', a: 'A focused add-on track inside BTH for hoopers who want dedicated knee-strength work after the Reset. The Reset comes first — it is free and it will tell you if the approach fits.' },
     ],
   },
   {
