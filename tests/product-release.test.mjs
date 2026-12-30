@@ -22,7 +22,7 @@ test('public catalog, SEO metadata and templates stay current', () => {
   }
   for (const file of [...files, 'lp/generate-lps.mjs', 'email-sequences/generate-html-emails.mjs',
     'updates/announcements.json', 'assets/bth-tracking.js', ...readdirSync(new URL('../lp/',import.meta.url)).filter(x=>x.endsWith('.html')).map(x=>'lp/'+x)]) {
-    assert.doesNotMatch(read(file), /Foundation Month|Ankle Strength Track|Lower-Body Bundle|BTH Rise \(12-Week Program\)|app\.built-to-hoop\.com|Opens in the BTH app/i, file);
+    assert.doesNotMatch(read(file), /STAY10|One email a day|Instant download|Foundation Month|Ankle Strength Track|Lower-Body Bundle|BTH Rise \(12-Week Program\)|app\.built-to-hoop\.com|Opens in the BTH app/i, file);
     if (file.startsWith('lp/') && file.endsWith('.html')) assert.match(read(file), /noindex/, file);
   }
 });

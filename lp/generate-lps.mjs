@@ -549,7 +549,7 @@ ${p.lane ? '' : SEGMENT_FIELDSET + '\n'}      <input type="hidden" name="source"
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then ${p.lane ? 'occasional emails from Built to Hoop' : 'occasional emails'}. Unsubscribe anytime.${p.lane ? LANE_PRIVACY : ''}</p>
+    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} Five training sessions by email, plus follow-ups from Built to Hoop. Unsubscribe anytime.${p.lane ? LANE_PRIVACY : ''}</p>
   </div>`;
 
 const offerCardB = () => `<div class="form-card member" id="join">
@@ -569,7 +569,7 @@ const offerCardB = () => `<div class="form-card member" id="join">
     </div>
     <a class="join-btn" href="${STRIPE_MONTHLY}">Join Stay Ready &rarr;</a>
     <p class="buy-note">No lock-in — it's month to month. Cancel anytime with one email, no calls. (No refunds on a month already started.)</p>
-    <p class="bth-age-line" style="font-size:12px;color:var(--muted);margin-top:14px;line-height:1.55;letter-spacing:0.02em;">Paid programs are for hoopers 16 and up. 16 or 17? Get a parent or guardian's OK before you buy.</p>
+    <p class="bth-age-line" style="font-size:12px;color:var(--muted);margin-top:14px;line-height:1.55;letter-spacing:0.02em;">Paid programs are for hoopers 16 and up. For hoopers 16 or 17, a parent or guardian must make the purchase, agree to the terms and supervise training.</p>
     <p class="form-trust">Secure Stripe checkout.<br>Not sure yet? <a href="#free-start" style="color:var(--gold-text);">Start with the free 5-Day Reset &rarr;</a></p>
   </div>`;
 
@@ -620,7 +620,7 @@ ${SEGMENT_FIELDSET}
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">No spam. No junk funnel. One email a day for 5 days, then occasional emails. Unsubscribe anytime.</p>
+    <p class="form-trust">No spam. No junk funnel. Five training sessions by email, plus follow-ups from Built to Hoop. Unsubscribe anytime.</p>
   </div>
 </section>`;
 };
