@@ -174,7 +174,7 @@ const A_PAGES = [
     ],
     values: [
       ['Five Free Days', 'One session a day for five days, 15 to 30 minutes each. Free.'],
-      ['Day By Day', 'Day 1 hips. Day 2 ankles. Day 3 movement control. Day 4 leg strength. Day 5 power.'],
+      ['Day By Day', 'Day 1 Hip Reset. Day 2 Ankle Reset. Day 3 Movement Control. Day 4 Strength That Moves. Day 5 Power Reset.'],
       ['First Three Days, No Gym', 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.'],
     ],
     storyParas: [
@@ -280,7 +280,7 @@ const R_PAGES = [
     faq: [
       { q: 'Is this a medical program for knee pain?', a: 'No. BTH is basketball training, not treatment or rehab. It builds strength and movement quality for hoopers — if something is injured, see a professional first.' },
       { q: 'Can I train while my knees are cranky?', a: 'The Reset is built from low-impact days up, and every session scales. You choose the level your body can work with — nothing in it demands you push through anything.' },
-      { q: 'What is the Knee Protection Track?', a: 'A focused add-on track inside BTH for hoopers who want dedicated knee-strength work after the Reset. The Reset comes first — it is free and it will tell you if the approach fits.' },
+      { q: 'What is the Knee Protection?', a: 'A focused add-on track inside BTH for hoopers who want dedicated knee-strength work after the Reset. The Reset comes first — it is free and it will tell you if the approach fits.' },
     ],
   },
   {
@@ -294,7 +294,7 @@ const R_PAGES = [
     ],
     faq: [
       { q: 'Is this ankle rehab?', a: 'No. BTH is basketball training — strength, stability and movement work for hoopers. Recovering from an injury belongs with a professional; BTH is for building the base once you are cleared to train.' },
-      { q: 'I am scared to cut hard again. Will this help?', a: 'Confidence tends to come back through stacked small wins — sessions where the ankle does its job and you notice. That is what the Reset and the Ankle Strength Track are built to do.' },
+      { q: 'I am scared to cut hard again. Will this help?', a: 'Confidence tends to come back through stacked small wins — sessions where the ankle does its job and you notice. That is what the Reset and the Ankle Rebuild are built to do.' },
       { q: 'How do I know if I am ready to start?', a: 'If you are cleared for normal activity and training, the first days are low-intensity and scale to you. If you are not sure, ask the professional who saw the injury — then start.' },
     ],
   },
@@ -569,6 +569,7 @@ const offerCardB = () => `<div class="form-card member" id="join">
     </div>
     <a class="join-btn" href="${STRIPE_MONTHLY}">Join Stay Ready &rarr;</a>
     <p class="buy-note">No lock-in — it's month to month. Cancel anytime with one email, no calls. (No refunds on a month already started.)</p>
+    <p class="bth-age-line" style="font-size:12px;color:var(--muted);margin-top:14px;line-height:1.55;letter-spacing:0.02em;">Paid programs are for hoopers 16 and up. 16 or 17? Get a parent or guardian's OK before you buy.</p>
     <p class="form-trust">Secure Stripe checkout.<br>Not sure yet? <a href="#free-start" style="color:var(--gold-text);">Start with the free 5-Day Reset &rarr;</a></p>
   </div>`;
 

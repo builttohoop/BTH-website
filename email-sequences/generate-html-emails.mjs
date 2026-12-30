@@ -122,6 +122,7 @@ function wrap(subject, bodyHtml, preheader) {
   return `<!DOCTYPE html>
 <html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
+<meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -348,7 +349,7 @@ function g(word) {
 // gym in between") — its cycle is now the comeback cycle. E4 was already a returning-hooper story
 // (kept; first line now closes E3's named promise). E0/E1/E5 framing re-aimed from "still playing
 // 3 nights a week" to "coming back and hesitant". All three 2026-08-18 defect fixes, the soft-seed
-// days 0-4 / hard-offer day 5 structure, "The Strength Block", and the Foundation month-1 binding
+// days 0-4 / hard-offer day 5 structure, "The Strength Block", and the original Foundation binding
 // sentence are UNCHANGED. Also folded in FO-66 (delivery-teardown finding): each day email's close
 // names what the next email delivers (words, not just a day number), and the next email's first
 // line pays that promise off by name — the six-brand teardown showed the vague forward-tease is

@@ -7,15 +7,11 @@
       "area": "Membership",
       "title": "The Personalized Routine",
       "status": "Applications closed for now",
-      "status_tone": "soon",
+      "status_tone": "closed",
       "audience": "member",
-      "eyebrow": "Nobody Is Watching You Move",
-      "summary": "Run a five-minute movement check on your phone. Ty watches your clips himself and writes you a nightly routine off what he saw.",
-      "body": "Five items, a wall and a chair, about five minutes. You film only what doesn't come back clean and send it in — Ty watches the footage himself, not software, and writes you a nightly routine built off what your body actually did. Twelve to fifteen minutes, every night before bed. After four weeks you run the same check again and he writes the next one off what moved. The Personalized Routine is part of 1:1 coaching. It is not included with Stay Ready.",
-      "cta": {
-        "label": "Start the Free 5-Day Reset",
-        "href": "reset.html"
-      },
+      "eyebrow": "Applications closed",
+      "summary": "Applications are closed until further notice.",
+      "body": "The Personalized Routine is part of 1:1 coaching. It is not included with Stay Ready.",
       "date": "2026-09-20"
     },
     {
@@ -26,9 +22,12 @@
       "status_tone": "live",
       "audience": "public",
       "eyebrow": "Targeted Protection",
-      "summary": "Hip, knee, ankle, and full recovery — targeted tracks for the specific work your body needs.",
-      "body": "The joints that take the most damage on the court — hips, knees, ankles — now have dedicated tracks built to address them directly. The Hip Reset Track, Knee Protection Track, Ankle Strength Track, and the full Lower-Body Bundle are available now. Real, targeted work you can run alongside your current program or on its own.",
-      "cta": { "label": "See the tracks", "href": "addons.html" },
+      "summary": "Three tracks for hips, knees and ankles.",
+      "body": "Choose BTH Hip Reset, BTH Knee Protection or BTH Ankle Rebuild. The Injury Bundle includes all three. Each guide can be used on its own or alongside your training.",
+      "cta": {
+        "label": "See the tracks",
+        "href": "addons.html"
+      },
       "date": "2026-06-25"
     },
     {
@@ -39,9 +38,12 @@
       "status_tone": "new",
       "audience": "public",
       "eyebrow": "Free Update",
-      "summary": "Same 5 days. More depth. Still free — and already yours.",
-      "body": "You already trusted BTH with the original 5-Day Reset. We took it back into the lab and rebuilt it deeper — clearer day-by-day structure, more detail on every movement, and real lower-body protection woven through all five days. Same five days you know. More complete. The original got people moving again — that was never the problem. This is the next version of it, and it's free for everyone already on the list. If you ran the first Reset, this is your upgrade. Re-download Day 1 and feel the difference.",
-      "cta": { "label": "Get the upgraded Reset", "href": "reset.html" },
+      "summary": "Five days of basketball training, free by email.",
+      "body": "The rebuilt Reset takes you through Hip Reset, Ankle Reset, Movement Control, Strength That Moves and Power Reset, in that order. Open Day 1 to start.",
+      "cta": {
+        "label": "Get the upgraded Reset",
+        "href": "reset.html"
+      },
       "date": "2026-06-22"
     },
     {
@@ -54,20 +56,26 @@
       "eyebrow": "In Testing",
       "summary": "Your whole BTH system — in your pocket.",
       "body": "One home for your training, your updates, and your access. Your next session picked for you off how your body's responding, your streak, every track, and announcements like this one — all in one place. It's built and in testing now. Members get in first — and it all starts with the Free Reset.",
-      "cta": { "label": "Start the Free Reset", "href": "reset.html" },
+      "cta": {
+        "label": "Start the Free Reset",
+        "href": "reset.html"
+      },
       "date": "2026-06-22"
     },
     {
       "id": "bth-rise-available",
       "area": "Program",
-      "title": "BTH Rise",
+      "title": "BTH Rise 12-Week",
       "status": "Available Now",
       "status_tone": "live",
       "audience": "public",
       "eyebrow": "The Performance System",
-      "summary": "The next step after Foundation: turn your strength into bounce.",
-      "body": "BTH Rise is the next step after Foundation, with one job: turn your strength into bounce. New and improved as a four-week program, with the optional Rise Tendon Bridge and Rise 12-Week, the original, included. Open to everyone — included in your Stay Ready membership, or one-time on its own.",
-      "cta": { "label": "See BTH Rise", "href": "tier-2.html" },
+      "summary": "The original Rise 12-Week program.",
+      "body": "The original Rise brings three blocks together over 12 weeks. Train through Strength to Bounce, Game Speed and Stay Ready. See the Rise page for what’s included today.",
+      "cta": {
+        "label": "See BTH Rise",
+        "href": "tier-2.html"
+      },
       "date": "2026-06-22"
     },
     {
@@ -79,8 +87,11 @@
       "audience": "member",
       "eyebrow": "Member Update",
       "summary": "Dedicated hip, knee and ankle work, built into Rise.",
-      "body": "Rise doesn't just build power. It also trains the joints that take the load: dedicated work for hips, knees, ankles, shins, tendons and landing mechanics is built into the system. Members: it's already live in your Rise track. No extra step, no extra cost.",
-      "cta": { "label": "Open your Rise track", "href": "https://app.built-to-hoop.com" },
+      "body": "Rise doesn't just build power. It also trains the joints that take the load: dedicated work for hips, knees, ankles, shins, tendons and landing mechanics is built into the system.",
+      "cta": {
+        "label": "See BTH Rise",
+        "href": "tier-2.html"
+      },
       "date": "2026-06-22"
     }
   ]

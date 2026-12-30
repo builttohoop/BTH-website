@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+
+const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+const urls = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
+const files = urls.map(url => new URL(url).pathname.slice(1) + (url.endsWith('/') ? 'index.html' : ''));
+
+test('public catalog, SEO metadata and templates stay current', () => {
+  assert.doesNotMatch(read('index.html'), /\$[0-9]/);
+  for (const file of ['programs.html', 'dominate.html']) {
+    assert.ok(files.includes(file));
+    assert.doesNotMatch(read(file), /location\.replace|noindex/);
+  }
+  for (const [i, file] of files.entries()) {
+    const page = read(file);
+    assert.ok(page.includes('rel="canonical" href="' + urls[i] + '"'), file);
+    assert.equal((page.match(/<h1[ >]/g) || []).length, 1, file);
+    const preview = page.match(/property="og:image" content="([^"]+)"/);
+    assert.ok(preview && existsSync(new URL('..' + new URL(preview[1]).pathname, import.meta.url)), file);
+    for (const m of page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(m[1]);
+  }
+  for (const file of [...files, 'lp/generate-lps.mjs', 'email-sequences/generate-html-emails.mjs',
+    'updates/announcements.json', 'assets/bth-tracking.js', ...readdirSync(new URL('../lp/',import.meta.url)).filter(x=>x.endsWith('.html')).map(x=>'lp/'+x)]) {
+    assert.doesNotMatch(read(file), /Foundation Month|Ankle Strength Track|Lower-Body Bundle|BTH Rise \(12-Week Program\)|app\.built-to-hoop\.com|Opens in the BTH app/i, file);
+    if (file.startsWith('lp/') && file.endsWith('.html')) assert.match(read(file), /noindex/, file);
+  }
+});
+test('offer labels, delivery and billing stay aligned', () => {
+  for (const label of ['BTH Hip Reset', 'BTH Knee Protection','BTH Ankle Rebuild','BTH Skill Builder','BTH Recovery System']) {
+    assert.ok(read('addons.html').includes('class="addon-name">'+label+'<'));
+    assert.ok(read('assets/bth-tracking.js').includes('content_name: "'+label+'"'));
+  }
+  assert.doesNotMatch(read('welcome.html'), /\$27 \/ month/);
+  assert.match(read('reset.html'), /Strength That Moves/);
+  assert.match(read('tier-1.html'), /Foundation Classic/);
+  assert.match(read('tier-2.html'), /Rise Tendon Bridge/);
+  for (const file of ['tier-3.html','join.html','programs.html']) assert.match(read(file), /11 training PDFs/, file);
+});
+test('published announcements have dates, local destinations and unique IDs', () => {
+  const {items} = JSON.parse(read('updates/announcements.json'));
+  assert.equal(new Set(items.map(x => x.id)).size,items.length);
+  for (const entry of items) {
+    assert.match(entry.date,/^\d{4}-\d{2}-\d{2}$/);
+    if (entry.cta) assert.ok(existsSync(new URL('../'+entry.cta.href, import.meta.url)),entry.id);
+  }
+});
