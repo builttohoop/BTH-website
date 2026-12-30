@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { run, validateReel, loadReelQueue, pickDueReel, buildFbReelCaption, assertFbStatusHealthy, LIMITS } from './meta-reels.mjs';
+import { run, validateReel, loadReelQueue, pickDueReel, buildFbReelCaption, assertFbStatusHealthy, assertWriteAllowed,
+  reelCampaign, unpostedReels, wasPosted, REQUIRED_SCOPES, LIMITS } from './meta-reels.mjs';
 
 const FAKE = ['fixture', 'page', 'credential', '123+abc'].join('-');
 const NOW = new Date('2026-11-21T20:00:00Z'); // 15:00 in New York, same ET day
@@ -30,7 +31,8 @@ function fixture(t, overrides = {}) {
 }
 
 // A fake Graph + rupload + site. `handler` can override any single response.
-function mock({ liveIg = [], liveFb = [], handler } = {}) {
+const ALL_SCOPES = [...new Set([...REQUIRED_SCOPES.instagram, ...REQUIRED_SCOPES.facebook, 'publish_video'])];
+function mock({ liveIg = [], liveFb = [], liveFbPosts = [], scopes = ALL_SCOPES, handler } = {}) {
   const calls = [];
   const fetchImpl = async (rawUrl, init = {}) => {
     const url = new URL(rawUrl);
@@ -56,6 +58,11 @@ function mock({ liveIg = [], liveFb = [], handler } = {}) {
     if (endpoint === 'ig/content_publishing_limit') return json({ data: [{ config: { quota_total: 100 }, quota_usage: 1 }] });
     if (endpoint === 'ig/media' && method === 'GET') return json({ data: liveIg });
     if (endpoint === 'page/video_reels' && method === 'GET') return json({ data: liveFb });
+    if (endpoint === 'page/posts' && method === 'GET') return json({ data: liveFbPosts });
+    if (endpoint === 'debug_token') {
+      assert.equal(body.get('method'), 'GET');
+      return json({ data: { is_valid: true, expires_at: 0, scopes } });
+    }
     if (endpoint === 'ig/media' && method === 'POST') return json({ id: 'container' });
     if (endpoint === 'container') return json({ status_code: 'FINISHED' });
     if (endpoint === 'ig/media_publish') return json({ id: 'media' });
@@ -200,9 +207,10 @@ test('a reel already live (same first caption line) is not posted twice', async 
   const r = await go(t, { ...PUBLISH,
     liveIg: [{ caption: 'ONE clear hook line!\nmore', timestamp: '2026-11-10T14:00:00+0000', media_product_type: 'REELS' }],
     liveFb: [{ description: 'One clear hook line.\nmore', created_time: '2026-11-10T14:00:00+0000' }] });
-  assert.equal(r.code, 0);
+  // Its only reel is live everywhere, so the queue is spent: that is a failure someone must see.
+  assert.equal(r.code, 1);
   assert.equal(r.writes.length, 0);
-  assert.match(r.out, /nothing due/);
+  assert.match(r.out, /no unposted reel is left/);
   const half = await go(t, { ...PUBLISH,
     liveIg: [{ caption: 'One clear hook line.', timestamp: '2026-11-10T14:00:00+0000', media_product_type: 'REELS' }] });
   assert.match(half.out, /instagram: already posted test-reel/);
@@ -287,15 +295,158 @@ test('a live list that cannot be read fails that platform closed', async t => {
   assert.match(r.out, /instagram: published reel/);
 });
 
-test('nothing due: future date, unapproved, or empty queue', async t => {
-  for (const overrides of [{ publish_on: '2026-11-22' }, { approved: false }]) {
-    const r = await go(t, { ...PUBLISH, fx: fixture(t, overrides) });
-    assert.equal(r.code, 0);
-    assert.equal(r.writes.length, 0);
-    assert.match(r.out, /nothing due/);
+test('nothing due today is exit 0; an empty or spent queue is exit 1', async t => {
+  const future = await go(t, { ...PUBLISH, fx: fixture(t, { publish_on: '2026-11-22' }) });
+  assert.equal(future.code, 0);
+  assert.equal(future.writes.length, 0);
+  assert.match(future.out, /nothing due \(next: test-reel on 2026-11-22; 1 unposted\)/);
+  const unapproved = await go(t, { ...PUBLISH, fx: fixture(t, { approved: false }) });
+  assert.equal(unapproved.code, 1);
+  assert.equal(unapproved.writes.length, 0);
+  assert.match(unapproved.out, /no unposted reel is left/);
+  const missing = await go(t, { ...PUBLISH, env: { META_AUTOPOST: 'on', REELS_QUEUE_DIR: path.join(os.tmpdir(), 'bth-reels-missing-dir') } });
+  assert.equal(missing.code, 1);
+  assert.match(missing.out, /no unposted reel is left/);
+  const inActions = await go(t, { ...PUBLISH, env: { META_AUTOPOST: 'on', GITHUB_ACTIONS: 'true', REELS_QUEUE_DIR: path.join(os.tmpdir(), 'bth-reels-missing-dir') } });
+  assert.match(inActions.out, /^::error title=Reels queue empty::/m);
+});
+
+test('a set that already went out as a carousel is never posted again as a Reel', async t => {
+  const r = await go(t, { ...PUBLISH,
+    liveIg: [{ caption: 'One clear hook line.\nslides', timestamp: '2026-11-02T14:00:00+0000', media_product_type: 'FEED' }],
+    liveFbPosts: [{ message: 'One clear hook line.\nslides', created_time: '2026-11-02T14:00:00+0000' }] });
+  assert.equal(r.code, 1);
+  assert.equal(r.writes.length, 0);
+  // A Facebook carousel post does not use up today's reel slot.
+  const today = await go(t, { ...PUBLISH, liveFbPosts: [{ message: 'Other carousel', created_time: '2026-11-21T05:05:00+0000' }] });
+  assert.equal(today.code, 0, today.out);
+  assert.match(today.out, /facebook: published reel 777/);
+});
+
+test('the duplicate check reads every page of the live history', async t => {
+  const r = await go(t, { ...PUBLISH, handler: c => {
+    if (c.endpoint === 'ig/media' && c.method === 'GET' && !c.url.searchParams.get('after')) {
+      return json({ data: [{ caption: 'Newer post', timestamp: '2026-11-20T14:00:00+0000', media_product_type: 'FEED' }],
+        paging: { next: `https://graph.facebook.com/v23.0/ig/media?after=p2&limit=50&access_token=${FAKE}` } });
+    }
+    if (c.endpoint === 'ig/media' && c.method === 'GET') {
+      assert.equal(c.url.searchParams.get('access_token'), null);
+      return json({ data: [{ caption: 'One clear hook line.', timestamp: '2026-10-01T14:00:00+0000', media_product_type: 'FEED' }] });
+    }
+    return undefined;
+  } });
+  assert.match(r.out, /instagram: already posted test-reel/);
+  assert.equal(r.writes.filter(c => c.endpoint.startsWith('ig/')).length, 0);
+  assert.match(r.out, /facebook: published reel 777/);
+});
+
+test('Facebook link carries the set id and utm_content=reel; the old constant link still counts as posted', async t => {
+  assert.equal(reelCampaign('2026-11-21-set-157-ready'), 'set-157');
+  assert.equal(reelCampaign('test-reel'), 'autopost_reel');
+  assert.match(buildFbReelCaption('Hook\nlink in bio', 'set-157'), /utm_campaign=set-157&utm_content=reel/);
+  assert.match(buildFbReelCaption('Hook', 'bad value'), /utm_campaign=autopost_reel&utm_content=reel/);
+  const reel = { caption: 'Hook\nlink in bio', captionFb: 'x', captionFbLegacy: 'Hook\nhttps://built-to-hoop.com/reset.html', platforms: ['facebook'] };
+  assert.equal(wasPosted(reel, 'facebook', { facebook: [{ description: 'Hook' }] }), true);
+  assert.equal(wasPosted(reel, 'facebook', { facebook: [{ message: 'Different' }] }), false);
+});
+
+test('a low queue prints a warning after the post', async t => {
+  const r = await go(t, { ...PUBLISH, env: { META_AUTOPOST: 'on', GITHUB_ACTIONS: 'true' } });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^::warning title=Reels queue low::0 unposted reels left/m);
+  assert.ok(r.lines.findIndex(l => /Reels queue low/.test(l)) > r.lines.findIndex(l => /published reel/.test(l)));
+});
+
+test('unpostedReels counts reels with any checked platform still open', () => {
+  const a = { id: 'a', publish_on: '2026-11-20', platforms: ['instagram', 'facebook'], caption: 'A', captionFb: 'A' };
+  const b = { id: 'b', publish_on: '2026-11-19', platforms: ['instagram'], caption: 'B', captionFb: 'B' };
+  assert.deepEqual(unpostedReels([a, b], { instagram: [{ caption: 'A' }] }, ['instagram']).map(r => r.id), ['b']);
+  assert.deepEqual(unpostedReels([a, b], { instagram: [{ caption: 'A' }], facebook: [] }, ['instagram', 'facebook']).map(r => r.id), ['b', 'a']);
+});
+
+// ---- --mode verify: proves the setup and publishes nothing ----
+const VERIFY = { argv: ['--mode', 'verify'] };
+const publishCalls = r => r.calls.filter(c => c.endpoint.endsWith('media_publish') || c.body.get('upload_phase') === 'finish');
+
+test('verify passes both platforms and never calls media_publish or finish', async t => {
+  const r = await go(t, VERIFY);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /verify instagram: PASS - container container FINISHED, not published/);
+  assert.match(r.out, /verify facebook: PASS - video 777 uploaded/);
+  assert.equal(publishCalls(r).length, 0);
+  assert.equal(r.calls.filter(c => c.host === 'rupload.facebook.com').length, 1);
+  assert.match(r.out, /scopes: .*instagram_content_publish/);
+  assert.ok(!r.out.includes(FAKE));
+});
+
+test('verify works without META_AUTOPOST and even with it on still publishes nothing', async t => {
+  for (const env of [{}, { META_AUTOPOST: 'on' }]) {
+    const r = await go(t, { ...VERIFY, env });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(publishCalls(r).length, 0);
+    assert.doesNotMatch(r.out, /REFUSED/);
   }
-  const r = await go(t, { ...PUBLISH, env: { META_AUTOPOST: 'on', REELS_QUEUE_DIR: path.join(os.tmpdir(), 'bth-reels-missing-dir') } });
-  assert.match(r.out, /nothing due/);
+});
+
+test('verify never publishes, whatever Graph answers', async t => {
+  const answers = [
+    c => (c.endpoint === 'container' ? json({ status_code: 'ERROR', status: 'Error: video codec' }) : undefined),
+    c => (c.endpoint === '777' ? json({ status: { video_status: 'error' } }) : undefined),
+    c => (c.host === 'rupload.facebook.com' ? json({ success: false }, 400) : undefined),
+    c => (c.host === 'built-to-hoop.com' ? video(404) : undefined),
+  ];
+  for (const handler of answers) {
+    const r = await go(t, { ...VERIFY, handler });
+    assert.equal(r.code, 1, r.out);
+    assert.equal(publishCalls(r).length, 0);
+    assert.match(r.out, /verify (instagram|facebook): FAIL/);
+  }
+});
+
+test('verify names missing permissions and fails that platform before any write', async t => {
+  const r = await go(t, { ...VERIFY, scopes: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'] });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /verify instagram: FAIL - missing permissions: instagram_basic, instagram_content_publish/);
+  assert.match(r.out, /verify facebook: PASS/);
+  assert.equal(r.writes.filter(c => c.endpoint === 'ig/media').length, 0);
+});
+
+test('verify reports Meta\'s own status text on a failed container', async t => {
+  const r = await go(t, { ...VERIFY, argv: ['--mode', 'verify', '--platform', 'instagram'],
+    handler: c => (c.endpoint === 'container' ? json({ status_code: 'ERROR', status: 'Error: 2207026 video format' }) : undefined) });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /verify instagram: FAIL - container container ERROR: Error: 2207026 video format/);
+});
+
+test('verify without a credential exits 5 and sends nothing', async t => {
+  const r = await go(t, { ...VERIFY, env: { META_PAGE_TOKEN: '' } });
+  assert.equal(r.code, 5);
+  assert.equal(r.calls.length, 0);
+});
+
+test('the write guard: plan/check send no write; verify only opens; publish may publish', () => {
+  for (const mode of ['read', 'plan', 'check']) {
+    assert.throws(() => assertWriteAllowed(mode, 'ig/media', { media_type: 'REELS' }), /refused in/);
+  }
+  assert.doesNotThrow(() => assertWriteAllowed('read', 'debug_token', { method: 'GET', input_token: 'x' }));
+  assert.doesNotThrow(() => assertWriteAllowed('verify', 'ig/media', { media_type: 'REELS', video_url: VIDEO }));
+  assert.doesNotThrow(() => assertWriteAllowed('verify', 'page/video_reels', { upload_phase: 'start' }));
+  assert.throws(() => assertWriteAllowed('verify', 'ig/media_publish', { creation_id: 'c' }), /refused in verify/);
+  assert.throws(() => assertWriteAllowed('verify', 'page/video_reels', { upload_phase: 'finish', video_id: '1' }), /upload_phase=finish/);
+  assert.throws(() => assertWriteAllowed('verify', 'ig/media', { media_type: 'CAROUSEL' }), /refused/);
+  assert.throws(() => assertWriteAllowed('verify', 'debug_token', { input_token: 'x' }), /refused/);
+  assert.doesNotThrow(() => assertWriteAllowed('publish', 'ig/media_publish', { creation_id: 'c' }));
+  assert.doesNotThrow(() => assertWriteAllowed('verify', 'page/video_reels', new URLSearchParams({ upload_phase: 'start' })));
+});
+
+test('the command-line preflight stops an expired token before any write', async t => {
+  const f = fixture(t);
+  const m = mock({ handler: c => (c.endpoint === 'debug_token' ? json({ data: { is_valid: false } }) : undefined) });
+  const lines = [];
+  const code = await run({ argv: ['--mode', 'publish'], preflight: true, fetchImpl: m.fetchImpl, now: () => NOW, log: l => lines.push(l),
+    sleep: async () => {}, env: { META_PAGE_TOKEN: FAKE, META_AUTOPOST: 'on', REELS_QUEUE_DIR: f.queue } });
+  assert.equal(code, 1);
+  assert.equal(m.calls.filter(c => c.method !== 'GET' && c.endpoint !== 'debug_token').length, 0);
 });
 
 test('check mode reads and never writes', async t => {

@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-27-set-153-your-passes-have-no-zip",
+  "title": "Your Passes Have No Zip",
+  "publish_on": "2026-12-27",
+  "approved": true,
+  "platforms": [
+    "instagram",
+    "facebook"
+  ],
+  "video": "reel.mp4",
+  "cover": "cover.jpg",
+  "caption_file": "caption.txt",
+  "share_to_feed": true,
+  "source_set": "social/queue/2026-12-27-set-153-your-passes-have-no-zip",
+  "durations": [
+    3.2,
+    3.4,
+    3.6,
+    6.5,
+    3.4,
+    3.6,
+    4
+  ]
+}

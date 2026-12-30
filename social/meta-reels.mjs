@@ -1,10 +1,10 @@
 // Reels lane for the Meta autoposter: one short vertical video, published as an Instagram Reel
 // and as a Facebook Page Reel. Sits beside social/meta-publish.mjs (the photo-carousel lane) and
-// imports three helpers from it; it does not change it.
+// imports its helpers; it does not change it. social/render-reels.mjs makes the videos.
 //
 // OFF BY DEFAULT. The default mode is "plan": it prints what it would post and sends no Graph
 // write. A real post needs BOTH the explicit flag `--mode publish` AND META_AUTOPOST=on in the
-// environment. No workflow runs this file yet (see social/REELS.md).
+// environment. `--mode verify` proves the setup and publishes nothing (see social/REELS.md).
 //
 // Endpoints, checked against Meta's official docs on 2026-11-21:
 //
@@ -31,13 +31,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { etDate, normalizeFirstLine, redact } from './meta-publish.mjs';
+import { campaignFor, etDate, normalizeFirstLine, redact, tokenHealth } from './meta-publish.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PLATFORMS = ['instagram', 'facebook'];
 export const QUEUE_REL = 'social/reels';
-const FB_URL = 'https://built-to-hoop.com/reset.html?utm_source=facebook&utm_medium=social&utm_campaign=autopost_reel';
+const MODES = ['check', 'plan', 'verify', 'publish'];
+const FB_URL_BASE = 'https://built-to-hoop.com/reset.html?utm_source=facebook&utm_medium=social&utm_campaign=';
+// Reels captioned before per-set tagging carried this constant link; still matched by the duplicate check.
+const FB_URL_LEGACY = `${FB_URL_BASE}autopost_reel`;
 const TRIAL_STRATEGIES = ['MANUAL', 'SS_PERFORMANCE'];
+// Pages of 50 live posts read per list before the duplicate check refuses to go on (as meta-publish.mjs).
+const LIVE_HISTORY_PAGES = 40;
+// Fewer unposted reels than this after a post prints a GitHub warning.
+export const LOW_QUEUE = 5;
+
+// From Meta's two publishing guides (see social/REELS.md). `--mode verify` names any that are missing.
+export const REQUIRED_SCOPES = Object.freeze({
+  instagram: ['instagram_basic', 'instagram_content_publish', 'pages_read_engagement', 'pages_show_list'],
+  facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'],
+});
 
 export const LIMITS = Object.freeze({
   captionChars: 2200, hashtags: 30, mentions: 20,
@@ -47,9 +60,22 @@ export const LIMITS = Object.freeze({
   fbPolls: 20, fbPollMs: 15000,
 });
 
-export function buildFbReelCaption(igCaption) {
-  if (/\blink in bio\b/i.test(igCaption)) return igCaption.replace(/\blink in bio\b/gi, FB_URL);
-  return `${igCaption.trimEnd()}\n\n${FB_URL}`;
+// The set id ("set-157") is the campaign so a lead traces back to the post; utm_content marks the format.
+export function reelCampaign(id = '') {
+  const campaign = campaignFor(id);
+  return campaign === 'autopost' ? 'autopost_reel' : campaign;
+}
+
+export function buildFbReelCaption(igCaption, campaign = 'autopost_reel') {
+  const safe = /^[a-z0-9_-]+$/.test(campaign) ? campaign : 'autopost_reel';
+  const url = `${FB_URL_BASE}${safe}&utm_content=reel`;
+  if (/\blink in bio\b/i.test(igCaption)) return igCaption.replace(/\blink in bio\b/gi, url);
+  return `${igCaption.trimEnd()}\n\n${url}`;
+}
+
+function buildFbReelCaptionLegacy(igCaption) {
+  if (/\blink in bio\b/i.test(igCaption)) return igCaption.replace(/\blink in bio\b/gi, FB_URL_LEGACY);
+  return `${igCaption.trimEnd()}\n\n${FB_URL_LEGACY}`;
 }
 
 function validDate(value) {
@@ -111,10 +137,11 @@ export function validateReel(reel, dir) {
     if ((caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > LIMITS.hashtags) throw new Error('caption exceeds 30 hashtags');
     if ((caption.match(/(^|[^\p{L}\p{N}_.])@[\p{L}\p{N}_.]+/gu) ?? []).length > LIMITS.mentions) throw new Error('caption exceeds 20 mentions');
     const captionFb = reel.caption_fb_file
-      ? fs.readFileSync(localFile(dir, reel.caption_fb_file), 'utf8') : buildFbReelCaption(caption);
+      ? fs.readFileSync(localFile(dir, reel.caption_fb_file), 'utf8') : buildFbReelCaption(caption, reelCampaign(reel.id));
     if (!captionFb.trim()) throw new Error('empty Facebook caption');
     if (!normalizeFirstLine(caption) || !normalizeFirstLine(captionFb)) throw new Error('caption first line has no letters or numbers');
-    return { ...reel, dir, caption, captionFb, valid: true };
+    const captionFbLegacy = reel.caption_fb_file ? undefined : buildFbReelCaptionLegacy(caption);
+    return { ...reel, dir, caption, captionFb, captionFbLegacy, valid: true };
   } catch (error) {
     return { ...reel, dir, valid: false, reason: error.message };
   }
@@ -132,17 +159,43 @@ export function loadReelQueue(queueDir = path.join(ROOT, QUEUE_REL), log = () =>
   });
 }
 
-function captionFor(reel, platform) { return platform === 'facebook' ? reel.captionFb : reel.caption; }
-
-function wasPosted(reel, platform, live) {
-  const first = normalizeFirstLine(captionFor(reel, platform));
-  return (live[platform] ?? []).some(item => normalizeFirstLine(item.caption ?? item.description ?? '') === first);
+// True when any live post on that platform, in ANY format (carousel, photo, reel), starts with the same
+// first caption line. A set that already went out as a carousel is never posted again as a Reel.
+export function wasPosted(reel, platform, live) {
+  const firsts = new Set([reel.caption, reel.captionFb, reel.captionFbLegacy]
+    .filter(text => typeof text === 'string').map(normalizeFirstLine).filter(Boolean));
+  return (live[platform] ?? []).some(item => {
+    const text = typeof item === 'string' ? item : item?.caption ?? item?.message ?? item?.description ?? '';
+    return firsts.has(normalizeFirstLine(text));
+  });
 }
+
+const byQueueOrder = (a, b) => a.publish_on.localeCompare(b.publish_on) || a.id.localeCompare(b.id);
 
 export function pickDueReel(reels, today, live, platforms = PLATFORMS, bypassDate = false) {
   return reels.filter(reel => reel.valid !== false && (bypassDate || reel.publish_on <= today))
-    .sort((a, b) => a.publish_on.localeCompare(b.publish_on) || a.id.localeCompare(b.id))
+    .sort(byQueueOrder)
     .find(reel => platforms.some(p => reel.platforms.includes(p) && !wasPosted(reel, p, live)));
+}
+
+// Reels with at least one checked platform still to post, whatever their date.
+export function unpostedReels(reels, live, platforms = PLATFORMS) {
+  return reels.filter(reel => reel.valid !== false)
+    .filter(reel => platforms.some(p => reel.platforms.includes(p) && !wasPosted(reel, p, live)))
+    .sort(byQueueOrder);
+}
+
+// The only Graph writes each mode may send. verify may open an Instagram container and a Facebook
+// upload session, and nothing else: never media_publish, never upload_phase=finish.
+export function assertWriteAllowed(mode, endpoint, fields = {}) {
+  const f = fields instanceof URLSearchParams ? Object.fromEntries(fields) : fields;
+  if (endpoint === 'debug_token' && f.method === 'GET') return; // a read, sent as POST to keep the token out of the URL
+  if (mode === 'publish') return;
+  if (mode === 'verify') {
+    if (/(^|\/)media$/.test(endpoint) && f.media_type === 'REELS' && f.creation_id === undefined) return;
+    if (/(^|\/)video_reels$/.test(endpoint) && f.upload_phase === 'start') return;
+  }
+  throw new Error(`internal: Graph write to ${endpoint}${f.upload_phase ? ` (upload_phase=${f.upload_phase})` : ''} refused in ${mode} mode`);
 }
 
 function parseArgs(argv) {
@@ -152,7 +205,7 @@ function parseArgs(argv) {
     if (['--mode', '--post', '--platform'].includes(arg) && argv[i + 1] && !argv[i + 1].startsWith('--')) options[arg.slice(2)] = argv[++i];
     else throw new Error(`invalid argument: ${arg}`);
   }
-  if (!['check', 'plan', 'publish'].includes(options.mode)) throw new Error('--mode must be check, plan or publish');
+  if (!MODES.includes(options.mode)) throw new Error('--mode must be check, plan, verify or publish');
   if (!['both', ...PLATFORMS].includes(options.platform)) throw new Error('--platform must be both, instagram or facebook');
   return options;
 }
@@ -173,16 +226,22 @@ export function assertFbStatusHealthy(status) {
 }
 
 export async function run({ argv = [], env = process.env, fetchImpl = globalThis.fetch,
-  now = () => new Date(), log = console.log, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+  now = () => new Date(), log = console.log, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  // The command line turns the token health check on (see main); a caller of run() opts in.
+  preflight = false } = {}) {
   const token = env.META_PAGE_TOKEN || '';
   const print = message => log(redact(message, token));
+  const gha = env.GITHUB_ACTIONS === 'true';
+  const annotate = (level, title, message) => print(`${gha ? `::${level} title=${title}::` : `${level.toUpperCase()}: `}${message}`);
+  const clock = () => (typeof now === 'function' ? now() : now);
   try {
     const options = parseArgs(argv);
     const armed = env.META_AUTOPOST === 'on';
     const publishing = options.mode === 'publish' && armed;
     const refused = options.mode === 'publish' && !armed;
+    const writeMode = publishing ? 'publish' : options.mode === 'verify' ? 'verify' : 'read';
     if (refused) print('REFUSED: --mode publish needs META_AUTOPOST=on. Plan only; nothing will be posted.');
-    if (!token && (publishing || options.mode === 'check')) { print('UNVERIFIED: META_PAGE_TOKEN not set'); return 5; }
+    if (!token && (publishing || ['check', 'verify'].includes(options.mode))) { print('UNVERIFIED: META_PAGE_TOKEN not set'); return 5; }
 
     const version = env.META_GRAPH_VERSION || 'v23.0';
     if (!/^v\d+\.\d+$/.test(version)) throw new Error('invalid META_GRAPH_VERSION');
@@ -191,7 +250,7 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
 
     // retry=true only for calls that are safe to repeat (nothing is public yet).
     const graph = async (endpoint, fields, method = 'GET', retry = false) => {
-      if (method !== 'GET' && !publishing) throw new Error('internal: Graph write attempted outside publish mode');
+      if (method !== 'GET') assertWriteAllowed(writeMode, endpoint, fields);
       const url = new URL(`${graphBase}/${endpoint}`);
       if (method === 'GET') url.search = new URLSearchParams(fields);
       for (let attempt = 0; ; attempt++) {
@@ -202,7 +261,7 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
           const body = new URLSearchParams(fields);
           body.set('access_token', token);
           init.body = body.toString();
-          writes++;
+          if (endpoint !== 'debug_token') writes++;
         }
         const response = await fetchImpl(url.href, init);
         let data;
@@ -211,73 +270,69 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
         const error = data.error ?? {};
         const transient = response.status >= 500 || error.is_transient === true || [1, 2, 4, 17, 341].includes(Number(error.code));
         if (retry && transient && attempt < 3) { await sleep([5000, 15000, 45000][attempt]); continue; }
-        throw new Error(`Graph HTTP ${response.status} code=${error.code ?? 'unknown'} message=${error.message ?? 'invalid response'} fbtrace_id=${error.fbtrace_id ?? 'unknown'}`);
+        const failure = new Error(`Graph HTTP ${response.status} code=${error.code ?? 'unknown'} message=${error.message ?? 'invalid response'} fbtrace_id=${error.fbtrace_id ?? 'unknown'}`);
+        failure.code = Number(error.code);
+        throw failure;
       }
     };
     const requireId = (data, key = 'id') => {
       if (!data[key] || !/^[A-Za-z0-9_]+$/.test(String(data[key]))) throw new Error(`Graph response missing ${key}`);
       return String(data[key]);
     };
+    // Every page of a live list, as meta-publish.mjs reads it: the newest 50 are not enough.
+    const readAll = async (endpoint, firstFields) => {
+      const all = [];
+      let fields = firstFields;
+      for (let pageNo = 0; ; pageNo++) {
+        const result = await graph(endpoint, fields);
+        if (!Array.isArray(result.data) || result.data.some(item => !item || typeof item !== 'object')) {
+          throw new Error('Graph response missing live post list');
+        }
+        all.push(...result.data);
+        const next = result.paging?.next;
+        if (!next || !result.data.length) return all;
+        if (pageNo >= LIVE_HISTORY_PAGES - 1) throw new Error('live post history is longer than the duplicate check reads');
+        const params = Object.fromEntries(new URL(next).searchParams);
+        delete params.access_token;
+        fields = params;
+      }
+    };
+    const inspectToken = async () => (await graph('debug_token', { method: 'GET', input_token: token }, 'POST')).data;
+
+    let expiring = false;
+    let tokenData;
+    if (token && (preflight || options.mode === 'verify')) {
+      let health;
+      try {
+        tokenData = await inspectToken();
+        health = tokenHealth(tokenData, clock());
+      } catch (error) {
+        health = error.code === 190 ? tokenHealth({ is_valid: false })
+          : { state: 'unverified', line: `token: UNVERIFIED, the health check could not run (${error.message})` };
+      }
+      const level = { expired: 'error', expiring: 'error', unverified: 'warning' }[health.state];
+      print(`${gha && level ? `::${level} title=Meta token::` : ''}${health.line}`);
+      if (health.state === 'expired') return 1;
+      expiring = health.state === 'expiring';
+    }
 
     const requested = options.platform === 'both' ? PLATFORMS : [options.platform];
-    const today = etDate(typeof now === 'function' ? now() : now);
+    const today = etDate(clock());
     const failures = new Set();
     const live = {};
+    const checked = [];
     let eligible = requested;
     let pageId;
     let igId;
-
-    if (token) {
-      const page = await graph('me', { fields: 'id,name,instagram_business_account{id,username}' });
-      pageId = requireId(page);
-      igId = page.instagram_business_account?.id;
-      if (!igId) throw new Error('No Instagram professional account linked to the Facebook Page');
-      if (options.mode === 'check') {
-        print(`page: ${page.name} (${pageId})`);
-        print(`instagram: ${page.instagram_business_account.username} (${igId})`);
-        print(JSON.stringify(await graph(`${igId}/content_publishing_limit`, { fields: 'config,quota_usage' })));
-        return 0;
-      }
-      eligible = [];
-      for (const platform of requested) {
-        try {
-          const result = platform === 'instagram'
-            ? await graph(`${igId}/media`, { fields: 'caption,timestamp,permalink,media_product_type', limit: '50' })
-            : await graph(`${pageId}/video_reels`, { fields: 'id,description,created_time', limit: '50' });
-          if (!Array.isArray(result.data) || result.data.some(item => !item || typeof item !== 'object')) {
-            throw new Error('Graph response missing live reel list');
-          }
-          live[platform] = platform === 'instagram'
-            ? result.data.filter(item => item.media_product_type === 'REELS') : result.data;
-          const capped = live[platform].some(item => {
-            const stamp = item.timestamp ?? item.created_time;
-            if (!stamp || !Number.isFinite(Date.parse(stamp))) throw new Error(`invalid live timestamp on ${platform}`);
-            return etDate(stamp) === today;
-          });
-          if (capped) print(`cap: a reel already went out today on ${platform}`);
-          else eligible.push(platform);
-        } catch (error) { failures.add(platform); print(`${platform}: failed: ${error.message}`); }
-      }
-    } else {
-      print('plan: no META_PAGE_TOKEN, so the duplicate check and the daily cap were skipped (UNVERIFIED).');
-    }
-
-    const done = () => (failures.size ? 1 : refused ? 4 : 0);
     const reels = loadReelQueue(path.resolve(ROOT, env.REELS_QUEUE_DIR || QUEUE_REL), print).filter(reel => reel.valid);
-    const reel = options.post
-      ? reels.find(r => r.id === options.post)
-      : pickDueReel(reels, today, live, eligible);
-    if (options.post && !reel) throw new Error(`reel missing or invalid: ${options.post}`);
-    if (!reel) { print('nothing due'); return done(); }
-    for (const p of eligible.filter(p => reel.platforms.includes(p) && wasPosted(reel, p, live))) print(`${p}: already posted ${reel.id}`);
-    const platforms = eligible.filter(p => reel.platforms.includes(p) && !wasPosted(reel, p, live));
-    if (!platforms.length) { print('nothing due'); return done(); }
-
     const site = publicHttps(env.SITE_BASE || 'https://built-to-hoop.com', 'SITE_BASE');
-    const folderUrl = `${site.href.replace(/\/$/, '')}/${QUEUE_REL}/${encodeURIComponent(reel.id)}`;
-    const videoUrl = reel.video ? `${folderUrl}/${encodeURIComponent(reel.video)}` : publicHttps(reel.video_url, 'video_url').href;
-    const coverUrl = reel.cover ? `${folderUrl}/${encodeURIComponent(reel.cover)}` : null;
-
+    const urlsFor = reel => {
+      const folderUrl = `${site.href.replace(/\/$/, '')}/${QUEUE_REL}/${encodeURIComponent(reel.id)}`;
+      return {
+        videoUrl: reel.video ? `${folderUrl}/${encodeURIComponent(reel.video)}` : publicHttps(reel.video_url, 'video_url').href,
+        coverUrl: reel.cover ? `${folderUrl}/${encodeURIComponent(reel.cover)}` : null,
+      };
+    };
     const probe = async (url, typePattern) => {
       try {
         const response = await fetchImpl(url, { method: 'GET', signal: AbortSignal.timeout(30000) });
@@ -288,6 +343,73 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
     };
     const VIDEO_TYPE = /^video\/(mp4|quicktime)(?:\s*;|$)/i;
     const IMAGE_TYPE = /^image\/jpeg(?:\s*;|$)/i;
+
+    if (token) {
+      const page = await graph('me', { fields: 'id,name,instagram_business_account{id,username}' });
+      pageId = requireId(page);
+      igId = page.instagram_business_account?.id;
+      if (!igId) throw new Error('No Instagram professional account linked to the Facebook Page');
+      if (options.mode === 'check') {
+        print(`page: ${page.name} (${pageId})`);
+        print(`instagram: ${page.instagram_business_account.username} (${igId})`);
+        print(JSON.stringify(await graph(`${igId}/content_publishing_limit`, { fields: 'config,quota_usage' })));
+        return expiring ? 6 : 0;
+      }
+      if (options.mode === 'verify') {
+        return await verify({ graph, requireId, print, sleep, fetchImpl, version, igId, pageId, requested, reels,
+          post: options.post, tokenData, urlsFor, probe, VIDEO_TYPE, token });
+      }
+      eligible = [];
+      for (const platform of requested) {
+        try {
+          let items;
+          if (platform === 'instagram') {
+            items = (await readAll(`${igId}/media`, { fields: 'caption,timestamp,permalink,media_product_type', limit: '50' }))
+              .map(item => ({ ...item, isReel: item.media_product_type === 'REELS' }));
+          } else {
+            const posts = await readAll(`${pageId}/posts`, { fields: 'message,created_time,permalink_url', limit: '50' });
+            const pageReels = await readAll(`${pageId}/video_reels`, { fields: 'id,description,created_time', limit: '50' });
+            items = [...posts.map(item => ({ ...item, isReel: false })), ...pageReels.map(item => ({ ...item, isReel: true }))];
+          }
+          live[platform] = items;
+          checked.push(platform);
+          // One reel per platform per New York day. A carousel does not use up the reel slot.
+          const capped = items.filter(item => item.isReel).some(item => {
+            const stamp = item.timestamp ?? item.created_time;
+            if (!stamp || !Number.isFinite(Date.parse(stamp))) throw new Error(`invalid live timestamp on ${platform}`);
+            return etDate(stamp) === today;
+          });
+          if (capped) print(`cap: a reel already went out today on ${platform}`);
+          else eligible.push(platform);
+        } catch (error) { failures.add(platform); print(`${platform}: failed: ${error.message}`); }
+      }
+    } else {
+      if (options.mode === 'verify') { print('UNVERIFIED: META_PAGE_TOKEN not set'); return 5; }
+      print('plan: no META_PAGE_TOKEN, so the duplicate check and the daily cap were skipped (UNVERIFIED).');
+    }
+
+    const done = () => (failures.size ? 1 : refused ? 4 : expiring ? 6 : 0);
+    // Without a token nothing was compared with live, so every valid reel counts as unposted.
+    const unposted = token ? unpostedReels(reels, live, checked) : reels.slice().sort(byQueueOrder);
+    const queueEmpty = !reels.length || (token && checked.length > 0 && !unposted.length);
+    const reel = options.post
+      ? reels.find(r => r.id === options.post)
+      : pickDueReel(reels, today, live, eligible);
+    if (options.post && !reel) throw new Error(`reel missing or invalid: ${options.post}`);
+    if (!reel) {
+      if (queueEmpty) {
+        annotate('error', 'Reels queue empty', 'no unposted reel is left in social/reels, so nothing will post. Render the next batch: node social/render-reels.mjs --all-unposted --from <set-id>');
+        return 1;
+      }
+      print(`nothing due${unposted[0] ? ` (next: ${unposted[0].id} on ${unposted[0].publish_on}; ${unposted.length} unposted)` : ''}`);
+      return done();
+    }
+    for (const p of eligible.filter(p => reel.platforms.includes(p) && wasPosted(reel, p, live))) print(`${p}: already posted ${reel.id}`);
+    const platforms = eligible.filter(p => reel.platforms.includes(p) && !wasPosted(reel, p, live));
+    if (!platforms.length) { print('nothing due'); return done(); }
+
+    const { videoUrl, coverUrl } = urlsFor(reel);
+    const left = unposted.filter(r => r.id !== reel.id).length;
 
     if (!publishing) {
       const wouldCall = [];
@@ -304,7 +426,7 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
         mode: 'plan', graph_writes: writes, id: reel.id, platforms, video_url: videoUrl,
         video_check: await probe(videoUrl, VIDEO_TYPE), cover_url: coverUrl,
         share_to_feed: reel.share_to_feed ?? true, trial: reel.trial ?? null,
-        caption: reel.caption, caption_facebook: reel.captionFb, would_call: wouldCall,
+        caption: reel.caption, caption_facebook: reel.captionFb, would_call: wouldCall, unposted_after_this: left,
       }, null, 2));
       return done();
     }
@@ -379,9 +501,76 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
         }
       } catch (error) { failures.add(platform); print(`${platform}: failed: ${error.message}`); }
     }
+    // Finish the post first, then warn: silence is how posting stops without anyone noticing.
+    if (left < LOW_QUEUE) {
+      annotate('warning', 'Reels queue low', `${left} unposted reel${left === 1 ? '' : 's'} left in social/reels. Render the next batch: node social/render-reels.mjs --all-unposted --from <set-id>`);
+    }
     return done();
-  } catch (error) { print(`failed: ${error.message}`); return 1; }
+  } catch (error) {
+    print(`failed: ${error.message}`);
+    if (error.code === 190) print(`${gha ? '::error title=Meta token::' : ''}${tokenHealth({ is_valid: false }).line}`);
+    return 1;
+  }
 }
 
-async function main() { process.exitCode = await run({ argv: process.argv.slice(2) }); }
+// --mode verify: proves the token, the video host and both upload paths, and publishes nothing.
+// Instagram: one REELS container, polled to FINISHED, never media_publish (Meta drops it after 24 hours).
+// Facebook: upload_phase=start, the file_url upload, the status polls, never upload_phase=finish.
+async function verify({ graph, requireId, print, sleep, fetchImpl, version, igId, pageId, requested, reels, post,
+  tokenData, urlsFor, probe, VIDEO_TYPE, token }) {
+  const result = {};
+  const fail = (platform, why) => { result[platform] = `FAIL - ${why}`; };
+  const scopes = tokenData ? new Set([...(tokenData.scopes ?? []), ...(tokenData.granular_scopes ?? []).map(g => g.scope)]) : null;
+  print(scopes ? `scopes: ${[...scopes].sort().join(', ') || '(none listed)'}` : 'scopes: UNVERIFIED, debug_token gave no answer');
+  const reel = post ? reels.find(r => r.id === post) : reels.slice().sort(byQueueOrder)[0];
+  if (!reel) { for (const p of requested) fail(p, post ? `reel missing or invalid: ${post}` : 'no valid reel in social/reels to test with'); }
+  const { videoUrl } = reel ? urlsFor(reel) : {};
+  const host = reel ? await probe(videoUrl, VIDEO_TYPE) : null;
+  if (reel) print(`video: ${videoUrl} -> HTTP ${host.status} ${host.content_type || '(no content type)'}`);
+  for (const platform of requested) {
+    if (result[platform]) continue;
+    const missing = scopes ? REQUIRED_SCOPES[platform].filter(s => !scopes.has(s)) : REQUIRED_SCOPES[platform];
+    if (missing.length) { fail(platform, `${scopes ? 'missing permissions' : 'permissions could not be read'}: ${missing.join(', ')}`); continue; }
+    if (!host.ok) { fail(platform, `our site did not serve the video as video/mp4 (HTTP ${host.status}, ${host.content_type || 'no content type'})`); continue; }
+    try {
+      if (platform === 'instagram') {
+        const container = requireId(await graph(`${igId}/media`, { media_type: 'REELS', video_url: videoUrl, share_to_feed: 'true' }, 'POST', true));
+        let state = 'IN_PROGRESS';
+        let detail = '';
+        for (let attempt = 0; attempt < LIMITS.igPolls && state === 'IN_PROGRESS'; attempt++) {
+          await sleep(LIMITS.igPollMs);
+          const data = await graph(container, { fields: 'status_code,status' });
+          state = data.status_code ?? 'IN_PROGRESS';
+          detail = data.status ?? '';
+        }
+        if (state === 'FINISHED') result.instagram = `PASS - container ${container} FINISHED, not published (Meta drops it after 24 hours)`;
+        else fail('instagram', `container ${container} ${state}${detail ? `: ${detail}` : ''}`);
+      } else {
+        const videoId = requireId(await graph(`${pageId}/video_reels`, { upload_phase: 'start' }, 'POST', true), 'video_id');
+        if (!/^\d+$/.test(videoId)) throw new Error('Facebook returned an unexpected video_id');
+        const upload = await fetchImpl(`https://rupload.facebook.com/video-upload/${version}/${videoId}`, {
+          method: 'POST', headers: { Authorization: `OAuth ${token}`, file_url: videoUrl }, signal: AbortSignal.timeout(120000),
+        });
+        let uploaded;
+        try { uploaded = await upload.json(); } catch { uploaded = {}; }
+        if (!upload.ok || uploaded.success !== true) {
+          throw new Error(`upload HTTP ${upload.status} message=${uploaded.error?.message ?? uploaded.debug_info?.message ?? 'not accepted'}`);
+        }
+        let status;
+        for (let attempt = 0; attempt < LIMITS.fbPolls && !phaseDone(status?.uploading_phase?.status); attempt++) {
+          if (attempt) await sleep(LIMITS.fbPollMs);
+          ({ status } = await graph(videoId, { fields: 'status' }));
+          assertFbStatusHealthy(status);
+        }
+        if (phaseDone(status?.uploading_phase?.status)) {
+          result.facebook = `PASS - video ${videoId} uploaded (processing: ${status?.processing_phase?.status ?? 'unknown'}), never finished or published`;
+        } else fail('facebook', `video ${videoId} upload did not complete in time (${status?.video_status ?? 'no status'})`);
+      }
+    } catch (error) { fail(platform, error.message); }
+  }
+  for (const platform of requested) print(`verify ${platform}: ${result[platform]}`);
+  return requested.every(p => result[p].startsWith('PASS')) ? 0 : 1;
+}
+
+async function main() { process.exitCode = await run({ argv: process.argv.slice(2), preflight: true }); }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
