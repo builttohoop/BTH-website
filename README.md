@@ -83,10 +83,10 @@ Every page loads:
 | `thxqs` | BTH Stay Ready — Tier 3 | $27/mo |
 | `dwcyc` | BTH Hip Reset | $41.99 |
 | `novpg` | BTH Knee Protection | $41.99 |
-| `mtqyvi` | BTH Ankle Rebuild | $41.99 |
+| `mtqyvi` | BTH Ankle Strength Track | $41.99 |
 | `axona` | BTH Skill Builder | $41.99 |
 | `xbxhqc` | BTH Recovery System | $41.99 |
-| `esgvfq` | Injury Bundle | $79.99 |
+| `esgvfq` | The Lower-Body Bundle | $79.99 |
 
 ---
 

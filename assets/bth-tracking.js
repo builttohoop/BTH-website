@@ -31,20 +31,20 @@
     "bth-foundation":    { name: "BTH Foundation",                 value: 31.99, currency: "USD" },
     "hip-reset":         { name: "BTH Hip Reset",                value: 41.99, currency: "USD" },
     "knee-protection":   { name: "BTH Knee Protection",          value: 41.99, currency: "USD" },
-    "ankle-rebuild":     { name: "BTH Ankle Rebuild",            value: 41.99, currency: "USD" },
+    "ankle-rebuild":     { name: "BTH Ankle Strength Track",            value: 41.99, currency: "USD" },
     "skill-builder":     { name: "BTH Skill Builder",                    value: 41.99, currency: "USD" },
     "recovery-system":   { name: "BTH Recovery System",                 value: 41.99, currency: "USD" },
-    "bth-injury-bundle": { name: "Injury Bundle",                  value: 79.99, currency: "USD" },
+    "bth-injury-bundle": { name: "The Lower-Body Bundle",                  value: 79.99, currency: "USD" },
     // Old random slugs kept as aliases (legacy links / redirects still resolve to value).
     "thxqs":  { name: "BTH Stay Ready ($27/mo)",    value: 27,    currency: "USD" },
     "groedz": { name: "BTH Rise (12-Week Program)", value: 97,    currency: "USD" },
     "ecyzaa": { name: "BTH Foundation",             value: 31.99, currency: "USD" },
     "dwcyc":  { name: "BTH Hip Reset",            value: 41.99, currency: "USD" },
     "novpg":  { name: "BTH Knee Protection",      value: 41.99, currency: "USD" },
-    "mtqyvi": { name: "BTH Ankle Rebuild",        value: 41.99, currency: "USD" },
+    "mtqyvi": { name: "BTH Ankle Strength Track",        value: 41.99, currency: "USD" },
     "axona":  { name: "BTH Skill Builder",                value: 41.99, currency: "USD" },
     "xbxhqc": { name: "BTH Recovery System",             value: 41.99, currency: "USD" },
-    "esgvfq": { name: "Injury Bundle",              value: 79.99, currency: "USD" },
+    "esgvfq": { name: "The Lower-Body Bundle",              value: 79.99, currency: "USD" },
   };
 
   // Owned Stripe Payment Links (post-Gumroad cutover, BTH-GOAL-0026). Keyed by the
@@ -64,7 +64,7 @@
     "https://buy.stripe.com/28E28rfLx8rygn65fhaAw04":
       { content_id: "knee-protection", content_name: "BTH Knee Protection", content_type: "product", value: 41.99, currency: "USD" },
     "https://buy.stripe.com/fZueVd7f1ePW1sc7npaAw05":
-      { content_id: "ankle-rebuild", content_name: "BTH Ankle Rebuild", content_type: "product", value: 41.99, currency: "USD" },
+      { content_id: "ankle-rebuild", content_name: "BTH Ankle Strength Track", content_type: "product", value: 41.99, currency: "USD" },
     "https://buy.stripe.com/5kQ14nczlePWfj24bdaAw06":
       { content_id: "recovery-system", content_name: "BTH Recovery System", content_type: "product", value: 41.99, currency: "USD" },
     "https://buy.stripe.com/7sYaEX56T6jq5Is8rtaAw07":
@@ -72,7 +72,7 @@
     // Staged ahead of the Injury Bundle cutover (checkout still on Gumroad until
     // multi-file delivery lands in Mail OS — BTH-0035/Codex):
     "https://buy.stripe.com/9B68wP8j5bDK9YI8rtaAw08":
-      { content_id: "bth-injury-bundle", content_name: "Injury Bundle", content_type: "product", value: 79.99, currency: "USD" },
+      { content_id: "bth-injury-bundle", content_name: "The Lower-Body Bundle", content_type: "product", value: 79.99, currency: "USD" },
   };
 
   function stripePropsFromHref(href) {
