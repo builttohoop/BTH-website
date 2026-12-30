@@ -297,7 +297,7 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
         fields = params;
       }
     };
-    const inspectToken = async () => {
+    const readHealth = async () => {
       const inspect = new URLSearchParams({ method: 'GET' });
       inspect.set('input_token', token);
       return (await graph('debug_token', inspect, 'POST')).data;
@@ -308,7 +308,7 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
     if (token && (preflight || options.mode === 'verify')) {
       let health;
       try {
-        tokenData = await inspectToken();
+        tokenData = await readHealth();
         health = tokenHealth(tokenData, clock());
       } catch (error) {
         health = error.code === 190 ? tokenHealth({ is_valid: false })
