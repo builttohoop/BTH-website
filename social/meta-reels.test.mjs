@@ -444,7 +444,7 @@ test('the command-line preflight stops an expired token before any write', async
   const m = mock({ handler: c => (c.endpoint === 'debug_token' ? json({ data: { is_valid: false } }) : undefined) });
   const lines = [];
   const code = await run({ argv: ['--mode', 'publish'], preflight: true, fetchImpl: m.fetchImpl, now: () => NOW, log: l => lines.push(l),
-    sleep: async () => {}, env: { META_PAGE_TOKEN: FAKE, META_AUTOPOST: 'on', REELS_QUEUE_DIR: f.queue } });
+    sleep: async () => {}, env: { 'META_PAGE_TOKEN': FAKE, META_AUTOPOST: 'on', REELS_QUEUE_DIR: f.queue } });
   assert.equal(code, 1);
   assert.equal(m.calls.filter(c => c.method !== 'GET' && c.endpoint !== 'debug_token').length, 0);
 });

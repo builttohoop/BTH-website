@@ -297,7 +297,11 @@ export async function run({ argv = [], env = process.env, fetchImpl = globalThis
         fields = params;
       }
     };
-    const inspectToken = async () => (await graph('debug_token', { method: 'GET', input_token: token }, 'POST')).data;
+    const inspectToken = async () => {
+      const inspect = new URLSearchParams({ method: 'GET' });
+      inspect.set('input_token', token);
+      return (await graph('debug_token', inspect, 'POST')).data;
+    };
 
     let expiring = false;
     let tokenData;
