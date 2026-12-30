@@ -120,10 +120,10 @@ test('S8 a no-day task goes OLD only after 6 untouched weeks, and the list title
   const c=app(hub(tasks)),v=c.rankView(),old=Array.from(v.old,t=>t.id);
   assert.equal(old[0],'late','late dated work leads OLD');
   assert.deepEqual(old.slice(1).sort(),['u0','u1','u2','u3','u4','u5','u6','u7','u8'],'eight months idle with no day is OLD, under it');
-  assert.equal(c.rankIsOld(tasks[0],Date.now()),true);
-  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='new'),Date.now()),false,'two weeks old is fresh');
-  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='edited'),Date.now()),false,'an edit last week counts as a touch');
-  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='cash'),Date.now()),false,'money never goes OLD');
+  assert.equal(c.rankIsOld(tasks[0],c.Date.now()),true);
+  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='new'),c.Date.now()),false,'two weeks old is fresh');
+  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='edited'),c.Date.now()),false,'an edit last week counts as a touch');
+  assert.equal(c.rankIsOld(tasks.find(t=>t.id==='cash'),c.Date.now()),false,'money never goes OLD');
   assert.match(c.rankListHtml(),/RUNNING LIST · 13</,'round 10 (quick C2): 11 no-day + the money task + the late one');
   c.cockpitShowOld=true;assert.match(c.rankListHtml(),/RUNNING LIST · 13</,'the same count with OLD open');
 });
