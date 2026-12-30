@@ -59,3 +59,18 @@ test('a direct visit does not confirm a purchase or invite closed coaching',()=>
   assert.match(read('welcome.html'), /Stripe receipt/);
   assert.match(read('assets/bth-tracking.js'), /content_name: "The Injury Bundle"/);
 });
+
+test('regenerating campaign pages preserves the reviewed HTML', async t => {
+  const {mkdtempSync,copyFileSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {execFileSync}=await import('node:child_process');
+  const dir=mkdtempSync(join(tmpdir(),'bth-lp-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const script=join(dir,'generate-lps.mjs');
+  copyFileSync(new URL('../lp/generate-lps.mjs',import.meta.url),script);
+  execFileSync(process.execPath,[script],{cwd:dir});
+  const pages=readdirSync(dir).filter(x=>x.endsWith('.html'));
+  assert.ok(pages.length>=19);
+  for(const name of pages) assert.equal(readFileSync(join(dir,name),'utf8').replaceAll('\r\n','\n'),read('lp/'+name).replaceAll('\r\n','\n'),name);
+});
