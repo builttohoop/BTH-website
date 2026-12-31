@@ -1,7 +1,121 @@
 {
   "_README": "Canonical BTH announcement registry — the single source of truth for the Updates page (web), the app's What's New (mirrored into bth-app-native/src/content/announcements.ts), and the email broadcast. To post a new update: add an entry at the TOP of `items` and re-render each surface. Voice: veteran hooper — direct, athletic, premium, real. No hype. `audience`: \"public\" shows everywhere; \"member\" gets a 'Member Update' badge on the site (label-only — the site has no auth) and is gated to members in the app. NOTE: the app mirror (bth-app-native/src/content/announcements.ts) curates per surface and uses different field names — its 'tone' maps to this file's 'status_tone', and its audience 'free' maps to this file's 'public' (same meaning). When adding an entry, add it to BOTH and keep them in sync.",
-  "updated_at": "2026-09-20",
+  "updated_at": "2026-12-30",
   "items": [
+    {
+      "id": "dominate-live-2026-12",
+      "area": "Program",
+      "title": "Dominate",
+      "status": "Live",
+      "status_tone": "live",
+      "audience": "member",
+      "eyebrow": "After Rise",
+      "summary": "Build that bounce toward its highest point, and hold it there.",
+      "body": "Foundation builds the strength. Rise turns it into bounce. Dominate is the next block: four weeks, four days a week, heavy lifts with a jump straight after and durability work in every session. Lower days run Full or Reduced, with options for no sprint space or a free barbell. Dominate is members only, part of Stay Ready. It comes as a PDF by email.",
+      "cta": {
+        "label": "See Dominate",
+        "href": "dominate.html"
+      },
+      "date": "2026-12-29"
+    },
+    {
+      "id": "foundation-rebuilt-2026-12",
+      "area": "Program",
+      "title": "Foundation, Rebuilt",
+      "status": "Updated",
+      "status_tone": "new",
+      "audience": "public",
+      "eyebrow": "Start here",
+      "summary": "Four weeks. One job: build the strength base.",
+      "body": "Four lift days a week, three optional extras and a reduced session for the weeks you are short on time. Foundation Classic, the original, is included. Already bought Foundation? The new version is yours free.",
+      "cta": {
+        "label": "See Foundation",
+        "href": "tier-1.html"
+      },
+      "date": "2026-12-29"
+    },
+    {
+      "id": "rise-four-weeks-2026-12",
+      "area": "Program",
+      "title": "Rise, Now Four Weeks",
+      "status": "Updated",
+      "status_tone": "new",
+      "audience": "public",
+      "eyebrow": "The next step after Foundation",
+      "summary": "Turn that strength into bounce.",
+      "body": "Heavy lifts, jump work and short sprints, four days a week for four weeks. Rise 12-Week, the original, is still included, and so is the Rise Tendon Bridge. Already bought Rise? The new versions are yours free.",
+      "cta": {
+        "label": "See Rise",
+        "href": "tier-2.html"
+      },
+      "date": "2026-12-29"
+    },
+    {
+      "id": "rise-tendon-bridge-2026-12",
+      "area": "Program",
+      "title": "Rise Tendon Bridge",
+      "status": "New",
+      "status_tone": "new",
+      "audience": "public",
+      "eyebrow": "Optional",
+      "summary": "Two lighter weeks between Rise and Dominate.",
+      "body": "Slow holds and controlled reps for quads, calves and soleus, single-leg control and a low-contact landing day. Take it first or go straight to Dominate. The Bridge is included with Rise and with Stay Ready. It is training, not treatment.",
+      "cta": {
+        "label": "See the Bridge",
+        "href": "tier-2.html"
+      },
+      "date": "2026-12-29"
+    },
+    {
+      "id": "stay-ready-library-2026-12",
+      "area": "Membership",
+      "title": "The Stay Ready Library",
+      "status": "Updated",
+      "status_tone": "new",
+      "audience": "member",
+      "eyebrow": "Monthly and annual",
+      "summary": "Six program PDFs and all five add-on tracks.",
+      "body": "Programs: Foundation, Foundation Classic, Rise, Rise 12-Week, Rise Tendon Bridge and Dominate. Tracks: BTH Hip Reset, BTH Knee Protection, BTH Ankle Strength Track, BTH Skill Builder and BTH Recovery System. Monthly and annual members get the same library. Everything comes as PDFs by email.",
+      "cta": {
+        "label": "See Stay Ready",
+        "href": "tier-3.html"
+      },
+      "date": "2026-12-29"
+    },
+    {
+      "id": "bth-add-on-tracks-2026-06",
+      "area": "Program",
+      "title": "Add-On Tracks",
+      "status": "Available Now",
+      "status_tone": "live",
+      "audience": "public",
+      "eyebrow": "Targeted Protection",
+      "summary": "Five tracks, one weak link at a time.",
+      "body": "BTH Hip Reset, BTH Knee Protection, BTH Ankle Strength Track, BTH Skill Builder and BTH Recovery System. Pick the one that matches your weak link and run it alongside your main program. The Lower-Body Bundle puts hip, knee and ankle together.",
+      "cta": {
+        "label": "See the tracks",
+        "href": "addons.html"
+      },
+      "date": "2026-06-25"
+    },
+    {
+      "id": "reset-upgrade-2026-06",
+      "area": "Resource",
+      "title": "The 5-Day Reset, Rebuilt",
+      "status": "New & Improved",
+      "status_tone": "new",
+      "audience": "public",
+      "eyebrow": "Free Update",
+      "summary": "Five free sessions, with more detail on every movement.",
+      "body": "The Free 5-Day Reset has clearer daily instructions and more detail on each movement. Start with hip and ankle work, then move through control, strength and power. Training starts on Day 1.",
+      "cta": {
+        "label": "Get the upgraded Reset",
+        "href": "reset.html"
+      },
+      "date": "2026-06-22"
+    }
+  ],
+  "archive": [
     {
       "id": "bth-personalized-routine-2026-09",
       "area": "Membership",
@@ -16,33 +130,9 @@
         "label": "Start the Free 5-Day Reset",
         "href": "reset.html"
       },
-      "date": "2026-09-20"
-    },
-    {
-      "id": "bth-add-on-tracks-2026-06",
-      "area": "Program",
-      "title": "Protection Tracks, a la Carte",
-      "status": "Available Now",
-      "status_tone": "live",
-      "audience": "public",
-      "eyebrow": "Targeted Protection",
-      "summary": "Hip, knee, ankle, and full recovery — targeted tracks for the specific work your body needs.",
-      "body": "The joints that take the most damage on the court — hips, knees, ankles — now have dedicated tracks built to address them directly. BTH Hip Reset, BTH Knee Protection, BTH Ankle Strength Track, and the full Lower-Body Bundle are available now. Real, targeted work you can run alongside your current program or on its own.",
-      "cta": { "label": "See the tracks", "href": "addons.html" },
-      "date": "2026-06-25"
-    },
-    {
-      "id": "reset-upgrade-2026-06",
-      "area": "Resource",
-      "title": "The 5-Day Reset, Rebuilt",
-      "status": "New & Improved",
-      "status_tone": "new",
-      "audience": "public",
-      "eyebrow": "Free Update",
-      "summary": "Same 5 days. More depth. Still free — and already yours.",
-      "body": "You already trusted BTH with the original 5-Day Reset. We took it back into the lab and rebuilt it deeper — clearer day-by-day structure, more detail on every movement, and real lower-body protection woven through all five days. Same five days you know. More complete. The original got people moving again — that was never the problem. This is the next version of it, and it's free for everyone already on the list. If you ran the first Reset, this is your upgrade. Re-download Day 1 and feel the difference.",
-      "cta": { "label": "Get the upgraded Reset", "href": "reset.html" },
-      "date": "2026-06-22"
+      "date": "2026-09-20",
+      "archived_on": "2026-12-30",
+      "archived_why": "Applications are closed, so it is not news. It was the top card."
     },
     {
       "id": "bth-app-coming-soon",
@@ -54,8 +144,13 @@
       "eyebrow": "In Testing",
       "summary": "Your whole BTH system — in your pocket.",
       "body": "One home for your training, your updates, and your access. Your next session picked for you off how your body's responding, your streak, every track, and announcements like this one — all in one place. It's built and in testing now. Members get in first — and it all starts with the Free Reset.",
-      "cta": { "label": "Start the Free Reset", "href": "reset.html" },
-      "date": "2026-06-22"
+      "cta": {
+        "label": "Start the Free Reset",
+        "href": "reset.html"
+      },
+      "date": "2026-06-22",
+      "archived_on": "2026-12-30",
+      "archived_why": "App launch is on hold with no date (Ty, 2026-11-17)."
     },
     {
       "id": "bth-rise-available",
@@ -67,8 +162,13 @@
       "eyebrow": "The Performance System",
       "summary": "The next step after Foundation: turn your strength into bounce.",
       "body": "BTH Rise is the next step after Foundation, with one job: turn your strength into bounce. New and improved as a four-week program, with the optional Rise Tendon Bridge and Rise 12-Week, the original, included. Open to everyone — included in your Stay Ready membership, or one-time on its own.",
-      "cta": { "label": "See BTH Rise", "href": "tier-2.html" },
-      "date": "2026-06-22"
+      "cta": {
+        "label": "See BTH Rise",
+        "href": "tier-2.html"
+      },
+      "date": "2026-06-22",
+      "archived_on": "2026-12-30",
+      "archived_why": "Replaced by rise-four-weeks-2026-12."
     },
     {
       "id": "lower-body-protection",
@@ -80,8 +180,13 @@
       "eyebrow": "Member Update",
       "summary": "Dedicated hip, knee and ankle work, built into Rise.",
       "body": "Rise doesn't just build power. It also trains the joints that take the load: dedicated work for hips, knees, ankles, shins, tendons and landing mechanics is built into the system. Members: it's already live in your Rise track. No extra step, no extra cost.",
-      "cta": { "label": "Open your Rise track", "href": "https://app.built-to-hoop.com" },
-      "date": "2026-06-22"
+      "cta": {
+        "label": "Open your Rise track",
+        "href": "https://app.built-to-hoop.com"
+      },
+      "date": "2026-06-22",
+      "archived_on": "2026-12-30",
+      "archived_why": "Folded into the current Rise entry. Its button opened the app."
     }
   ]
 }
