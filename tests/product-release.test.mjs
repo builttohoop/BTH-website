@@ -76,3 +76,9 @@ test('regenerating campaign pages preserves the reviewed HTML', async t => {
   assert.ok(pages.length>=19);
   for(const name of pages) assert.equal(readFileSync(join(dir,name),'utf8').replaceAll('\r\n','\n'),read('lp/'+name).replaceAll('\r\n','\n'),name);
 });
+
+test('the approved adult audience stays visible on About, home and Reset', () => {
+  assert.match(read('about.html'), /class="hero-sub"[^>]*>[^<]*18 to 35/);
+  assert.match(read('about.html'), /class="foot-tag"[^>]*>[^<]*18[–-]35/);
+  for(const file of ['index.html','reset.html']) assert.match(read(file), /18(?:[–-]| to )35/, file);
+});
