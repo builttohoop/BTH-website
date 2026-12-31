@@ -32,12 +32,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Built to Hoop">
 <meta property="og:title" content="BTH Updates: New Programs and Releases | Built to Hoop">
-<meta property="og:description" content="Every BTH upgrade, drop, and release as it happens — starting with the rebuilt 5-Day Reset, free for everyone on the list.">
+<meta property="og:description" content="Read Built to Hoop program announcements, membership updates and Free 5-Day Reset news.">
 <meta property="og:url" content="https://built-to-hoop.com/updates.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="BTH Updates: New Programs and Releases | Built to Hoop">
-<meta name="twitter:description" content="Every BTH upgrade, drop, and release as it happens.">
-<meta name="description" content="Every Built to Hoop upgrade, program and release as it happens, from the rebuilt 5-Day Reset to new training in the app. Free to read, no sign-in needed.">
+<meta name="twitter:description" content="Read Built to Hoop program announcements, membership updates and Free 5-Day Reset news.">
+<meta name="description" content="Read Built to Hoop program announcements, membership updates and Free 5-Day Reset news.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/bth-system.css">
@@ -127,7 +127,7 @@ nav {
 .up-area { font-family: var(--B); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
 .up-status { font-family: var(--B); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; padding: 4px 10px; border-radius: 100px; }
 .up-status--new  { color: #7a5800; background: rgba(230,168,0,0.16); border: 1px solid rgba(230,168,0,0.4); }
-.up-status--soon { color: var(--muted); background: var(--soft); border: 1px solid var(--border); }
+.up-status--closed, .up-status--soon { color: var(--muted); background: var(--soft); border: 1px solid var(--border); }
 .up-status--live { color: var(--green); background: rgba(31,138,76,0.1); border: 1px solid rgba(31,138,76,0.3); }
 .up-tag { margin-left: auto; font-family: var(--B); font-size: 9px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; padding: 4px 10px; border-radius: 2px; }
 .up-tag--public { color: var(--muted); border: 1px solid var(--border); }
@@ -178,6 +178,8 @@ footer { background: var(--cream); border-top: 1px solid var(--border); padding:
   .cta-band > * { max-width:100%; min-width:0; }
 }
 </style>
+<meta property="og:image" content="https://built-to-hoop.com/assets/og-bth.png">
+<meta name="twitter:image" content="https://built-to-hoop.com/assets/og-bth.png">
 </head>
 <body>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T9SFFTB7" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -241,6 +243,8 @@ footer { background: var(--cream); border-top: 1px solid var(--border); padding:
     <div class="foot-tagline">The Court Isn't Done With You.</div>
   </div>
   <div class="foot-links">
+    <a href="/privacy/">Privacy</a>
+    <a href="programs.html">Programs</a>
     <a href="tier-1.html">Foundation</a>
     <a href="tier-2.html">Rise</a>
     <a href="dominate.html">Dominate</a>
@@ -286,7 +290,7 @@ footer { background: var(--cream); border-top: 1px solid var(--border); padding:
   }
   function card(item){
     var audience = item.audience === 'member' ? 'member' : 'public';
-    var tone = ({new:'new', soon:'soon', live:'live'})[item.status_tone] || 'new';
+    var tone = ({new:'new', soon:'soon', live:'live', closed:'closed'})[item.status_tone] || 'new';
     var tagLabel = audience === 'member' ? 'Member Update' : 'Update';
     var cta = item.cta && item.cta.href
       ? '<a class="btn-gold" href="'+esc(item.cta.href)+'">'+esc(item.cta.label||'Learn more')+' →</a>'

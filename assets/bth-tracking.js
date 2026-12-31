@@ -24,10 +24,10 @@
   window.dataLayer = window.dataLayer || [];
 
   var PRODUCT_MAP = {
-    // Legacy Gumroad slugs — after the BTH-GOAL-0031 Stripe cutover only the Injury Bundle
+    // Legacy Gumroad slugs — after the BTH-GOAL-0031 Stripe cutover only the Lower-Body Bundle
     // still checks out on Gumroad (multi-file delivery pending); the rest cover old links.
     "stay-ready":        { name: "BTH Stay Ready ($27/mo)",        value: 27,    currency: "USD" },
-    "bth-rise":          { name: "BTH Rise (12-Week Program)",     value: 97,    currency: "USD" },
+    "bth-rise":          { name: "BTH Rise",     value: 97,    currency: "USD" },
     "bth-foundation":    { name: "BTH Foundation",                 value: 31.99, currency: "USD" },
     "hip-reset":         { name: "BTH Hip Reset",                value: 41.99, currency: "USD" },
     "knee-protection":   { name: "BTH Knee Protection",          value: 41.99, currency: "USD" },
@@ -37,7 +37,7 @@
     "bth-injury-bundle": { name: "The Lower-Body Bundle",                  value: 79.99, currency: "USD" },
     // Old random slugs kept as aliases (legacy links / redirects still resolve to value).
     "thxqs":  { name: "BTH Stay Ready ($27/mo)",    value: 27,    currency: "USD" },
-    "groedz": { name: "BTH Rise (12-Week Program)", value: 97,    currency: "USD" },
+    "groedz": { name: "BTH Rise", value: 97,    currency: "USD" },
     "ecyzaa": { name: "BTH Foundation",             value: 31.99, currency: "USD" },
     "dwcyc":  { name: "BTH Hip Reset",            value: 41.99, currency: "USD" },
     "novpg":  { name: "BTH Knee Protection",      value: 41.99, currency: "USD" },
@@ -58,7 +58,7 @@
     "https://buy.stripe.com/fZuaEX8j56jqfj24bdaAw01":
       { content_id: "bth-foundation", content_name: "BTH Foundation", content_type: "product", value: 31.99, currency: "USD" },
     "https://buy.stripe.com/00w3cv9n923agn64bdaAw02":
-      { content_id: "bth-rise", content_name: "BTH Rise (12-Week Program)", content_type: "product", value: 97, currency: "USD" },
+      { content_id: "bth-rise", content_name: "BTH Rise", content_type: "product", value: 97, currency: "USD" },
     "https://buy.stripe.com/00w28rbvhgY43AkgXZaAw03":
       { content_id: "hip-reset", content_name: "BTH Hip Reset", content_type: "product", value: 41.99, currency: "USD" },
     "https://buy.stripe.com/28E28rfLx8rygn65fhaAw04":
@@ -69,8 +69,6 @@
       { content_id: "recovery-system", content_name: "BTH Recovery System", content_type: "product", value: 41.99, currency: "USD" },
     "https://buy.stripe.com/7sYaEX56T6jq5Is8rtaAw07":
       { content_id: "skill-builder", content_name: "BTH Skill Builder", content_type: "product", value: 41.99, currency: "USD" },
-    // Staged ahead of the Injury Bundle cutover (checkout still on Gumroad until
-    // multi-file delivery lands in Mail OS — BTH-0035/Codex):
     "https://buy.stripe.com/9B68wP8j5bDK9YI8rtaAw08":
       { content_id: "bth-injury-bundle", content_name: "The Lower-Body Bundle", content_type: "product", value: 79.99, currency: "USD" },
   };
