@@ -26,7 +26,7 @@ const A_PAGES = [
     bullets: ['A clear plan for every training day', 'One focused protocol a day — 15 to 30 minutes', 'Built by a hooper who still plays', 'Free to start — no card, no trial'],
     whyParas: [
       'Most guys looking for a real basketball training program end up with a folder of scattered YouTube workouts — no order, no progression, no way to know if it is working. BTH is built as an actual program: each day has one job, and the days stack on each other instead of repeating the same generic circuit.',
-      'The free 5-Day Reset is the first week of that program, not a watered-down teaser. You get skill work, strength work, mobility and a jump-focused day — the same categories the full training system runs on, just compressed into five sessions you can finish before your next pickup run.',
+      'The free 5-Day Reset starts with hip and ankle work. Day 3 covers movement control, Day 4 adds strength work and Day 5 takes you to the court for power drills.',
     ],
     faq: [
       { q: 'Is this a real basketball training program or just a workout PDF?', a: 'It is a program — five connected days that build on each other, delivered one at a time so you actually do the work instead of skimming a PDF once and forgetting it.' },
@@ -98,7 +98,7 @@ const A_PAGES = [
       'The free 5-Day Reset is that plan in miniature. No guessing which day to do or whether you are "doing it right" — one clear session lands each day, built for a hooper\'s schedule, not a gym rat\'s.',
     ],
     faq: [
-      { q: 'What is actually in this basketball workout plan?', a: 'Five days: skill work, strength, ankle/knee mobility, a jump-focused Power day, and a recovery-anchored close — each one a single focused session, not a mixed-bag circuit.' },
+      { q: 'What is actually in this basketball workout plan?', a: 'Start with Hip Reset and Ankle Reset. Then run Movement Control, Strength That Moves and Power Reset.' },
       { q: 'Do the days need to be done in order?', a: 'Yes — the plan is sequenced on purpose, with each day building on the one before it.' },
       { q: 'What happens after the 5 days?', a: 'Five days is enough to tell whether the approach fits your body. From there, BTH Stay Ready is the full month-by-month version of the same plan — no pressure either way.' },
     ],
@@ -113,7 +113,7 @@ const A_PAGES = [
       'The free 5-Day Reset opens with three straight days that need no gym: a wall, a sturdy step, floor space and 15 to 25 minutes a day. That is intentional: the goal is to remove every excuse between you and actually training, not add another barrier.',
     ],
     faq: [
-      { q: 'Can I really do basketball workouts at home with no equipment?', a: 'Yes — the first three days of the Reset use bodyweight, a wall and a sturdy step. Day 4 adds a dumbbell, and Day 5 needs a ball, a hoop and room to sprint.' },
+      { q: 'Can I really do basketball workouts at home with no equipment?', a: 'For the first three days, use bodyweight, a wall and a sturdy step. Day 4 adds a dumbbell, and Day 5 needs a ball, a hoop and room to sprint.' },
       { q: 'How much space do I need?', a: 'Roughly a yoga mat\'s worth for the first three days. Day 4 adds a dumbbell, and Day 5\'s finisher needs a hoop and enough runway for a few short sprints — so you\'ll want more room for those last two days (a driveway, a court, or outside).' },
       { q: 'Is this enough on its own, or do I need a gym eventually?', a: 'The Reset stands on its own — that is the whole point of starting free.' },
     ],
@@ -174,7 +174,7 @@ const A_PAGES = [
     ],
     values: [
       ['Five Free Days', 'One session a day for five days, 15 to 30 minutes each. Free.'],
-      ['Day By Day', 'Day 1 hips. Day 2 ankles. Day 3 movement control. Day 4 leg strength. Day 5 power.'],
+      ['Day By Day', 'Day 1 Hip Reset. Day 2 Ankle Reset. Day 3 Movement Control. Day 4 Strength That Moves. Day 5 Power Reset.'],
       ['First Three Days, No Gym', 'Days 1 to 3 need no gym: a wall, a sturdy step and a little room to move. Day 4 adds a dumbbell. Day 5 needs a ball, a hoop and room to sprint.'],
     ],
     storyParas: [
@@ -294,7 +294,7 @@ const R_PAGES = [
     ],
     faq: [
       { q: 'Is this ankle rehab?', a: 'No. BTH is basketball training — strength, stability and movement work for hoopers. Recovering from an injury belongs with a professional; BTH is for building the base once you are cleared to train.' },
-      { q: 'I am scared to cut hard again. Will this help?', a: 'Confidence tends to come back through stacked small wins — sessions where the ankle does its job and you notice. That is what the Reset and the Ankle Strength Track are built to do.' },
+      { q: 'I am scared to cut hard again. Will this help?', a: 'Confidence tends to come back through stacked small wins — sessions where the ankle does its job and you notice. That is what the Reset and BTH Ankle Strength Track are built to do.' },
       { q: 'How do I know if I am ready to start?', a: 'If you are cleared for normal activity and training, the first days are low-intensity and scale to you. If you are not sure, ask the professional who saw the injury — then start.' },
     ],
   },
@@ -316,7 +316,7 @@ const R_PAGES = [
   {
     slug: 'basketball-explosiveness-reset', lane: true, eyebrow: 'First Step, Second Wind', h1: 'Strong In The Gym. <span class="gold">Quick</span> On The Court.', keyword: 'how to get my explosiveness back for basketball',
     title: 'Basketball Explosiveness: Free 5-Day Reset — Built to Hoop',
-    sub: 'For hoopers who lift and want to move faster. <strong>Five free days</strong> that start with the hips, build leg strength on Day 4 and finish with power work on Day 5.',
+    sub: 'For hoopers who lift and want to move faster. <strong>Five free days</strong> that start with the hips, include strength work on Day 4 and finish with power work on Day 5.',
     bullets: ['Hip work first, then leg strength and power', 'For the hooper training speed, not chasing a dunk', '15 to 30 minutes a day', 'Free to start — no card, no trial'],
     values: [
       ['Five Free Days', 'One session a day for five days, 15 to 30 minutes each. Free.'],
@@ -549,7 +549,7 @@ ${p.lane ? '' : SEGMENT_FIELDSET + '\n'}      <input type="hidden" name="source"
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} One email a day for 5 days, then ${p.lane ? 'occasional emails from Built to Hoop' : 'occasional emails'}. Unsubscribe anytime.${p.lane ? LANE_PRIVACY : ''}</p>
+    <p class="form-trust">${p.lane ? 'No card needed for the Reset. No spam.' : 'No card, ever. No spam. No junk funnel.'} Five training sessions by email, plus follow-ups from Built to Hoop. Unsubscribe anytime.${p.lane ? LANE_PRIVACY : ''}</p>
   </div>`;
 
 const offerCardB = () => `<div class="form-card member" id="join">
@@ -619,7 +619,7 @@ ${SEGMENT_FIELDSET}
       </button>
       <p class="bth-form-success" role="status">You're in &#9889;</p>
     </form>
-    <p class="form-trust">No spam. No junk funnel. One email a day for 5 days, then occasional emails. Unsubscribe anytime.</p>
+    <p class="form-trust">No spam. No junk funnel. Five training sessions by email, plus follow-ups from Built to Hoop. Unsubscribe anytime.</p>
   </div>
 </section>`;
 };
