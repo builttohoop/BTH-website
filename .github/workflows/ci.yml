@@ -84,6 +84,9 @@ jobs:
       - name: Meta publisher self-test
         run: node --test .github/scripts/meta-publish.test.mjs
 
+      - name: Social lane self-tests (Reels renderer and publisher, carousel hardening, insights)
+        run: node --test social/meta-reels.test.mjs social/render-reels.test.mjs social/meta-publish-hardening.test.mjs social/meta-insights.test.mjs
+
       - name: Banned words (FOUNDER-STORY section 4)
         run: |
           # This workflow runs on push as well as pull_request, and on a push event

@@ -1,15 +1,17 @@
-name: Meta carousel publisher
+name: Meta publisher (Reels nightly, carousel by hand)
 
 on:
   schedule:
-    # 19:00 New York in winter; drifts one hour later in summer.
-    - cron: '0 0 * * *'
+    # 16:37 New York in winter (17:37 in summer). Off the top of the hour, when GitHub delays
+    # scheduled runs least.
+    - cron: '37 21 * * *'
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [check, plan, publish]
-        default: plan
+        # reels-* run social/meta-reels.mjs; the bare names run the carousel lane.
+        options: [reels-plan, reels-check, reels-verify, reels-publish, check, plan, publish]
+        default: reels-plan
       post:
         type: string
         required: false
@@ -35,9 +37,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Publish or inspect carousel
+      - name: Publish or inspect
         env:
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          # The Reels lane checks this itself: --mode publish without META_AUTOPOST=on is refused.
+          META_AUTOPOST: ${{ vars.META_AUTOPOST }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_POST: ${{ inputs.post }}
@@ -45,9 +49,14 @@ jobs:
         shell: bash
         run: |
           if [ "$EVENT_NAME" = "schedule" ]; then
-            node social/meta-publish.mjs --mode publish
-          else
-            args=(--mode "$INPUT_MODE" --platform "$INPUT_PLATFORM")
-            if [ -n "$INPUT_POST" ]; then args+=(--post "$INPUT_POST"); fi
-            node social/meta-publish.mjs "${args[@]}"
+            node social/meta-reels.mjs --mode publish
+            exit
           fi
+          script=social/meta-publish.mjs
+          mode="$INPUT_MODE"
+          case "$mode" in
+            reels-*) script=social/meta-reels.mjs; mode="${mode#reels-}" ;;
+          esac
+          args=(--mode "$mode" --platform "$INPUT_PLATFORM")
+          if [ -n "$INPUT_POST" ]; then args+=(--post "$INPUT_POST"); fi
+          node "$script" "${args[@]}"

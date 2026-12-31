@@ -1,4 +1,4 @@
-# Meta Reels lane (built, not yet on the schedule)
+# Meta Reels lane (the nightly schedule)
 
 Two scripts turn the approved photo-carousel sets into Reels and post them:
 
@@ -8,9 +8,10 @@ Two scripts turn the approved photo-carousel sets into Reels and post them:
   sits beside the carousel lane (`social/meta-publish.mjs`), uses the same Page, credential and on/off
   variable, and does not change it.
 
-**The nightly workflow still runs the carousel lane.** Switching it to Reels is a separate pull request
-that touches `.github/workflows/meta-publish.yml`, so the owner merges it. Until then this lane runs
-only by hand.
+**The nightly workflow runs this lane** (`.github/workflows/meta-publish.yml`, daily at 21:37 UTC =
+16:37 New York in winter, only while `META_AUTOPOST` is `on`). By hand, the workflow's `mode` menu has
+`reels-plan`, `reels-check`, `reels-verify` and `reels-publish`; the bare `check`, `plan` and `publish`
+still run the carousel lane.
 
 ## Render
 
@@ -241,4 +242,3 @@ Read-only calls used for the guards: `POST /debug_token` (`method=GET`),
   Meta's side. Not seen live.
 - **Trial reels and `cover_url`** are passed as documented and have not been tried on this account.
 - **Licensed music** cannot be added through the API. The reels are silent.
-- **These tests are not in CI yet.** `ci.yml` is a locked path. The step to add is in the switch pull request.
